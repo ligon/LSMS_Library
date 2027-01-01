@@ -2243,6 +2243,165 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     return out
 
 
+# GH #2775: sufficient statistics for the two reductions. A quantity and a
+# receipt must have been recorded on the same source line. Equal marginal
+# counts (or two nonzero totals) cannot establish that.
+_SALE_KEY = ['i', '_crop_code', 'u', 'condition_sold']
+_SALE_COUNTS = ['_sale_both', '_sale_quantity_only', '_sale_value_only', '_sale_blank',
+                '_sale_unmatched', '_sale_yes', '_sale_no', '_sale_unknown']
+
+
+def _sale_amount(column):
+    """Reject malformed answers before a blank could be supplied as a zero."""
+    from lsms_library._sale_evidence import _amount
+
+    amounts = _amount(column)
+    if (column.notna().to_numpy() & ~np.isfinite(amounts)).any():
+        raise ValueError('Malawi sale amounts require finite numbers or missing answers')
+    return pd.Series(amounts, index=column.index, dtype='Float64')
+
+
+def _sale_line_counts(quantity, value, gate):
+    """Count aligned observations before either amount is summed.
+
+    A pair of recorded zeros adds nothing. Every other fully answered
+    line must contribute a positive amount on each side to support a price.
+    Both I and Q label 1 Yes and 2 No. All remaining responses are unknown.
+    A pre-shaped frame with no gate concept supplies no gate counts.
+    """
+    from lsms_library._sale_evidence import _amount
+
+    q = quantity.notna().to_numpy()
+    v = value.notna().to_numpy()
+    positive = quantity.gt(0) & value.gt(0)
+    zeros = quantity.eq(0) & value.eq(0)
+    unmatched = q & v & ~(positive | zeros).to_numpy(dtype=bool, na_value=False)
+    yes = no = unknown = np.zeros(len(q), dtype=bool)
+    if gate is not None:
+        # A Boolean True or a complex 1+0j also compares equal to code 1.
+        numeric = np.isfinite(_amount(gate))
+        yes = numeric & gate.eq(1).fillna(False).to_numpy(dtype=bool)
+        no = numeric & gate.eq(2).fillna(False).to_numpy(dtype=bool)
+        unknown = ~(yes | no)
+    return {'_sale_both': q & v, '_sale_quantity_only': q & ~v,
+            '_sale_value_only': ~q & v, '_sale_blank': ~q & ~v,
+            '_sale_unmatched': unmatched,
+            '_sale_yes': yes, '_sale_no': no, '_sale_unknown': unknown}
+
+
+def _sale_labels(out):
+    """Read the same diagnostics from one line, a module or their combined counts."""
+    pairs = out['_sale_both']
+    q = out['_sale_quantity_only']
+    v = out['_sale_value_only']
+
+    # Keep the two marginals as reported. A positive total on each side
+    # need not come from even one common line. Blanks also count toward
+    # completeness, so a complete line plus a blank one is partial.
+    n = pairs + q + v + out['_sale_blank']
+    coverage = pd.Series('blank', index=out.index, dtype='string')
+    coverage.loc[q.gt(0)] = 'quantity_only'
+    coverage.loc[v.gt(0)] = 'value_only'
+    coverage.loc[q.gt(0) & v.gt(0)] = 'disjoint'
+    coverage.loc[pairs.gt(0)] = 'partial'
+    coverage.loc[pairs.eq(n)] = 'complete'
+    coverage.loc[pairs.eq(n) & out['_sale_unmatched'].gt(0)] = 'unmatched'
+
+    gate = pd.Series(pd.NA, index=out.index, dtype='string')
+    gates = out['_sale_yes'] + out['_sale_no'] + out['_sale_unknown']
+    if (n.le(0) | gates.gt(n) | out['_sale_unmatched'].gt(pairs)).any():
+        raise ValueError('Inconsistent sale line counts from _sale_block')
+    gate.loc[gates.gt(0)] = 'mixed'
+    for name in ('yes', 'no', 'unknown'):
+        gate.loc[out[f'_sale_{name}'].eq(n)] = name
+    return pd.DataFrame({'_quantity_recorded': (pairs + q).gt(0),
+                         '_value_recorded': (pairs + v).gt(0),
+                         'Sale_coverage': coverage, 'Sale_gate': gate})
+
+
+def _group_sales(frame):
+    """Add reported amounts and line counts at the sale key, including null units."""
+    grouped = frame.groupby(_SALE_KEY, as_index=False, dropna=False)
+    out = grouped.agg({'Quantity_sold': 'sum', 'Value_sold': 'sum', '_from_module_q': 'max',
+                       **dict.fromkeys(_SALE_COUNTS, 'sum')})
+    out = out.join(_sale_labels(out))
+    # Only all-No and neither amount ever recorded warrants a zero pair.
+    # The two source indicators distinguish this from reported zeros.
+    no_sale = out['Sale_gate'].eq('no').fillna(False) & out['Sale_coverage'].eq('blank')
+    for amount, flag in (('Quantity_sold', '_quantity_recorded'),
+                         ('Value_sold', '_value_recorded')):
+        out[amount] = out[amount].astype('Float64').where(out[flag]).mask(no_sale, 0.)
+    return out
+
+
+def _sale_pieces(sale):
+    """Normalize direct line input as well as pieces reduced by ``_sale_block``.
+
+    Direct callers may supply one line per row. Older grouped fixtures carry
+    marginal presence flags and zeros in place of blanks. Honour those flags.
+    A summary that is inconsistent with a single line needs the original
+    joint counts. Never turn a partial or disjoint sum into a price.
+    """
+    if isinstance(sale, (list, tuple)):
+        # Check each piece before concat can promote Boolean answers to
+        # integers alongside a separately supplied numeric column.
+        return pd.concat([_sale_pieces(piece) for piece in sale], ignore_index=True)
+    sale = sale.reset_index(drop=True)
+    sale['u'] = sale['u'].astype('string')
+    if 'condition_sold' not in sale:
+        sale['condition_sold'] = _CONDITION_UNKNOWN
+    sale['condition_sold'] = sale['condition_sold'].astype('string')
+    if '_from_module_q' not in sale or sale['_from_module_q'].isna().any():
+        perennial = pd.to_numeric(sale['_crop_code'], errors='coerce').ge(1000).fillna(False)
+        sale['_from_module_q'] = sale.get('_from_module_q', perennial).fillna(perennial)
+    for amount, flag in (('Quantity_sold', '_quantity_recorded'),
+                         ('Value_sold', '_value_recorded')):
+        column = _sale_amount(sale[amount])
+        if flag in sale:
+            # Legacy pieces can carry a zero placeholder under a false flag.
+            absent = sale[flag].eq(False).fillna(False)
+            if (absent & column.ne(0)).any():
+                raise ValueError('Inconsistent sale amount and recorded flag')
+            column = column.mask(absent)
+        sale[amount] = column
+    present = sale.reindex(columns=_SALE_COUNTS).notna().sum(axis=1)
+    if not present.isin([0, len(_SALE_COUNTS)]).all():
+        raise ValueError('Incomplete sale line counts from _sale_block')
+    direct = present.eq(0)
+    if (~direct).any():
+        supplied = sale.loc[~direct, _SALE_COUNTS]
+        if (any(t.kind not in 'iuf' for t in supplied.dtypes)
+                or not (supplied.ge(0) & supplied.lt(2**63) & supplied.mod(1).eq(0)).all(axis=None)):
+            raise ValueError('Invalid sale line counts from _sale_block')
+    if direct.any() or sale.empty:
+        gate = sale.get('Sale_gate')
+        if gate is not None:
+            if (direct & gate.eq('mixed')).any():
+                raise ValueError('Mixed sale gates require _sale_block line counts')
+            gate = gate.map({'yes': 1, 'no': 2})
+        counts = _sale_line_counts(sale['Quantity_sold'], sale['Value_sold'], gate)
+        for name, count in counts.items():
+            sale[name] = np.where(direct, count, sale.get(name, 0))
+    sale[_SALE_COUNTS] = sale[_SALE_COUNTS].astype('int64')
+    expected = _sale_labels(sale)
+    for name in expected:
+        if name in sale:
+            supplied = sale[name].notna()
+            if name == 'Sale_gate':
+                supplied &= ~direct  # Direct unrecognized answers are unknown.
+            if (supplied & sale[name].ne(expected[name]).fillna(True)).any():
+                raise ValueError('Grouped sale coverage requires consistent _sale_block line counts')
+    for amount, flag in (('Quantity_sold', '_quantity_recorded'),
+                         ('Value_sold', '_value_recorded')):
+        if sale[amount].notna().ne(expected[flag]).any():
+            raise ValueError('Inconsistent sale amount and line counts')
+    q, v = sale['Quantity_sold'], sale['Value_sold']
+    if (expected['Sale_coverage'].eq('complete')
+            & ~((q.gt(0) & v.gt(0)) | (q.eq(0) & v.eq(0)))).any():
+        raise ValueError('Inconsistent sale totals and line counts')
+    return sale
+
+
 def _sale_block(df, *, hhid, cropcode, sold_flag, qty_sold, value_sold,
                 unit_sold=None, condition=None, perennial=False,
                 unit_sold_text=None, region=None, unit_factors=None):
@@ -2253,7 +2412,9 @@ def _sale_block(df, *, hhid, cropcode, sold_flag, qty_sold, value_sold,
     (no plot).  Summed within that key because a household may report
     several sale rows for the same crop -- this is the REPORTED total the
     household sold of that crop IN THAT UNIT AND STATE, not a derived
-    aggregate over plots.
+    aggregate over plots. Keep the original gate and paired answer counts
+    through the next sum (#2775). Unanswered amounts stay missing except
+    when every gate says No and both amounts are wholly unreported.
 
     ``unit_sold`` is the sale module's OWN unit column (Module I ag_i02b,
     Module Q ag_q02b).  The sale quantity is asked in its own unit, on the
@@ -2270,9 +2431,9 @@ def _sale_block(df, *, hhid, cropcode, sold_flag, qty_sold, value_sold,
     (DENGU) gets that code's label.  It has to be both sides or neither: the
     attach keys on ``u``, so recovering only the harvest row would detach a
     sale both sides reported as 13 + "90 KG BAG" (158 such, measured).
-    Carrying it is what lets ``assemble_crop_production`` attach a sale only
-    to the harvest row measured in the SAME unit, so that
-    ``Value_sold / Quantity_sold`` is a price per the row's declared ``u``.
+    Carrying the unit lets the ladder require a same-unit match. The
+    separate #1457 rule records a different sale unit on a sole harvest
+    row. A supported price uses ``Unit_sold`` as its denominator unit.
     Before this was read, a sale in kilogrammes was routinely stamped on a
     row whose ``u`` said ``50 kg Bag`` -- a silent factor-of-50 error in any
     per-kg price.
@@ -2310,10 +2471,10 @@ def _sale_block(df, *, hhid, cropcode, sold_flag, qty_sold, value_sold,
         cond_sold = pd.Series(_CONDITION_UNKNOWN, index=df.index,
                               dtype='object')
 
-    qs = (pd.to_numeric(df[qty_sold], errors='coerce').astype('Float64')
+    qs = (_sale_amount(df[qty_sold])
           if qty_sold is not None and qty_sold in df.columns
           else pd.Series(pd.NA, index=df.index, dtype='Float64'))
-    vs = (pd.to_numeric(df[value_sold], errors='coerce').astype('Float64')
+    vs = (_sale_amount(df[value_sold])
           if value_sold is not None and value_sold in df.columns
           else pd.Series(pd.NA, index=df.index, dtype='Float64'))
 
@@ -2325,20 +2486,14 @@ def _sale_block(df, *, hhid, cropcode, sold_flag, qty_sold, value_sold,
         'Quantity_sold':  qs.values,
         'Value_sold':     vs.values,
         '_from_module_q': perennial,
-        # Whether any line of the group recorded the cell: `sum` reads a blank as 0, which
-        # a harvest row keeps as it always did, and a Farm-level row does not (GH #1457).
-        '_quantity_recorded': qs.notna().values,
-        '_value_recorded': vs.notna().values,
+        **_sale_line_counts(qs, vs, df[sold_flag]),
     })
     kg, kg_source = _unit_text_weights(df, ucode, unit_sold_text, crop_code_int, cond_sold,
                                        region, unit_factors)
     out['_kg_per_unit'], out['_kg_source'] = kg.array, kg_source.array
     keep = out['_crop_code'].notna().to_numpy()
     out = out[keep]
-    grp = out.groupby(['i', '_crop_code', 'u', 'condition_sold'],
-                      as_index=False, dropna=False).agg(
-        {'Quantity_sold': 'sum', 'Value_sold': 'sum', '_from_module_q': 'max',
-         '_quantity_recorded': 'max', '_value_recorded': 'max'})
+    grp = _group_sales(out)
     # GH #2457: the kilograms the unit text gives, for `attach_sold_kg`.
     weighed = _sum_text_kg(out, ['i', '_crop_code', 'u', 'condition_sold'], 'Quantity_sold')
     for column, name in (('kg', 'sold_kg'), ('text', '_sold_kg_text'), ('factor', '_sold_kg_factor')):
@@ -2428,7 +2583,7 @@ SALE_BASIS_NA_SIDE_KEYS = (SALE_BASIS_FROM_PRICE, SALE_BASIS_FROM_PRICE_OVERRULE
                            SALE_BASIS_NOT_APPLICABLE, SALE_BASIS_NO_REFERENCE)
 #: Outcome labels in the per-sale decision frame that are NOT registry keys.
 SALE_EXACT, SALE_AMBIGUOUS, SALE_UNRESOLVED = 'exact', 'ambiguous', 'unresolved'
-#: An attached zero-quantity, zero-value line: the survey's "did not sell".
+#: A matched report with no positive amount. Sale_gate gives the actual reply.
 SALE_NO_SALE = 'no_sale'
 
 #: The probe's gates, as STATED TOLERANCES (README.org section 7.1): the
@@ -2673,32 +2828,39 @@ def _one_to_one(pairs, skey):
     return pairs[ok], pairs[~ok]
 
 
+def _sale_log_price(frame):
+    """Use the same affirmative, complete evidence for a donor and a target."""
+    from lsms_library._sale_evidence import _amount
+
+    q = _amount(frame['Quantity_sold'])
+    v = _amount(frame['Value_sold'])
+    valid = (frame['Sale_gate'].eq('yes') & frame['Sale_coverage'].eq('complete'))
+    usable = (valid.to_numpy(dtype=bool, na_value=False)
+              & np.isfinite(q) & np.isfinite(v) & (q > 0) & (v > 0))
+    result = np.full(len(frame), np.nan)
+    with np.errstate(over='ignore', divide='ignore'):
+        result[usable] = np.log(v[usable] / q[usable])
+    result[~np.isfinite(result)] = np.nan
+    return result
+
+
 def _attach_sales(t, harv, sale, *, preserve_answer_masks=False):
     """Run the sale-basis ladder: attach sales to harvest rows, decide per sale.
 
     ``harv`` is the consolidated harvest frame (one row per
     ``(i, plot_id, crop, u, condition, _crop_code)``); ``sale`` the
-    concatenated ``_sale_block`` output.  Returns ``(harv, decisions,
-    tallies)``: ``harv`` with ``Quantity_sold``, ``Value_sold`` and
-    ``_branch`` ('' on an exact match, a registry key otherwise, NA where
+    ``_sale_block`` outputs or their concatenation. Returns ``(harv, decisions,
+    tallies)``: ``harv`` with ``Quantity_sold``, ``Value_sold``, ``Sale_gate``,
+    ``Sale_coverage`` and ``_branch`` ('' on an exact match, a registry key otherwise, NA where
     no sale attached); ``decisions`` one row per candidate sale (the
     ``_sale_block`` key) with its ``outcome`` (``'exact'``, a key,
     ``'ambiguous'``, ``'unresolved'``), ``rung`` and ``basis``; and the
-    three JSON-safe tallies that ride on ``attrs``.
+    three JSON-safe tallies that ride on ``attrs``. The legacy
+    ``preserve_answer_masks`` argument is accepted for compatibility.
+    Every route now observes the same answer masks (GH #2775).
     """
-    skey = ['i', '_crop_code', 'u', 'condition_sold']
-    sale = sale.copy()
-    sale['u'] = sale['u'].astype('string')
-    if 'condition_sold' not in sale.columns:
-        sale['condition_sold'] = _CONDITION_UNKNOWN
-    sale['condition_sold'] = sale['condition_sold'].astype('string')
-    if '_from_module_q' not in sale.columns:     # a frame not from `_sale_block`
-        sale['_from_module_q'] = pd.to_numeric(sale['_crop_code'], errors='coerce').ge(1000).fillna(False)
-        sale['_quantity_recorded'] = sale['Quantity_sold'].notna()
-        sale['_value_recorded'] = sale['Value_sold'].notna()
-    sale = sale.groupby(skey, as_index=False, dropna=False).agg(
-        {'Quantity_sold': 'sum', 'Value_sold': 'sum', '_from_module_q': 'max',
-         '_quantity_recorded': 'max', '_value_recorded': 'max'})
+    skey = _SALE_KEY
+    sale = _group_sales(_sale_pieces(sale))
     sale['_srow'] = range(len(sale))
 
     # A sale does not reach an `unknown_plot` row (GH #1476).  Its rows
@@ -2731,12 +2893,9 @@ def _attach_sales(t, harv, sale, *, preserve_answer_masks=False):
         & (ok_a['condition'] != _CONDITION_UNKNOWN), '', SALE_BASIS_WILDCARD))
 
     # --- the reference: this wave's agreeing sales --------------------------
-    with np.errstate(divide='ignore', invalid='ignore'):
-        priced = ((pd.to_numeric(ok_a['Value_sold'], errors='coerce') > 0)
-                  & (pd.to_numeric(ok_a['Quantity_sold'], errors='coerce') > 0))
-    agree = ok_a[(ok_a['_branch'] == '') & priced.to_numpy()].copy()
-    agree['logp'] = np.log(agree['Value_sold'].astype(float)
-                           / agree['Quantity_sold'].astype(float))
+    agree = ok_a[ok_a['_branch'] == ''].copy()
+    agree['logp'] = _sale_log_price(agree)
+    agree = agree.loc[agree['logp'].notna()]
     fine, mid, cell = _su_reference(agree)
 
     # --- tier B: the price rungs, on what tier A left unclaimed -------------
@@ -2745,45 +2904,30 @@ def _attach_sales(t, harv, sale, *, preserve_answer_masks=False):
     tier_b = pairs[~a_mask & ~pairs['_hrow'].isin(claimed_h)
                    & ~pairs['_srow'].isin(claimed_s)].copy()
     tier_b = _lookup_reference(tier_b, fine, mid, cell)
-    with np.errstate(divide='ignore', invalid='ignore'):
-        v = pd.to_numeric(tier_b['Value_sold'], errors='coerce').astype(float).to_numpy()
-        q = pd.to_numeric(tier_b['Quantity_sold'], errors='coerce').astype(float).to_numpy()
-        tier_b['logp'] = np.where((v > 0) & (q > 0), np.log(v / q), np.nan)
+    tier_b['logp'] = _sale_log_price(tier_b)
     tier_b['_branch'] = derive_sale_basis(
         tier_b['condition'], tier_b['condition_sold'], tier_b['logp'],
         tier_b['m_S'], tier_b['m_U'], tier_b['P'])
     admitted = tier_b[tier_b['_branch'].notna()]
     ok_b, amb_b = _one_to_one(admitted, skey)
 
-    carried = ['_hrow', '_srow', 'Quantity_sold', 'Value_sold', 'condition_sold', '_branch']
+    carried = ['_hrow', '_srow', 'Quantity_sold', 'Value_sold', 'condition_sold',
+               'Sale_gate', 'Sale_coverage', '_branch']
     ok = pd.concat([ok_a[carried], ok_b[carried]], ignore_index=True)
     assert not ok['_hrow'].duplicated().any()
-    # A key marks a SALE.  A Module I / Q line the household did NOT sell
-    # (ag_i01 != 1: NULL quantity, value and S/U) is summed by `_sale_block`
-    # to a zero-quantity, zero-value "sale" under `unknown_condition`, and
-    # lands on a harvest row (typically one whose `u` is likewise NULL) as
-    # 0.0 -- as it has since before GH #833.  That 0.0 is the survey's
-    # "did not sell", not a construction of a sale's basis, so it carries no
-    # key; `attrs['sale_basis_ladder'][...]['zero_quantity']` counts them.
-    no_sale = ~((pd.to_numeric(ok['Quantity_sold'], errors='coerce') > 0)
-                | (pd.to_numeric(ok['Value_sold'], errors='coerce') > 0))
+    # A match without a positive amount still occupies the harvest row.
+    # Preserve the source flags even when neither amount was reported.
+    no_sale = ~_sold_answers(ok)
     ok.loc[no_sale, '_branch'] = ''
     zero_srow = set(ok.loc[no_sale, '_srow'])
-    if preserve_answer_masks:
-        # The chosen one-to-one sale still has its source-group mask. Keep
-        # its explicitly missing amount distinct from a reported zero on
-        # modern P/Q rows (GH #1724; ledger sec. 4).
-        recorded = sale.set_index('_srow')
-        for amount, mask in (('Quantity_sold', '_quantity_recorded'),
-                             ('Value_sold', '_value_recorded')):
-            ok[amount] = ok[amount].where(ok['_srow'].map(recorded[mask]))
     ok = ok.drop(columns='_srow')
     harv = harv.merge(ok, on='_hrow', how='left')
     assert len(harv) == n_harv, 'the sale attach must not change rows'
 
     # --- per-sale decisions -------------------------------------------------
     dec = sale.set_index('_srow')[skey + ['Quantity_sold', 'Value_sold', '_from_module_q',
-                                          '_quantity_recorded', '_value_recorded']].copy()
+                                          '_quantity_recorded', '_value_recorded',
+                                          'Sale_gate', 'Sale_coverage']].copy()
     dec['crop'] = pd.Series(pairs.groupby('_srow')['crop'].first()).reindex(dec.index)
     dec['outcome'] = None
     dec['rung'] = None
@@ -2820,9 +2964,8 @@ def _attach_sales(t, harv, sale, *, preserve_answer_masks=False):
         qty = pd.to_numeric(sub['Quantity_sold'], errors='coerce')
         entry = {'sales': int(len(sub)),
                  'value': float(pd.to_numeric(sub['Value_sold'], errors='coerce').sum()),
-                 # a `_sale_block` line the household did NOT sell sums to a
-                 # zero-quantity "sale"; counted so the key's reach is honest
-                 'zero_quantity': int((~(qty > 0)).sum()),
+                 # Historical tally includes missing as well as nonpositive.
+                 'zero_quantity': int((~qty.gt(0).fillna(False)).sum()),
                  'rungs': ({str(k): int(v) for k, v in sub['rung'].value_counts().items()}
                            if 'rung' in sub.columns and len(sub) else {})}
         if name in SALE_BASIS_NA_SIDE_KEYS and len(sub):
@@ -3031,6 +3174,39 @@ def _sold_answers(frame):
             | pd.to_numeric(frame['Value_sold'], errors='coerce').astype('float64').gt(0))
 
 
+def _serve_no_sales(harv, sale_pieces):
+    """Show an unambiguous No on every harvest row of its household, crop and season.
+
+    Ruling of 2026-12-31 (GH #2775). A household that sold none of a crop sold
+    none from any plot and in any unit, so the zero needs neither the unit match
+    of GH #824, which exists to keep ``Value_sold / Quantity_sold`` a price in
+    the row's own unit, nor an allocation between plots. Module I answers for
+    the rainy harvest (G) and Module Q for the tree crops (P), told apart by
+    ``perennial``. All lines of the household, crop code and module must say No
+    and record no amount. A Yes, a missing answer or an amount on any of them
+    leaves the rows as the ladder left them.
+
+    Runs after the ladder, so no real sale's placement can move, and fills only
+    rows on which the ladder put no report. The row claims no unit, state or
+    derivation key. ``Sale_gate = no`` with ``Sale_coverage = blank`` marks it.
+    """
+    lines = _sale_pieces(list(sale_pieces))
+    lines = lines[lines['i'].notna() & lines['_crop_code'].notna()]
+    key = ['i', '_crop_code', 'perennial']
+    lines = lines.assign(perennial=lines['_from_module_q'].astype(bool))
+    n = lines.groupby(key, as_index=False)[_SALE_COUNTS].sum()
+    silent = ~n[[c for c in _SALE_COUNTS if c not in ('_sale_no', '_sale_blank')]].gt(0).any(axis=1)
+    no = n.loc[silent & n['_sale_no'].gt(0), key]
+    types = {'i': 'string', '_crop_code': 'Int64', 'perennial': 'boolean'}
+    said_no = harv[key].astype(types).merge(
+        no.astype(types), on=key, how='left', indicator=True, validate='m:1')['_merge'].eq('both')
+    at = said_no.to_numpy() & harv['Sale_gate'].isna().to_numpy()
+    harv = harv.copy()
+    harv.loc[at, ['Quantity_sold', 'Value_sold']] = 0.
+    harv.loc[at, 'Sale_gate'], harv.loc[at, 'Sale_coverage'] = 'no', 'blank'
+    return harv
+
+
 def _production_obs_of_sale(sale):
     """``reported:<I|Q>:<code>`` of a sale's own record; a repeat is told apart.
 
@@ -3077,7 +3253,9 @@ def derive_other_unit_sale(harv, decisions):
     wanting = decisions[outcome.isna().to_numpy() & _sold_answers(decisions).to_numpy()
                         & decisions['u'].notna().to_numpy()]
     n_rows = harv.groupby(['i', '_crop_code'], dropna=False)['_crop_code'].transform('size')
-    free = (harv['Quantity_sold'].isna() & harv['Value_sold'].isna()).to_numpy()
+    # A matched record can have two blanks. It still owns the sale slot.
+    free = (harv['_branch'].isna() & harv['Quantity_sold'].isna()
+            & harv['Value_sold'].isna()).to_numpy()
     known = (harv['plot_id'].notna() & ~_is_unknown_plot(harv['plot_id'])).to_numpy()
     rows = harv.loc[n_rows.eq(1).to_numpy() & free & known, ['i', '_crop_code', 'condition']].copy()
     rows['_row'] = rows.index
@@ -3092,6 +3270,8 @@ def derive_other_unit_sale(harv, decisions):
     for col in ('Quantity_sold', 'Value_sold'):
         recorded = pairs[f"_{'quantity' if col == 'Quantity_sold' else 'value'}_recorded"].astype(bool)
         harv.loc[at, col] = pd.to_numeric(pairs[col], errors='coerce').astype('Float64').where(recorded).to_numpy()
+    for field in ('Sale_gate', 'Sale_coverage'):
+        harv.loc[at, field] = pairs[field].array
     harv.loc[at, '_branch'] = SALE_OTHER_UNIT
     harv.loc[at, '_other_unit'] = pairs['u'].astype('string').to_numpy()
     harv.loc[at, '_other_state'] = pairs['condition_sold'].astype('string').to_numpy()
@@ -3108,8 +3288,8 @@ def _farm_level_sales(t, decisions, harv=None):
     plot uses that derive_other_unit_sale cannot place, and one the ladder refused
     for its basis (GH #833). Also one
     the ladder attached to a harvest row that is then dropped because its crop code
-    is in no table.  A cell no line recorded stays NA here, unlike the 0 of
-    ``_sale_block``'s sum on a harvest row.  Unit and state are the sale's own, in ``Unit_sold`` /
+    is in no table. Keep each reported amount, the gate and the joint
+    coverage of the source lines. Unit and state are the sale's own, in ``Unit_sold`` /
     ``Condition_sold``.  ``u``, ``condition`` describe a harvest, which this row does
     not have, so they are the sentinels.  One row per ``_sale_block`` record: no sale is
     split, or summed further.
@@ -3178,6 +3358,8 @@ def _farm_level_sales(t, decisions, harv=None):
                         .where(sale['_value_recorded'].astype(bool)),
         'Unit_sold': sale['u'].astype('string'),
         'Condition_sold': sale['condition_sold'].astype('string'),
+        'Sale_gate': sale['Sale_gate'].astype('string'),
+        'Sale_coverage': sale['Sale_coverage'].astype('string'),
         '_branch': pd.Series(SALE_BASIS_UNRESOLVED, index=sale.index, dtype='string').where(
             sale['outcome'].astype(object).eq(SALE_UNRESOLVED).to_numpy(), pd.NA),
     }).reset_index(drop=True)
@@ -3265,17 +3447,19 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     attach_other_unit_sales : bool — also apply the separate GH #1457
         different-unit rule. Modern P/Q use only the same-unit ladder
         (GH #1724; ledger sec. 4).
-    preserve_attached_sale_masks : bool — preserve source amount missingness
-        on an attached sale instead of the historical all-blank sum of zero.
+    preserve_attached_sale_masks : bool — accepted for compatibility. Every
+        route preserves missing answers. Only explicit No on every source
+        line with both amounts blank supplies a zero pair (#2775).
 
     Returns
     -------
     pd.DataFrame indexed (t, i, plot, crop) with columns Quantity, u,
     condition, production_obs, Value_harvested, Value_harvested_check,
-    Quantity_sold, Value_sold, Derivation,
-    planting_month, harvest_month, intercropped, perennial.  Quantities and values remain
-    reported; attachment/basis interpretation may be derived by the ladder
-    below. The reported harvest condition is preserved. ``u``, ``condition``
+    Quantity_sold, Value_sold, Sale_gate, Sale_coverage, Derivation,
+    planting_month, harvest_month, intercropped, perennial. Amounts retain
+    their recorded support except for the explicit No rule above. The
+    ladder may derive the sale placement and basis. The reported harvest
+    condition is preserved. ``u``, ``condition``
     and ``production_obs`` are declared INDEX LEVELS in
     ``_/data_scheme.yml`` and are promoted by the framework; they are left
     as columns here for the same reason ``u`` always was.
@@ -3306,7 +3490,12 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     ``Quantity``, ``u = 'Unknown'``, ``condition = 'unknown_condition'``, and the sale's
     own unit and state in ``Unit_sold`` / ``Condition_sold`` (:func:`_farm_level_sales`,
     ``attrs['sale_farm_level']``).  Those two columns are filled on every row holding a
-    sale, a harvest row's ``Unit_sold`` being its ``u`` by construction.
+    sale. The #1457 sole-row placement can use a different ``Unit_sold``
+    from the harvest's ``u``. Only an affirmative report with complete
+    coverage and positive totals supports a unit price.
+
+    A crop the household says it did not sell shows zero sold on every harvest
+    row, whatever the unit and the number of plots (:func:`_serve_no_sales`).
     """
     # GH #856: how many OTHER (SPECIFY) unit rows each block recovered to a
     # coded unit from its own specify text, summed over the wave's pieces.
@@ -3317,12 +3506,11 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     native_mixed = dict(harv.attrs.get('condition_native_mixed', {}))
 
     if sale_pieces:
-        sale = pd.concat(sale_pieces, ignore_index=True)
         harv, _decisions, tallies = _attach_sales(
-            t, harv, sale, preserve_answer_masks=preserve_attached_sale_masks)
+            t, harv, sale_pieces, preserve_answer_masks=preserve_attached_sale_masks)
         tally, mismatch = tallies['sale_suppressed'], tallies['sale_basis_mismatch']
-        # On a harvest row the sale's unit is the row's `u`, by construction.  A 0 is
-        # the survey's "did not sell", which has no unit or state.
+        # Same-unit matches with a positive amount carry the sale unit and
+        # state. Keep gate and coverage even when nothing positive was reported.
         holds_sale = _sold_answers(harv)
         harv['Unit_sold'] = harv['u'].astype('string').where(holds_sale, pd.NA)
         harv['Condition_sold'] = harv['condition_sold'].astype('string').where(holds_sale, pd.NA)
@@ -3376,6 +3564,8 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
         harv['_branch'] = pd.array([pd.NA] * len(harv), dtype='string')
         harv['Unit_sold'] = pd.array([pd.NA] * len(harv), dtype='string')
         harv['Condition_sold'] = pd.array([pd.NA] * len(harv), dtype='string')
+        harv['Sale_gate'] = pd.array([pd.NA] * len(harv), dtype='string')
+        harv['Sale_coverage'] = pd.array([pd.NA] * len(harv), dtype='string')
         farm, farm_tally = None, {'wave': t, 'sales': 0, 'value': 0.0, 'by_cause': {}}
         tally = {'wave': t, 'sales': 0, 'rows': 0, 'value': 0.0}
         mismatch = {'wave': t, 'sales': 0, 'rows': 0, 'value': 0.0}
@@ -3390,7 +3580,9 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     if retain.any():
         harv.loc[retain, 'crop'] = harv.loc[retain, '_crop_code'].astype('string')
         harv.loc[retain, ['Quantity_sold', 'Value_sold', 'Unit_sold',
-                          'Condition_sold', '_branch']] = pd.NA
+                          'Condition_sold', 'Sale_gate', 'Sale_coverage', '_branch']] = pd.NA
+    if sale_pieces:
+        harv = _serve_no_sales(harv, sale_pieces)
 
     # GH #637 defect A: keep each native crop coordinate instead of final
     # sum/first across codes sharing a preferred label. Same-code/unit/state
@@ -3654,21 +3846,39 @@ def _crop_2024_perennial_harvest(frame, cropcol, half, condition_labels=None):
     return harvest
 
 
+def _crop_2024_reported_sales(frame, qty, value, flag, error):
+    """Module I / Q lines that report a sale or say explicitly that there was none.
+
+    A positive amount needs an affirmative gate. An explicit No is kept
+    for :func:`_serve_no_sales`, as in the four earlier waves (GH #2775). A line
+    with neither (a blank gate, or Yes with no positive amount) is not served.
+    """
+    from lsms_library._sale_evidence import _amount
+
+    positive = (_sale_amount(frame[qty]).gt(0) | _sale_amount(frame[value]).gt(0)).fillna(False)
+    gate = _amount(frame[flag])
+    if not (gate[positive.to_numpy(dtype=bool)] == 1).all():
+        raise ValueError(error)
+    return frame.loc[positive.to_numpy(dtype=bool) | (gate == 2)]
+
+
 def _crop_2024_perennial_sales(frame, id_field, half):
-    """Return Q sale groups and the same admitted lines at their native grain."""
+    """Return Q sale groups and the same admitted lines at their native grain.
+
+    An explicit No without a crop code names no crop (117 cross-section lines),
+    so it is left out, as ``_sale_block`` leaves it out in the earlier waves.
+    """
     source = f'Malawi 2024-25 Module Q ({half})'
     flag, qty, unit, cond, value = _SALE_RAW_VARS['Q']
     text = 'ag_q02b_oth'
     names = [*_SALE_RAW_VARS['Q'], text]
     _crop_2024_require_columns(frame, ('crop_code', *names), source)
-    positive = (pd.to_numeric(frame[qty], errors='raise').gt(0)
-                | pd.to_numeric(frame[value], errors='raise').gt(0)).fillna(False)
-    frame = frame.loc[positive]
-    if not pd.to_numeric(frame[flag], errors='raise').eq(1).fillna(False).all():
-        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has a positive record without Sale Yes')
+    frame = _crop_2024_reported_sales(
+        frame, qty, value, flag, f'{source} has a positive record without Sale Yes')
+    frame = frame.loc[frame['crop_code'].notna() | frame[flag].eq(1)]
     native = _crop_2024_ids(frame, 'crop_code')
     if native.isna().any() or frame.assign(_native_crop=native).duplicated(['hhid', '_native_crop']).any():
-        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has a missing or repeated positive sale key')
+        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has a missing or repeated sale key')
     crop, code = _crop_codes(frame['crop_code'], perennial=True)
     if crop.isna().any() or frame.assign(_normalized_crop=code).duplicated(['hhid', '_normalized_crop']).any():
         raise ValueError(f'Malawi 2024-25 Module Q ({half}) has an unlabelled or nonunique normalized crop')
@@ -3800,7 +4010,9 @@ def sale_basis_decisions(wave):
 
     Columns: the ``_sale_block`` key (``i``, ``_crop_code``, ``u``,
     ``condition_sold``), ``crop``, ``Quantity_sold``, ``Value_sold``,
-    ``outcome`` (``'exact'``, a registry key, ``'ambiguous'``,
+    ``Sale_gate``, ``Sale_coverage``,
+    ``outcome`` (``'exact'``, a registry key, ``'ambiguous'``, ``'no_sale'``
+    for a match with no positive amount regardless of its gate,
     ``'unresolved'``, or None for a sale with no candidate harvest row),
     ``rung`` and ``basis``.  Re-reads the sources through
     ``get_dataframe``; nothing is cached.

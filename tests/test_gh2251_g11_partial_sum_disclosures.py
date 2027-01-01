@@ -579,29 +579,54 @@ def held_sizing():
     return audit.run_country_sizing_audit(('Senegal', 'Guinea-Bissau'))
 
 
+def _waves(record, *fields):
+    """The *fields* of *record*, wave by wave."""
+    return {t: tuple(r[f] for f in fields) for t, r in record['by_wave'].items()}
+
+
 @pytest.mark.requires_s3
 def test_senegal_held_data_7_reduction_sizing(held_sizing):
+    """Sizes by wave, so that a new wave cannot hide a change in an old one.
+
+    The audit was written beside two changes to 2021-22 that merged separately:
+    ``crop_production`` (GH #2747, 93ce64241), which adds the wave to harvest_kg,
+    yield_kg and gross_crop_revenue, and reviewed input units (GH #2485,
+    d91ddf927), which give more fertiliser rows kilograms.  ``plot_labor``
+    2021-22 (GH #2774) adds the wave to total_labor_days.  No 2018-19 size moved.
+    """
     sen = held_sizing['Senegal']
 
-    # 1. harvest_kg (2018-19)
+    # 1. harvest_kg
     hk = sen['harvest_kg']['record']
-    assert sen['harvest_kg']['served_rows'] == hk['groups_served'] == 2366
-    assert (hk['groups_total'], hk['groups_complete'], hk['groups_partial'],
-            hk['groups_none'], hk['groups_nil_only']) == (8416, 2366, 0, 5467, 583)
-    assert hk['lines_omitted'] == {
-        'missing_quantity': 7, 'missing_unit': 2,
-        'currency_unit': 0, 'no_unit_factor': 5458,
+    assert sen['harvest_kg']['served_rows'] == hk['groups_served'] == 7317
+    assert _waves(hk, 'groups_total', 'groups_complete', 'groups_partial',
+                  'groups_none', 'groups_nil_only') == {
+        '2018-19': (8416, 2366, 0, 5467, 583),
+        '2021-22': (6719, 4951, 0, 1740, 28),
+    }
+    assert _waves(hk, 'lines_omitted') == {
+        '2018-19': ({'missing_quantity': 7, 'missing_unit': 2,
+                     'currency_unit': 0, 'no_unit_factor': 5458},),
+        '2021-22': ({'missing_quantity': 1631, 'missing_unit': 2,
+                     'currency_unit': 0, 'no_unit_factor': 107},),
     }
 
-    # 2. yield_kg (2018-19, literal land key -> on='parcel' == on='plot')
+    # 2. yield_kg (literal land key -> on='parcel' == on='plot')
     yk = sen['yield_kg_parcel']['record']
-    assert sen['yield_kg_parcel']['served_rows'] == yk['plots_served'] == 2280
-    assert (yk['plots_total'], yk['plots_complete'], yk['plots_partial'],
-            yk['plots_none'], yk['plots_nil_only']) == (7712, 2089, 191, 4955, 477)
-    assert (yk['plots_partial_numerator'], yk['plots_partial_denominator']) == (191, 0)
-    assert (yk['households_partial'], yk['households_none']) == (162, 2286)
-    assert yk['partial_reason_counts']['no_unit_factor'] == 191
-    assert sen['yield_kg_plot']['served_rows'] == 2280
+    assert sen['yield_kg_parcel']['served_rows'] == yk['plots_served'] == 7016
+    assert _waves(yk, 'plots_total', 'plots_complete', 'plots_partial',
+                  'plots_none', 'plots_nil_only', 'plots_unmatched') == {
+        '2018-19': (7712, 2089, 191, 4955, 477, 0),
+        '2021-22': (6107, 4661, 75, 1346, 24, 1),
+    }
+    assert _waves(yk, 'plots_partial_numerator', 'plots_partial_denominator') == {
+        '2018-19': (191, 0), '2021-22': (75, 0)}
+    assert _waves(yk, 'households_partial', 'households_none') == {
+        '2018-19': (162, 2286), '2021-22': (62, 817)}
+    # Every 2018-19 partial plot lacks a unit factor; 13 of the 75 in 2021-22 do.
+    assert yk['partial_reason_counts']['no_unit_factor'] == 191 + 13
+    assert yk['partial_reason_counts']['missing_quantity'] == 66
+    assert sen['yield_kg_plot']['served_rows'] == 7016
 
     # 3. fertilizer_rate (household-grain s16b -> no plot_id; upstream nitrogen_partial_plots)
     fr = sen['fertilizer_rate']
@@ -609,18 +634,22 @@ def test_senegal_held_data_7_reduction_sizing(held_sizing):
     assert fr['served_rows'] is None and fr['fertilizer_partial_plots'] is None
     assert fr['currently_dropped_by_fertilizer_rate'] is None
     npp = fr['numerator_nitrogen_partial_plots']
-    assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (984, 529, 2950)
+    assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (1699, 871, 2236)
     assert npp['by_wave']['2018-19']['plots_partial'] == 477
     assert npp['by_wave']['2018-19']['plots_none'] == 1108
-    assert npp['by_wave']['2021-22']['plots_partial'] == 52
-    assert npp['by_wave']['2021-22']['plots_none'] == 1842
+    assert npp['by_wave']['2021-22']['plots_partial'] == 394
+    assert npp['by_wave']['2021-22']['plots_none'] == 1128
 
-    # 4. total_labor_days (2018-19)
+    # 4. total_labor_days: three omitted lines have pay and no days; the fourth is
+    # the family total that is missing with its answer of 9,999
     tld = sen['total_labor_days']['record']
-    assert sen['total_labor_days']['served_rows'] == tld['households_served'] == 2853
-    assert (tld['households_total'], tld['households_complete'],
-            tld['households_partial'], tld['households_none']) == (2854, 2852, 1, 1)
-    assert tld['lines_omitted'] == {'missing_person_days': 2}
+    assert sen['total_labor_days']['served_rows'] == tld['households_served'] == 5472
+    assert _waves(tld, 'households_total', 'households_complete',
+                  'households_partial', 'households_none') == {
+        '2018-19': (2854, 2852, 1, 1), '2021-22': (2619, 2617, 2, 0)}
+    assert _waves(tld, 'lines_omitted') == {
+        '2018-19': ({'missing_person_days': 2},),
+        '2021-22': ({'missing_person_days': 2},)}
 
     # 5. farm_size (2018-19 & 2021-22)
     fs = sen['farm_size']['record']
@@ -632,17 +661,21 @@ def test_senegal_held_data_7_reduction_sizing(held_sizing):
     assert (fs['by_wave']['2021-22']['households_partial'],
             fs['by_wave']['2021-22']['households_none']) == (2, 6)
 
-    # 6. gross_crop_revenue (2018-19; 9 qty_pos == GH #2161 9,999 decodes)
+    # 6. gross_crop_revenue (2018-19: 9 qty_pos == GH #2161 9,999 decodes)
     gcr = sen['gross_crop_revenue_hh']['record']
-    assert sen['gross_crop_revenue_hh']['served_rows'] == gcr['groups_served'] == 1755
-    assert (gcr['groups_total'], gcr['groups_complete'], gcr['groups_partial'],
-            gcr['groups_none'], gcr['groups_nil_only']) == (2892, 1746, 9, 2, 1135)
-    assert gcr['lines_omitted'] == {
-        'missing_sale_value_qty_pos': 9,
-        'missing_sale_value_indicated': 6,
+    assert sen['gross_crop_revenue_hh']['served_rows'] == gcr['groups_served'] == 2820
+    assert _waves(gcr, 'groups_total', 'groups_complete', 'groups_partial',
+                  'groups_none', 'groups_nil_only') == {
+        '2018-19': (2892, 1746, 9, 2, 1135),
+        '2021-22': (2649, 1065, 0, 2, 1582),
+    }
+    assert _waves(gcr, 'lines_omitted') == {
+        '2018-19': ({'missing_sale_value_qty_pos': 9, 'missing_sale_value_indicated': 6},),
+        '2021-22': ({'missing_sale_value_qty_pos': 2, 'missing_sale_value_indicated': 0},),
     }
     gcr_j = sen['gross_crop_revenue_by_j']['record']
-    assert (gcr_j['groups_served'], gcr_j['groups_partial'], gcr_j['groups_none']) == (2753, 2, 11)
+    assert _waves(gcr_j, 'groups_served', 'groups_partial', 'groups_none') == {
+        '2018-19': (2753, 2, 11), '2021-22': (1470, 0, 2)}
 
     # 7. tlu (2018-19)
     tlu = sen['tlu_headcount_first']['record']

@@ -375,7 +375,7 @@ def attach_region_via_sample(
 
         n_unlabelled = 0
 
-        def _report_unlabelled_markets(self, flat, unlabelled, *, column, table, cluster_grain=False):
+        def _report_unlabelled_markets(self, flat, unlabelled, *, column, table, asked=None, cluster_grain=False):
             self.n_unlabelled += int(unlabelled.sum())
 
     sim = _SimulatedCountry()

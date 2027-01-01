@@ -28,6 +28,7 @@ import pytest
 import lsms_library as ll
 from lsms_library.local_tools import IdWalkError, _walk_partition, get_dataframe, id_walk
 from lsms_library.paths import countries_root
+from tests._held_checks import private_held_check
 
 C_DIR = countries_root() / "Senegal"
 OLD, NEW = "2018-19", "2021-22"
@@ -378,6 +379,7 @@ class TestAgainstTheFiles:
                 "nouveau-menage-members-remain-linked":
                     lambda s: s.eq(1).groupby(level="i").any().all()}[name](got["s01q00aa"])
 
+    @private_held_check
     def test_no_served_id_outside_the_crosswalk_is_a_2018_19_id(self):
         """`sample`, a YAML table, and the two 2021-22 script tables."""
         _, links, own = _committed()
@@ -391,16 +393,20 @@ class TestAgainstTheFiles:
         assert (len(base), len(now)) == (7156, 7120)
         assert base & now == set(links.values())              # the shared ids ARE the crosswalk
         assert set(own.values()) <= now and not set(own) & now
+        s = tables["sample"].reset_index()
+        later = s.loc[s["t"] == NEW]
+        assert later["panel_weight"].notna().equals(later["i"].isin(links.values()))
         for t in ids:
             assert ids[t][NEW] <= now and ids[t][OLD] <= base, t
             assert ids[t][NEW] & set(own.values()), t         # each table holds some of the 75
         assert SWAPPED <= now & ids["housing"][NEW]           # (neither has a plot)
-        # The two that changed places, by their raw rows: menage 10 has 9 people, 3 has 5.
-        size = ll.Country("Senegal").household_roster().groupby(level=["t", "i"]).size()
+
+    @private_held_check
+    def test_swapped_households_keep_their_current_member_counts(self):
+        roster = ll.Country("Senegal").household_roster(waves=[NEW])
+        assert roster["Departed"].notna().all()
+        size = roster[~roster["Departed"]].groupby(level=["t", "i"]).size()
         assert (size[NEW, "585003"], size[NEW, "585010"]) == (9, 5)
-        s = tables["sample"].reset_index()
-        later = s.loc[s["t"] == NEW]
-        assert later["panel_weight"].notna().equals(later["i"].isin(links.values()))
 
     def test_check_panel_consistency(self):
         from lsms_library.diagnostics import check_panel_consistency

@@ -463,3 +463,92 @@ from lsms_library.ehcvm_participation import (  # noqa: E402, F401
 
 def farm_participation(df):
     return _participation.from_yaml('Benin', '2018-19', df)
+
+
+# ---------------------------------------------------------------------------
+# crop_production: the s16c rows, for the script and for derivation_inputs (GH #2767)
+# ---------------------------------------------------------------------------
+
+def _crop_label_map(tablename):
+    """Load a ``{Original Label -> Preferred Label}`` dict from
+    ``categorical_mapping.org``.  Returns {} if the table is absent so the
+    caller's passthrough leaves labels unchanged."""
+    from lsms_library.paths import countries_root
+    root = _ShockPath(countries_root()) / 'Benin'
+    try:
+        return tools.get_categorical_mapping(
+            tablename=tablename, idxvars='Original Label',
+            dirs=[f'{root / "2018-19" / "_"}/', f'{root / "_"}/'],
+            **{'Preferred Label': 'Preferred Label'})
+    except (FileNotFoundError, KeyError):   # absent only, as CotedIvoire/Togo (GH #1036 r1)
+        return {}
+
+
+def _crop_labels(source_labels, crop_map):
+    """Map a crop column (string labels from convert_categoricals=True)
+    through ``harmonize_food`` (keyed on Original Label).  Unmapped labels
+    pass through unchanged (kept visible, flagged by the sanity checker)."""
+    lab = source_labels.astype('string')
+    return lab.map(lambda x: crop_map.get(x, x) if pd.notna(x) else pd.NA).astype('string')
+
+
+def _unit_labels(unit_series, unit_map):
+    """Map a harvest or sale unit column (string labels) through the ``u`` table.
+    Unmapped labels pass through unchanged."""
+    u = unit_series.astype('string')
+    return u.map(lambda x: unit_map.get(x, x) if pd.notna(x) else pd.NA).astype('string')
+
+
+def sale_units(codes, labels):
+    """Decode the sale answer using both lists in this file (Q2210-11).
+
+    Codes 1–44 have their own sale labels. The other recorded sale codes
+    are in the 100+ list labelled on the harvest question. Use that code
+    list independently of the household's harvest answer.
+    """
+    meanings = {k: v for k, v in labels['s16cq12b'].items() if k >= 100}
+    meanings.update(labels['s16cq16b'])
+    units = codes.map(meanings)
+    if (codes.notna() & units.isna()).any():
+        raise ValueError('Benin 2018-19: unlabelled sale unit in s16cq16b')
+    return units
+
+
+def crop_rows(labels, codes, value_labels):
+    """s16c, one row per recorded (field, parcel, crop), as served and before kilograms.
+
+    The file read by label, by code, and its value labels alone.  The index is the
+    file's own.
+    """
+    crop_map, unit_map = _crop_label_map('harmonize_food'), _crop_label_map('u')
+    sold_in = sale_units(codes['s16cq16b'], value_labels)
+    # benin.i(), the id of `sample`: format_id(grappe) and menage padded to three digits.
+    household = codes['grappe'].apply(tools.format_id) + codes['menage'].apply(
+        lambda value: tools.format_id(value, zeropadding=3))
+    return pd.DataFrame({
+        'i': household.values,
+        'plot_id': (codes['s16cq02'].apply(tools.format_id).astype(str) + '_'
+                    + codes['s16cq03'].apply(tools.format_id).astype(str)).values,
+        'crop': _crop_labels(labels['s16cq04'], crop_map).values,
+        'u': _unit_labels(labels['s16cq12b'], unit_map).values,
+        'Quantity': labels['s16cq12a'].values,
+        'Quantity_sold': labels['s16cq16a'].values,
+        'Unit_sold': _unit_labels(sold_in, unit_map).values,
+        'Value_sold': labels['s16cq17'].values,
+        # s16cq07 == 'Association de cultures' -> True, 'Pure' -> False
+        'intercropped': labels['s16cq07'].astype('string').map(
+            {'Association de cultures': True, 'Pure': False}).values,
+    }, index=labels.index)
+
+
+def harvest_unit_rows(data):
+    """`crop_rows` with the answers GH #2767's rule reads, for `benin.inputs_*`;
+    `data` is the wave's Data directory."""
+    raw = ['s16cq02', 's16cq03', 's16cq04', 's16cq12a', 's16cq12b', 's16cq16a', 's16cq16b',
+           's16cq17']
+    path = f'{data}/s16c_me_ben2018.dta'
+    labels = tools.get_dataframe(path, convert_categoricals=True)
+    rows = crop_rows(labels, tools.get_dataframe(path, convert_categoricals=False),
+                     tools.get_dataframe(path, categories_only=True))
+    rows = rows.join(labels[raw])
+    return rows[rows['crop'].notna()], raw

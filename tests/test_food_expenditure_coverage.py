@@ -62,6 +62,11 @@ def reads(monkeypatch):
 
     def load(self, waves, table, **kw):
         calls[self.name, table] += 1
+        # A trusted reader can request both maps before finalizing the
+        # invented rows. Keep this fixture independent of installed IDs.
+        if table in {"panel_ids", "updated_ids"}:
+            assert waves is None
+            return {}
         data = frames[self.name]
         if isinstance(data, Exception):
             raise data
@@ -97,6 +102,23 @@ def _invoke(method, *args, **opts):
 
 def _coverage_warnings(caught):
     return [w for w in caught if issubclass(w.category, FoodExpenditureCoverageWarning)]
+
+
+@pytest.mark.parametrize("preload", [False, True])
+def test_trusted_food_fixture_limits_the_panel_lookups(reads, preload):
+    frames, calls, _ = reads
+    name = "Burkina_Faso"
+    frames[name] = _acquired(*_partition(NEW))
+    country = C(name, preload_panel_ids=preload, assume_cache_fresh=True)
+    maps = ("panel_ids", "updated_ids")
+    assert all(calls[name, table] == int(preload) for table in maps)
+    got, caught = _invoke(country.food_expenditures, basis="total")
+    assert got["Expenditure"].tolist() == [60]
+    assert KEY not in got.attrs and not _coverage_warnings(caught)
+    assert all(calls[name, table] == 1 for table in maps)
+    assert country.panel_ids == country.updated_ids == {}
+    with pytest.raises(AssertionError, match="unexpected_table"):
+        country._aggregate_wave_data(None, "unexpected_table")
 
 
 def _assert_old_contract(method, *args, **opts):

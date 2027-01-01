@@ -45,7 +45,8 @@ which is what the three wave scripts call.
 
 According to the data map, 'District codes need to be checked; may be good to harmonize across waves; may be good to integrate numerical codes and string names into numerical labeled variables; at least a few communities span two Eas--does that make sense? Rural/urban codes are missing from Wave 2; within Wave 1, there is some rural vs. urban inconsistency between public World Bank data and private PII data; there is some admin data from W1 that I haven't found in W2 that we may want to consider either removing from the dataset or pursuing in W2.'
 
-So 2009-10 (Wave 1) has information but 2013-14 (Wave 2) does not. For now, all of 2013-14 has Ghana set as its region.
+An earlier note used “Ghana” for the entire wave. The API keeps Region
+missing (see “Regional markets by wave”).
 
 ** TODO household_characteristics.py
 ** TODO food_acquired.py
@@ -451,7 +452,7 @@ GH #140's own hypothesis, =FPrimary[:6]=, is wrong by a wide margin: 583
 prefixes in 2013-14 and 893 in 2017-18, against 334 real EAs.  Treat it as
 refuted.
 
-** 3. Weights exist for wave 1 ONLY, and that is producer-side
+** 3. The sample provides weights in wave 1 only
 
 =hhweight3= / =ppweight3= in =2009-10/Data/key_hhld_info.dta= are the THIRD
 revision, superseding =hhweight2= (=S10AI.dta=) and =hhweight= (=S5D3.dta=),
@@ -464,12 +465,13 @@ against =S1D.dta='s 18,889 members; max deviation 9.6e-07, i.e. float32
 rounding).  It is a *per-person expansion weight*, not a panel weight.  This
 settles GH #140 open question 6.
 
-*No panel weight exists in any wave*, and waves 2 and 3 have no sampling weight
-at all -- all 189 of their =.dta= files were swept and the only "weight"
-variables are anthropometric body weight.  This is *positive* evidence, not an
-absence of searching: =2013-14/Documentation/Variable Lists/key_hhinfo_panel.xlsx=
-rows 17--18 assign =hhweight=/=ppweight= to wave 1 only, with every wave-2 cell
-blank.  No config change can close that gap.
+The 2026-08-19 inventory found no sampling or panel weight in the 89 wave-2
+and 100 wave-3 Stata files then held. The ten later wave-3 additions in
+=2017-18/Documentation/SOURCE.org= were outside that search. Rows 17--18
+of =2013-14/Documentation/Variable Lists/key_hhinfo_panel.xlsx= assign
+=hhweight=/=ppweight= to wave 1, with every wave-2 cell blank. See
+=slurm_logs/ghana_audit/FINDINGS_ghanasps_weights_clusters.org= and
+GH #792 for the scope of this evidence.
 
 ** What =sample().strata= supplies (GH #1577)
 
@@ -497,9 +499,9 @@ would lose information. Both populated waves carry the
 =key_hhld_info.dta= is *not* a superset of the households in the food module.
 At source level (both files use 9-digit =hhno=), =S11A.dta= carries 29 =hhno=
 absent from =key_hhld_info.dta=, and =key_hhld_info.dta= carries 35 absent from
-=S11A.dta=.  So 690 of 407,929 =food_acquired= rows (0.17%, 29 households) take
-a NULL =v=.  That is a property of the shipped extract.  Do not loosen the join
-to hide it.
+=S11A.dta=. Those unmatched food households account for 690 of 119,847
+baseline =food_acquired= rows. They keep both =v= and the regional market
+missing. Preserve the exact match on the household and wave.
 
 * Wave 3 (2017-18) is a MIXED-VINTAGE directory (2026-08-19)
 
@@ -2318,28 +2320,44 @@ Verified on a warm-then-rebuilt read 2026-09-07: 54,251 rows, ten labels, no
 "Unknown relationship labels" warning; the tuple change is confined to the
 617 adopted rows.
 
-** Region-market dependency remains missing (2026-10-14 release audit; GH #140)
+** Regional markets by wave (GH #140, item 1)
 
-Cluster identity is available through =sample()=, as documented above; it is
-not a geographic =Region= lookup. The current =sample= exposes no =Region=
-column (=2017-18='s source =region= is mapped to =strata=), and neither the
-country scheme nor its wave configs declares =cluster_features=. The frozen
-release audit at =7fa05179= records =market='Region'= calls for
-=food_expenditures=, =food_prices= and =food_quantities= raising
-="cluster_features returned no data for any wave."=; =Feature= warns and
-excludes GhanaSPS from those variants. It records the same exception for
-=household_characteristics(market='Region')=. Ordinary declared-table calls
-succeed. The relevant market helpers and declarations are unchanged since
-=v0.14.0=; this is a retained dependency gap.
+On household tables, =market='Region'= looks up =sample()= by =(i, t)=.
+The 2026-10-14 release audit recorded an error when no geography was
+declared. After GH #1913 that case produced a single country market and
+a warning. The two observed waves now supply Region directly.
 
-The earlier =other_features.py= TODO says, "For now, all of 2013-14 has Ghana
-set as its region." That is not an implemented fallback in the current API.
-It remains a historical claim to reconcile, alongside the documented wave-2
-source geography gap. Do not recreate the earlier false claim that cluster
-identity is unavailable, infer Region from =strata= without source review, or
-fabricate a national market to hide the dependency failure. GH #110 was closed
-as superseded by the still-open umbrella [[https://github.com/ligon/LSMS_Library/issues/140][#140]],
-whose plan already includes =cluster_features=.
+- In 2009-10, =key_hhld_info.dta= supplies =id1= for all 5,009
+  households. Both =id1= and =urbrur= are constant within each of
+  the 334 EAs. Only this wave supplies =cluster_features()=, with
+  =Region= and =Rural= indexed by =(t, v)=. Both tables use the same
+  three-digit =id3= key. The seven =loc7= strata cannot identify Region.
+- In 2013-14, =01a_consent.dta= supplies the household key but lacks
+  Region. The geography file =w2_hh_geodata_w3preloads= listed in
+  =key_hhinfo_panel.xlsx= is missing from the extract. All 4,774
+  households retain a missing Region even when requested separately.
+  The gap in these files does not establish whether households were
+  asked about Region. The all-missing-column audit remains active.
+- In 2017-18, =00_hh_info.dta= supplies =region= for all 5,669
+  households. Its ten labels agree with the =regioncode= and
+  =regionname= lookup in =00_comm_info.dta= via =r_code=. Households
+  within 215 of 334 sampling EAs have different labels. For 443
+  households the recorded region differs from the baseline EA's region.
+  This difference alone cannot establish who moved. Use each household's
+  recorded region and keep the sampling EA unchanged.
+
+A market call keeps =m= missing for the middle wave and for baseline food
+rows without a matching household key. It reports those rows with
+=NullIndexKeyWarning=. Group with =dropna=False= to retain them.
+Requesting =sample(market='District')= raises =KeyError= because the
+cluster table has no District column.
+
+The opt-in =median_price= and =purchase_gap_median= methods use cluster
+geography. They gain a regional step in 2009-10 only. Household Region
+in 2017-18 supplies no such step. With =purchase_gap_median=, an all-wave
+request returns zero =Filled_Region= outside the baseline. A request
+for the two later waves omits that column. Reported expenditures are
+unchanged.
 
 * 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
 
@@ -2450,3 +2468,17 @@ by more than four ULP. On invented operands =[1e16, 1, 1, -1e16]= it
 gives 2 where the original scalar sum gives 0. Only singletons use the
 grouped result. Every repeated key keeps the scalar sum in source order,
 including its missing operands and the =min_count=1= rule.
+
+* 2026-12-31 -- The standalone unit tables still need a codec (GH #926)
+
+The “pure ASCII” observation above concerns the retired =food_items.org=.
+=_/units.org= contains 38 high bytes, all non-breaking spaces (0xA0).
+It fails strict UTF-8. ISO-8859-1 and Windows-1252 give identical typed
+tables here, which cannot identify the historical encoding.
+
+The explicit ISO-8859-1 reads cover =unit09= (44 codes) and
+=harmonizedunit= (47 Preferred labels). Four calls in the three food
+scripts and three in =w1_unit_labels= and =harvest_unit_vocabulary=
+share this file. Checks with invented purchases cover both lookups in
+2009-10 and the later wave columns. The global =Kilogram= → =Kg= mapping
+comes after the script. A change needs both food and harvest checks.

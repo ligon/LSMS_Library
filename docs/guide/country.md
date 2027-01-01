@@ -127,6 +127,12 @@ and 33 administrative areas in 2018–19 and 2021–22. See
 for the source fields, grouping examples and the case where a cluster
 label differs from a household’s answer.
 
+`market='District'` uses the district label alone, without its region.
+Three surveys used to have their own name for this level: Azerbaijan
+(`Rayon`), Liberia (`County`) and EthiopiaRHS (`Woreda`). The columns are now
+called `District`. `market='Rayon'`, `'County'` and `'Woreda'` still work for
+those surveys and give a `DeprecationWarning`. They will be removed in 0.23.0.
+
 ### Which asset ages need review?
 
 The surveys ask for years of possession or the age of the item. Some
@@ -350,7 +356,10 @@ Some of these people may have left the household, because many surveys do not as
 a leaver's age; the report cannot tell which. The table itself is the same with and without the report.
 `LSMS_AGE_STRICT=1` turns the warning into an `UnknownAgeError`, also when the count could not run.
 
-For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
+The review covers both EHCVM rounds in Benin, Burkina Faso,
+Côte d’Ivoire, Guinea-Bissau, Mali, Niger, Senegal and Togo.
+Togo calls its first round `2018`. The other seven use `2018-19`.
+All eight use `2021-22` for the second round. In those waves,
 `food_expenditures(basis='total')` keeps the available values and reports
 coverage only if recorded own production or gifts still lack a value after
 any requested valuation. With no remaining gap, the

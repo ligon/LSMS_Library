@@ -1,190 +1,399 @@
-"""Tests for Niger ECVMA 2014–15 sub-100g full-tiya cereal quotes (GH #2636).
-
-Two tiers:
-  1. Synthetic tests (always run, data-free): verify ``screen_full_tiya_cereal_grams``,
-     ``flag_sub_100g_full_tiya_cereals``, ``full_tiya_cereal_lookup``, and
-     ``compare_full_tiya_withholding`` preserve native values by default and
-     accurately report removed/changed cells and log price-per-kg shifts under
-     the opt-in 100 g review screen.
-  2. Held-data aggregate verification (runs when Niger 2011–12 and 2014–15 CS07
-     blobs are present locally or S3 credentials are configured; skips cleanly
-     at collection time in data-free CI): pins the exact GH #2636 counts,
-     neighbor-slot structure, 2011–12 zero-count check, and withholding shift.
-"""
+"""CS07 full-tiya price bases, with separate native diagnostics (GH #2636)."""
 from __future__ import annotations
+
+import inspect
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from lsms_library import _niger_diagnostics as nd
+from lsms_library import Country, _niger_diagnostics as nd
+from lsms_library.countries.Niger._ import niger
+from lsms_library.derivations import records_for
+from tests._cs07_checks import private_cs07_check
 
 
-def _synthetic_community_prices() -> pd.DataFrame:
-    """Synthetic CS07 community_prices covering all three GH #2636 patterns."""
-    rows = [
-        # Site S1 visit 1: normal peer maize + sub-100g millet (23.2 g, decimal shift)
-        ('2014-15', 'S1', 'Maïs en grain', 'Gramme', '7013', 1, 1, 800.0, 2360.0),
-        ('2014-15', 'S1', 'Mil', 'Gramme', '7022', 1, 1, 600.0, 23.2),
-        # Site S2 visit 2: slot 1 normal gram (2905 g) + slot 2 sub-100g (1 g) on same row
-        ('2014-15', 'S2', 'Maïs en grain', 'Gramme', '7013', 2, 1, 400.0, 2905.0),
-        ('2014-15', 'S2', 'Maïs en grain', 'Gramme', '7013', 2, 2, 450.0, 1.0),
-        # Site S3 visit 2: 7013 has 1 g, 7014 has normal 2837 g -> cell survives, median moves
-        ('2014-15', 'S3', 'Maïs en grain', 'Gramme', '7013', 2, 1, 900.0, 1.0),
-        ('2014-15', 'S3', 'Maïs en grain', 'Gramme', '7014', 2, 1, 900.0, 2837.0),
-        # Site S4 visit 2: sole reading for Sorgho at 3 g -> withholding removes cell
-        ('2014-15', 'S4', 'Sorgho', 'Gramme', '7053', 2, 1, 300.0, 3.0),
-        # Non-gram unit (Kg) and non-tiya variety (7011 sack) must be ignored
-        ('2014-15', 'S4', 'Mil', 'Kg', '7022', 2, 1, 350.0, 3.0),
-        ('2014-15', 'S4', 'Maïs en grain', 'Gramme', '7011', 2, 1, 500.0, 50.0),
-        # Non-positive quantity / price must be ignored
-        ('2014-15', 'S4', 'Mil', 'Gramme', '7022', 2, 1, 500.0, 0.0),
-    ]
-    df = pd.DataFrame(
-        rows, columns=['t', 'v', 'j', 'u', 'variety', 'visit', 'obs', 'Price', 'Quantity']
+WAVE = '2014-15'
+KG = niger.CS07_TIYA_KG
+BOWL = niger.CS07_TIYA_BOWL
+WITHHELD = niger.CS07_TIYA_WITHHELD
+KEY = ['v', 'variety', 'visit', 'obs']
+
+
+def _quotes():
+    """Fictitious prices and sites. Only questionnaire codes and units are real."""
+    codes = ['7022', '7022', '7053', '7054', '7013', '7014', '7013', '7014']
+    frame = pd.DataFrame({
+        'v': [str(9100000 + i) for i in range(8)], 'variety': codes,
+        'visit': [1] + [2] * 7, 'obs': 1, 'Price': np.arange(8) + 61.25,
+        'Quantity': [48.75, 3., 3., 3., 1., 1., 1., 1.], 'u': 'Gramme',
+        'second_entry_disagrees': False, 'Derivation': pd.array([pd.NA] * 8, dtype='string'),
+    })
+    # Keep a normal neighboring quote, a second variety sharing its food,
+    # an unrelated kilogram, a sack, an exact threshold and two invalids.
+    other = frame.iloc[[4, 4, 1, 1, 3, 5, 6]].copy()
+    other['obs'] = [2, 2, 2, 3, 2, 2, 2]
+    other['variety'] = ['7013', '7014', '7022', '7011', '7054', '7014', '7013']
+    other['u'] = ['Gramme', 'Gramme', 'Kg', 'Gramme', 'Gramme', 'Gramme', 'Gramme']
+    other['Quantity'] = [1650., 1825., 4., 51., 100., 0., 34.]
+    other['Price'] = [32., 59., 41., 5., 3., 31., 0.]
+    quotes = pd.concat([frame, other], ignore_index=True)
+    quotes['j'] = quotes.variety.map(niger.CS07_TIYA_CEREALS).fillna('Other')
+    return quotes
+
+
+@pytest.fixture
+def reviewed(monkeypatch):
+    quotes = _quotes()
+    digest = niger._reviewed_answers_digest(
+        quotes.loc[:7, KEY + ['Price', 'Quantity']], 'Niger/2014-15/CS07/GH2636')
+    monkeypatch.setattr(niger, '_CS07_TIYA_SHA256', digest)
+    return quotes
+
+
+@pytest.fixture
+def grids(monkeypatch, reviewed):
+    """Invent both CS07 visits with the original variable-name case."""
+    from lsms_library import missing_codes
+
+    codes = pd.DataFrame({
+        'grappe': reviewed.v[:8].astype(int), 'numquest': 1, 'passage': reviewed.visit[:8],
+        'cs07q01': reviewed.j[:8].map({'Mil': 1, 'Maïs en grain': 2, 'Sorgho': 3}),
+        'cs07q02': reviewed.variety[:8].astype(int), 'cs07q03': 2,
+        'cs07q04': reviewed.Price[:8], 'cs07q05': reviewed.Quantity[:8],
+        'cs07q06': np.nan, 'cs07q07': np.nan, 'cs07q08': np.nan, 'cs07q09': np.nan,
+    })
+    codes.loc[4, ['cs07q06', 'cs07q07']] = [81.25, 1650.]  # same unit, ordinary slot
+    labels = codes.assign(cs07q01=reviewed.j[:8].astype('string'),
+                          cs07q02='Invented cereal', cs07q03='Gramme')
+
+    def read(path, *, convert_categoricals):
+        assert missing_codes._NATIVE.get()
+        frame = labels if convert_categoricals else codes
+        if str(path).endswith(niger._CS07_2014_P2):
+            rename = {c: c.upper() for c in codes if c.startswith('cs07')}
+            return frame.iloc[1:].reset_index(drop=True).rename(columns=rename)
+        assert str(path).endswith(niger._CS07_FILES[WAVE][0][0])
+        return frame.iloc[:1].copy()
+
+    # The registry loads a separate country module by path. Use the same
+    # invented digest there, or a refusal would prove nothing about Q01.
+    access = records_for('Niger', 'community_prices')[KG].resolve('inputs')
+    module = inspect.getmodule(access)
+    monkeypatch.setattr(module, '_CS07_TIYA_SHA256', niger._CS07_TIYA_SHA256)
+    monkeypatch.setattr(module.tools, 'get_dataframe', read)
+    monkeypatch.setattr(module, '_community_prices_maps',
+                        lambda dirs: ({'viande de boeuf': 'Beef'}, {}))
+    return labels, codes
+
+
+def _expand_grids(grids):
+    labels, codes = grids
+    mapping = {'viande de boeuf': 'Beef'}
+    first = niger._community_price_triples(
+        labels.iloc[:1], mapping, {}, niger.CS07_TRIPLES[WAVE], codes=codes.iloc[:1])
+    second = niger._cs07_2014_visit2(labels.iloc[1:], codes.iloc[1:], mapping, {})
+    return pd.concat([first, second.drop(columns='source_row')], ignore_index=True)
+
+
+def _same_slots(left, right):
+    """Both anti-joins must be empty, with one complete key on each side."""
+    for frame in (left, right):
+        if (frame.index.names != ['t', *KEY] or not frame.index.is_unique
+                or frame.index.to_frame(index=False).isna().any().any()):
+            return False
+    return left.index.difference(right.index).empty and right.index.difference(left.index).empty
+
+
+@pytest.mark.parametrize('dtype', ['object', 'string', 'category'])
+def test_preferred_product_guard_checks_every_slot_before_either_route(reviewed, dtype):
+    quotes = reviewed.astype({'j': dtype})
+    assert niger.derive_cs07_tiya_weights(quotes, WAVE).Derivation.count() == 8
+    for index in range(8):
+        for replacement in (pd.NA, 'Other'):
+            drift = quotes.copy()
+            drift.loc[index, 'j'] = replacement
+            with pytest.raises(AssertionError, match='2636'):
+                niger.derive_cs07_tiya_weights(drift, WAVE)
+    with pytest.raises(AssertionError, match='2636'):
+        niger.derive_cs07_tiya_weights(quotes.drop(columns='j'), WAVE)
+
+
+@pytest.mark.parametrize('row', [0, 1, 4], ids=['withheld', 'kg', 'bowl'])
+@pytest.mark.parametrize('product', [pd.NA, 'Unrelated'])
+def test_grid_product_drift_stops_all_three_input_routes(grids, row, product):
+    grids[0].loc[row, 'cs07q01'] = product
+    country = Country('Niger', preload_panel_ids=False)
+    with pytest.raises(AssertionError, match='2636'):
+        niger.derive_cs07_tiya_weights(_expand_grids(grids), WAVE)
+    for key in (KG, BOWL, WITHHELD):
+        with pytest.raises(AssertionError, match='2636'):
+            country.derivation_inputs(key)
+
+
+def test_grid_inputs_and_served_products_are_one_to_one_in_both_directions(grids):
+    country = Country('Niger', preload_panel_ids=False)
+    corrected = niger.derive_cs07_tiya_weights(_expand_grids(grids), WAVE)
+    served = niger._finish_community_prices(corrected, WAVE).reset_index().set_index(['t', *KEY])
+    assert len(served) == 9 and served.Derivation.count() == 8
+    assert served.loc[served.Derivation.isna(), 'u'].tolist() == ['Gramme']
+    for key in (KG, BOWL, WITHHELD):
+        expected = served.loc[served.Derivation.eq(key)]
+        inputs = country.derivation_inputs(key)
+        pd.testing.assert_frame_equal(inputs, country.derivation_inputs(key, wave=WAVE))
+        assert _same_slots(inputs, expected)
+        assert not _same_slots(inputs.iloc[1:], expected)
+        assert not _same_slots(inputs, expected.iloc[1:])
+        assert not _same_slots(pd.concat([inputs, inputs.iloc[:1]]), expected)
+        inputs = inputs.reindex(expected.index)
+        assert inputs.j.equals(expected.j)
+        assert inputs.Price.equals(expected.Price)
+        assert inputs.Quantity.equals(expected.Quantity.fillna(expected.Quantity_native))
+        prefix, other = ('cs07q', 'CS07Q') if key == WITHHELD else ('CS07Q', 'cs07q')
+        assert inputs[prefix + '03'].eq(2).all()
+        assert inputs[prefix + '05'].eq(inputs.Quantity).all()
+        assert inputs.filter(regex='^' + other).isna().all().all()
+
+
+def test_scope_is_the_exact_reviewed_set():
+    with pytest.raises(AssertionError, match='2636'):
+        niger.derive_cs07_tiya_weights(_quotes(), WAVE)
+    for wave in ('2011-12', '2018-19', '2021-22'):
+        pd.testing.assert_frame_equal(niger.derive_cs07_tiya_weights(_quotes(), wave), _quotes())
+    for key in (KG, BOWL, WITHHELD):
+        entry = records_for('Niger', 'community_prices')[key]
+        assert entry['waves'] == [WAVE]
+        assert entry.resolve().__name__ == 'derive_cs07_tiya_weights'
+        assert callable(entry.resolve('inputs'))
+
+
+@pytest.mark.parametrize('column,value', [
+    ('v', '9200022'), ('v', '09100000'), ('variety', '7054'), ('visit', 2),
+    ('obs', 3), ('Price', 80.125), ('Quantity', 42.5), ('u', 'Kg'),
+    ('second_entry_disagrees', True), ('second_entry_disagrees', pd.NA),
+    ('Derivation', niger.CS07_INFERRED_GRAMS),
+])
+def test_changed_or_contested_slots_require_review(reviewed, column, value):
+    reviewed['second_entry_disagrees'] = reviewed['second_entry_disagrees'].astype('boolean')
+    reviewed.loc[0, column] = value
+    with pytest.raises(AssertionError, match='2636'):
+        niger.derive_cs07_tiya_weights(reviewed, WAVE)
+
+
+def test_new_missing_repeated_and_reassigned_candidates_require_review(reviewed):
+    extra = reviewed.iloc[[0]].assign(v='9900011')
+    collision = reviewed.iloc[[0]].assign(Quantity=1250.)
+    swap = reviewed.copy()
+    swap.loc[[1, 2], 'Price'] = swap.loc[[2, 1], 'Price'].to_numpy()
+    augmented = [pd.concat([reviewed, rows], ignore_index=True)
+                 for rows in (extra, collision, reviewed.iloc[[0]])]
+    for changed in [*augmented, reviewed.iloc[1:], swap, reviewed.assign(t='2011-12')]:
+        with pytest.raises(AssertionError, match='2636'):
+            niger.derive_cs07_tiya_weights(changed, WAVE)
+
+
+def test_slot_specific_corrections_and_originals(reviewed):
+    original = reviewed.copy()
+    corrected = niger.derive_cs07_tiya_weights(reviewed.sample(frac=1, random_state=15), WAVE)
+    corrected = corrected.sort_index()
+    assert reviewed.equals(original)
+    assert corrected.loc[:7, 'Derivation'].tolist() == [WITHHELD] + [KG] * 3 + [BOWL] * 4
+    assert corrected.loc[:7, 'u'].tolist() == ['Gramme'] + ['Kg'] * 3 + ['Tiya'] * 4
+    assert pd.isna(corrected.loc[0, 'Quantity'])
+    assert corrected.loc[8:, reviewed.columns].equals(original.loc[8:])
+    assert corrected['Quantity_native'].notna().equals(corrected['Quantity'].isna())
+    assert corrected['u_native'].notna().equals(corrected['u'].ne(original['u']))
+    assert corrected['u_native'].fillna(corrected['u']).eq(original['u']).all()
+    assert corrected['Quantity_native'].fillna(corrected['Quantity']).eq(original['Quantity']).all()
+    assert corrected['Price'].equals(original['Price'])
+
+
+def test_lookup_uses_only_metric_evidence_and_keeps_variety_weighting(reviewed):
+    corrected = niger.derive_cs07_tiya_weights(reviewed, WAVE)
+    before = corrected.copy()
+    got = nd.full_tiya_cereal_lookup(corrected)
+    assert corrected.equals(before)
+    assert got['n_slots'].sum() == 6
+    assert len(got) == 4
+    assert got.loc[(WAVE, '9100001', 'Mil', 2), 'mass_kg'] == 3
+    assert got.loc[(WAVE, '9100001', 'Mil', 2), 'price_per_kg'] == pytest.approx(62.25 / 3)
+    pair = got.loc[(WAVE, '9100004', 'Maïs en grain', 2)]
+    assert pair.n_varieties == pair.n_slots == 2
+    assert pair.price_per_kg == pytest.approx((32 / 1.65 + 59 / 1.825) / 2)
+    assert nd.full_tiya_cereal_lookup(corrected, min_quantity_g=100).equals(got)
+    assert nd.full_tiya_cereal_lookup(corrected, min_quantity_g=2000).n_slots.sum() == 3
+    assert nd.full_tiya_cereal_lookup(corrected, min_quantity_g=3001).empty
+    native = nd.screen_full_tiya_cereal_grams(corrected)
+    assert nd.full_tiya_cereal_lookup(native).equals(got)
+    # An unreviewed reading stays on its original basis, even below the threshold.
+    assert nd.full_tiya_cereal_lookup(reviewed).n_slots.sum() == 11
+
+
+def test_each_variety_has_one_vote_in_the_price_lookup(reviewed):
+    neighbor = reviewed.iloc[[8]].assign(obs=3, Price=232.)
+    combined = pd.concat([reviewed, neighbor], ignore_index=True)
+    corrected = niger.derive_cs07_tiya_weights(combined, WAVE)
+    row = nd.full_tiya_cereal_lookup(corrected).loc[(WAVE, '9100004', 'Maïs en grain', 2)]
+    assert row.n_varieties == 2 and row.n_slots == 3
+    assert row.price_per_kg == pytest.approx(((32 + 232) / (2 * 1.65) + 59 / 1.825) / 2)
+
+
+def test_native_screen_and_withholding_are_still_reproducible(reviewed):
+    corrected = niger.derive_cs07_tiya_weights(reviewed, WAVE)
+    before = corrected.copy()
+    native = nd.screen_full_tiya_cereal_grams(corrected)
+    assert len(native) == 11
+    flagged = nd.flag_sub_100g_full_tiya_cereals(corrected)
+    assert flagged.Quantity.tolist() == reviewed.loc[:7, 'Quantity'].tolist()
+    assert flagged.loc[4, 'sibling_slots_n'] == 2
+    assert flagged.loc[4, 'sibling_max_g'] == 1650
+    assert flagged.loc[4, 'same_site_cereal_median_g'] == (1650 + 1825) / 2
+    assert pd.isna(flagged.loc[0, 'same_site_cereal_median_g'])
+    for visits in (None, (1,), (2,)):
+        expected = nd.compare_full_tiya_withholding(reviewed, visits=visits)
+        actual = nd.compare_full_tiya_withholding(corrected, visits=visits)
+        for key in ('removed_cells', 'changed_cells'):
+            pd.testing.assert_frame_equal(expected[key], actual[key])
+        assert expected['flagged_slots'] == actual['flagged_slots']
+        assert expected['max_abs_dlog_price_per_kg'] == actual['max_abs_dlog_price_per_kg']
+    assert corrected.equals(before)
+    with pytest.raises(ValueError, match='positive'):
+        nd.screen_full_tiya_cereal_grams(corrected, threshold_g=0)
+    with pytest.raises(ValueError, match='positive'):
+        nd.full_tiya_cereal_lookup(corrected, min_quantity_g=-1)
+
+
+@pytest.mark.parametrize('diagnostic', [nd.screen_full_tiya_cereal_grams,
+                                        nd.full_tiya_cereal_lookup])
+def test_review_evidence_cannot_be_partially_removed_or_misassigned(reviewed, diagnostic):
+    corrected = niger.derive_cs07_tiya_weights(reviewed, WAVE)
+    for data in (corrected, nd.flag_sub_100g_full_tiya_cereals(corrected)):
+        for column in ('Derivation', 'Quantity_native', 'u_native'):
+            with pytest.raises(ValueError, match='2636'):
+                diagnostic(data.drop(columns=column))
+        for i, column, value in ((0, 'Quantity_native', pd.NA), (1, 'u_native', pd.NA),
+                                 (4, 'u_native', 'Kg'), (0, 'Derivation', pd.NA),
+                                 (1, 'Derivation', BOWL), (4, 'Derivation', KG)):
+            damaged = data.copy()
+            damaged.loc[i, column] = value
+            with pytest.raises(ValueError, match='2636'):
+                diagnostic(damaged)
+    # Partial *row* coverage is valid, as are untagged historical frames.
+    diagnostic(corrected.iloc[[0]].drop(columns='u_native'))
+    diagnostic(corrected.iloc[[1]].drop(columns='Quantity_native'))
+    diagnostic(reviewed.drop(columns='Derivation'))
+    diagnostic(reviewed.assign(Derivation=niger.CS07_INFERRED_GRAMS))
+    assert diagnostic(corrected.drop(columns='Derivation'), waves=[]).empty
+
+
+def test_wave_country_and_historical_form_scope(reviewed):
+    corrected = niger.derive_cs07_tiya_weights(reviewed, WAVE)
+    foreign = corrected.assign(country='Other')
+    feature = corrected.assign(country='Niger').set_index('country')
+    both = pd.concat([feature, foreign.set_index('country')])
+    for diagnostic in (nd.screen_full_tiya_cereal_grams, nd.full_tiya_cereal_lookup):
+        pd.testing.assert_frame_equal(diagnostic(feature, waves=WAVE),
+                                      diagnostic(feature, waves=[WAVE]))
+        assert not diagnostic(feature, waves=WAVE).empty
+        assert diagnostic(feature, waves='2011-12').empty
+        for frame in (both, foreign):
+            with pytest.raises(ValueError, match='Niger'):
+                diagnostic(frame)
+    # A tag cannot authorize kilograms in an earlier wave.
+    prior = corrected.assign(t='2011-12')
+    assert nd.full_tiya_cereal_lookup(prior, waves=None).n_slots.sum() == 3
+    slots = reviewed.iloc[[8, 8]].assign(obs=[1, 4], Quantity=[100., 350.])
+    pooled = nd.screen_full_tiya_cereal_grams(slots)
+    assert pooled.sibling_slots_n.tolist() == [2, 2]
+    assert pooled.sibling_max_g.tolist() == [350., 350.]
+
+
+@pytest.mark.parametrize('invalid', [0., -1., np.nan, np.inf, -np.inf])
+def test_thresholds_must_be_positive_and_finite_before_any_read(monkeypatch, invalid):
+    monkeypatch.setattr(nd, 'get_dataframe', lambda *a, **k: pytest.fail('unexpected read'))
+    with pytest.raises(ValueError, match='positive'):
+        nd.screen_full_tiya_cereal_grams(_quotes(), threshold_g=invalid)
+    with pytest.raises(ValueError, match='positive'):
+        nd.full_tiya_cereal_lookup(_quotes(), min_quantity_g=invalid)
+    with pytest.raises(ValueError, match='positive'):
+        nd.inspect_cs07_neighbor_slots(threshold_g=invalid)
+
+
+def _held_checks():
+    """Return aggregate checks only. Do not return frames in assertion traces."""
+    country = Country('Niger', preload_panel_ids=False)
+    prices = country.community_prices(waves=['2011-12', WAVE])
+    earlier = nd.screen_full_tiya_cereal_grams(prices, waves=['2011-12'])
+    native = nd.screen_full_tiya_cereal_grams(prices)
+    flagged = native.loc[native['sub_threshold_gram']]
+    keys = ['t', *KEY]
+    neighbors = nd.inspect_cs07_neighbor_slots(WAVE).rename(columns={'slot': 'obs'})
+    paired = flagged.merge(neighbors, on=keys, suffixes=('', '_raw'), validate='one_to_one')
+    checks = {
+        'coverage': prices.index.is_unique and len(prices) == 60046,
+        'earlier': (earlier.groupby('visit').size().to_dict() == {1: 524, 2: 568}
+                    and not earlier.sub_threshold_gram.any()
+                    and nd.inspect_cs07_neighbor_slots('2011-12').empty),
+        'native': native.groupby('visit').size().to_dict() == {1: 942, 2: 1133},
+        'slots': (len(paired) == len(neighbors) == len(flagged) == 8
+                  and not paired.second_entry_disagrees.fillna(True).any()
+                  and paired.unit_code.eq(2).all()
+                  and paired.Price.eq(paired.Price_raw).all()
+                  and paired.Quantity.eq(paired.Quantity_raw).all()
+                  and paired.has_gram_scale_sibling.sum() == 1
+                  and paired.n_positive_sibling_slots.eq(0).sum() == 7),
+    }
+    current = prices.xs(WAVE, level='t').reset_index()
+    cereal = current.loc[current.variety.isin(nd.FULL_TIYA_CEREAL_VARIETIES)]
+    peers = cereal.loc[cereal.visit.eq(2) & cereal.u.eq('Kg') & cereal.u_native.isna()]
+    triples = peers.loc[peers.Quantity.eq(3)]
+    bowls = flagged.loc[flagged.Derivation.eq(BOWL)]
+    earlier_bowls = cereal.loc[cereal.visit.eq(1) & cereal.u.eq('Tiya')
+                               & cereal.Quantity.eq(1)]
+    checks['comparison sites'] = (
+        flagged.loc[flagged.visit.eq(2), 'v'].nunique() == 6
+        and bowls.v.nunique() == 3 and bowls.v.isin(earlier_bowls.v).all()
     )
-    return df.set_index(['t', 'v', 'j', 'u', 'variety', 'visit', 'obs'])
-
-
-class TestFullTiyaSynthetic:
-    def test_screen_preserves_input_and_flags_sub_100g_only(self):
-        cp = _synthetic_community_prices()
-        before = cp.copy(deep=True)
-
-        screened = nd.screen_full_tiya_cereal_grams(cp, threshold_g=100.0, waves=('2014-15',))
-        # Input DataFrame is never mutated.
-        assert cp.equals(before)
-        # 7 positive gram full-tiya cereal rows (Kg, sack 7011, and zero qty excluded).
-        assert len(screened) == 7
-        flagged = nd.flag_sub_100g_full_tiya_cereals(cp, threshold_g=100.0, waves=('2014-15',))
-        assert len(flagged) == 4
-        assert flagged['Quantity'].tolist() == [23.2, 1.0, 1.0, 3.0]
-
-        # On Site S2 variety 7013, slot 2 (1 g) shares the row with slot 1 (2905 g).
-        s2_flag = flagged.loc[flagged['v'].eq('S2')].iloc[0]
-        assert int(s2_flag['sibling_slots_n']) == 2
-        assert float(s2_flag['sibling_max_g']) == pytest.approx(2905.0)
-        assert float(s2_flag['same_site_cereal_median_g']) == pytest.approx(2905.0)
-
-        # On Site S4 Sorgho, no >=100 g cereal peer exists in that site/visit.
-        s4_flag = flagged.loc[flagged['v'].eq('S4')].iloc[0]
-        assert int(s4_flag['sibling_slots_n']) == 1
-        assert pd.isna(s4_flag['same_site_cereal_median_g'])
-
-    def test_lookup_default_preserves_native_values_and_withholding_is_opt_in(self):
-        cp = _synthetic_community_prices()
-
-        native = nd.full_tiya_cereal_lookup(cp, min_quantity_g=None, waves=('2014-15',))
-        # 5 cells: (S1, Maïs, 1), (S1, Mil, 1), (S2, Maïs, 2), (S3, Maïs, 2), (S4, Sorgho, 2).
-        assert len(native) == 5
-        # S1 Mil keeps the native 23.2 g reading -> 600 / 0.0232 XOF/kg.
-        assert float(native.loc[('2014-15', 'S1', 'Mil', 1), 'mass_kg']) == pytest.approx(0.0232)
-        assert float(native.loc[('2014-15', 'S1', 'Mil', 1), 'price_per_kg']) == pytest.approx(600.0 / 0.0232)
-
-        # Withholding visit-2 sub-100g slots removes (S4, Sorgho, 2) and changes S2 & S3.
-        cmp = nd.compare_full_tiya_withholding(cp, threshold_g=100.0, visits=(2,), waves=('2014-15',))
-        assert cmp['flagged_slots'] == 3
-        assert len(cmp['removed_cells']) == 1
-        assert ('2014-15', 'S4', 'Sorgho', 2) in cmp['removed_cells'].index
-        assert len(cmp['changed_cells']) == 2
-        assert ('2014-15', 'S2', 'Maïs en grain', 2) in cmp['changed_cells'].index
-        assert ('2014-15', 'S3', 'Maïs en grain', 2) in cmp['changed_cells'].index
-        # Check exact log shift on S2: before median ppk = mean(400/2.905, 450/0.001) = 225068.85,
-        # after = 400/2.905 = 137.6936 -> abs(log(before/after)) = 7.3991.
-        s2_before_ppk = 0.5 * (400.0 / 2.905 + 450.0 / 0.001)
-        s2_after_ppk = 400.0 / 2.905
-        expected_dlog = abs(np.log(s2_before_ppk) - np.log(s2_after_ppk))
-        assert cmp['max_abs_dlog_price_per_kg'] == pytest.approx(expected_dlog, rel=1e-6)
-        assert round(cmp['max_abs_dlog_price_per_kg'], 2) == 7.40
-
-    def test_invalid_thresholds_raise(self):
-        cp = _synthetic_community_prices()
-        with pytest.raises(ValueError, match='positive'):
-            nd.screen_full_tiya_cereal_grams(cp, threshold_g=0)
-        with pytest.raises(ValueError, match='positive'):
-            nd.full_tiya_cereal_lookup(cp, min_quantity_g=-5)
+    checks['peer medians'] = (len(peers) == 103 and peers.Price.median() == 450
+                              and len(triples) == 71 and triples.Price.median() == 350)
+    source = prices.reset_index().set_index(keys)
+    for key, count, unit, visit in ((KG, 3, 'Kg', 2), (BOWL, 4, 'Tiya', 2),
+                                    (WITHHELD, 1, 'Gramme', 1)):
+        served = source.loc[source.Derivation.eq(key)]
+        inputs = country.derivation_inputs(key)
+        restored = flagged.loc[flagged.Derivation.eq(key)].set_index(keys)
+        checks[f'input {key}'] = (
+            _same_slots(inputs, served) and _same_slots(inputs, restored)
+            and inputs.equals(country.derivation_inputs(key, wave=WAVE))
+        )
+        inputs = inputs.reindex(served.index)
+        checks[key] = (
+            len(served) == count == prices.attrs['derivations']['Niger'][key]['rows']
+            and flagged.Derivation.eq(key).sum() == count
+            and served.index.get_level_values('visit').isin([visit]).all()
+            and served.u.eq(unit).all()
+            and served.Quantity.isna().eq(key == WITHHELD).all()
+            and inputs.u.eq('Gramme').all()
+            and inputs.j.astype('string').eq(served.j.astype('string')).fillna(False).all()
+            and inputs.Price.equals(served.Price)
+            and inputs.Quantity.equals(served.Quantity.fillna(served.Quantity_native))
+            and inputs.u.equals(served.u_native.fillna(served.u))
+        )
+    for visits, removed in (((2,), 4), (None, 5)):
+        diff = nd.compare_full_tiya_withholding(prices, visits=visits)
+        checks[f'comparison {visits}'] = (
+            diff['flagged_slots'] == (7 if visits else 8)
+            and len(diff['removed_cells']) == removed
+            and len(diff['changed_cells']) == 2
+            and round(diff['max_abs_dlog_price_per_kg'], 2) == 7.40
+        )
+    effective = nd.full_tiya_cereal_lookup(prices)
+    checks['effective'] = (len(effective) == 855 and effective.n_slots.sum() == 2070
+                           and effective.equals(nd.full_tiya_cereal_lookup(native)))
+    return [name for name, passed in checks.items() if not passed]
 
 
 @pytest.mark.requires_s3
-class TestNigerHeldCS07TiyaGrams:
-    def test_2014_15_and_2011_12_counts_and_native_preservation(self):
-        import lsms_library as ll
-
-        niger = ll.Country('Niger')
-        cp = niger.community_prices(waves=['2011-12', '2014-15'])
-
-        # 2011-12 visits 1 & 2 have zero sub-100g full-tiya cereal gram slots.
-        s11 = nd.screen_full_tiya_cereal_grams(cp, threshold_g=100.0, waves=('2011-12',))
-        assert int(s11['visit'].eq(1).sum()) == 524
-        assert int(s11['visit'].eq(2).sum()) == 568
-        assert int(s11['sub_threshold_gram'].sum()) == 0
-
-        # 2014-15 visit 1: 1 of 942; visit 2: 7 of 1,133.
-        s14 = nd.screen_full_tiya_cereal_grams(cp, threshold_g=100.0, waves=('2014-15',))
-        assert int(s14['visit'].eq(1).sum()) == 942
-        assert int(s14['visit'].eq(2).sum()) == 1133
-
-        flagged = s14.loc[s14['sub_threshold_gram']].copy()
-        assert len(flagged) == 8
-        v1 = flagged.loc[flagged['visit'].eq(1)]
-        v2 = flagged.loc[flagged['visit'].eq(2)]
-        assert len(v1) == 1
-        assert v1['variety'].iloc[0] == '7022'
-        assert float(v1['Price'].iloc[0]) == pytest.approx(600.0)
-        assert float(v1['Quantity'].iloc[0]) == pytest.approx(23.2, abs=1e-4)
-        assert float(v1['price_per_kg'].iloc[0]) == pytest.approx(25862.07, abs=0.5)
-
-        assert len(v2) == 7
-        assert set(v2['variety']) == {'7013', '7014', '7022', '7053'}
-        assert int(v2['Quantity'].eq(1.0).sum()) == 4
-        assert int(v2['Quantity'].eq(3.0).sum()) == 3
-        assert float(v2['Price'].min()) == pytest.approx(300.0)
-        assert float(v2['Price'].max()) == pytest.approx(900.0)
-        assert int(v2['obs'].eq(1).sum()) == 6
-        assert int(v2['obs'].eq(2).sum()) == 1
-        # All 8 native readings are preserved without inferred-gram derivation.
-        assert flagged['second_entry_disagrees'].eq(False).all()
-        assert flagged['Derivation'].isna().all()
-
-    def test_neighbor_slot_structure_on_the_8_raw_rows(self):
-        raw_11 = nd.inspect_cs07_neighbor_slots('2011-12', threshold_g=100.0)
-        assert raw_11.empty
-
-        raw_14 = nd.inspect_cs07_neighbor_slots('2014-15', threshold_g=100.0)
-        assert len(raw_14) == 8
-        assert int(raw_14['visit'].eq(1).sum()) == 1
-        assert int(raw_14['visit'].eq(2).sum()) == 7
-        assert (raw_14['unit_code'] == 2).all()
-        # Exactly one row (visit 2, variety 7013, slot 2 at 450 XOF / 1 g) shares
-        # CS07Q03 == 2 with a gram-scale sibling slot (slot 1 at 400 XOF / 2,905 g).
-        with_sib = raw_14.loc[raw_14['has_gram_scale_sibling']]
-        assert len(with_sib) == 1
-        assert int(with_sib['visit'].iloc[0]) == 2
-        assert with_sib['variety'].iloc[0] == '7013'
-        assert int(with_sib['slot'].iloc[0]) == 2
-        assert float(with_sib['slot1_price'].iloc[0]) == pytest.approx(400.0)
-        assert float(with_sib['slot1_qty'].iloc[0]) == pytest.approx(2905.0)
-        assert float(with_sib['slot2_price'].iloc[0]) == pytest.approx(450.0)
-        assert float(with_sib['slot2_qty'].iloc[0]) == pytest.approx(1.0)
-        # All other 7 rows have zero positive sibling slots on the same row.
-        assert int(raw_14['n_positive_sibling_slots'].eq(0).sum()) == 7
-
-    def test_withholding_diagnostic_reproduces_gh2636_shifts(self):
-        import lsms_library as ll
-
-        cp = ll.Country('Niger').community_prices(waves=['2014-15'])
-
-        # Visit-2 withholding diagnostic (exact GH #2636 wording):
-        cmp_v2 = nd.compare_full_tiya_withholding(cp, threshold_g=100.0, visits=(2,), waves=('2014-15',))
-        assert cmp_v2['flagged_slots'] == 7
-        assert len(cmp_v2['removed_cells']) == 4
-        assert (cmp_v2['removed_cells'].index.get_level_values('visit') == 2).all()
-        assert len(cmp_v2['changed_cells']) == 2
-        assert round(cmp_v2['max_abs_dlog_price_per_kg'], 2) == 7.40
-
-        # Withholding all 8 (visits 1 & 2) also removes the 1 visit-1 Mil cell.
-        cmp_all = nd.compare_full_tiya_withholding(cp, threshold_g=100.0, visits=None, waves=('2014-15',))
-        assert cmp_all['flagged_slots'] == 8
-        assert len(cmp_all['removed_cells']) == 5
-        assert len(cmp_all['changed_cells']) == 2
-        assert round(cmp_all['max_abs_dlog_price_per_kg'], 2) == 7.40
+@private_cs07_check
+def test_niger_held_cs07_bases():
+    assert not _held_checks()

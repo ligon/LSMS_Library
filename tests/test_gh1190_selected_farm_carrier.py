@@ -290,13 +290,10 @@ def _reverse_modern_perennial_sale_hooks(tree):
 
     attach = functions['_attach_sales']
     remove_keyword(attach, 'preserve_answer_masks', False)
-    remove_guard(attach, '''
-if preserve_answer_masks:
-    recorded = sale.set_index('_srow')
-    for amount, mask in (('Quantity_sold', '_quantity_recorded'),
-                         ('Value_sold', '_value_recorded')):
-        ok[amount] = ok[amount].where(ok['_srow'].map(recorded[mask]))
-''')
+    # #2775 preserves the masks in both sums on every route. Keep the
+    # legacy default but refuse any remaining conditional use of it.
+    assert not any(isinstance(n, ast.Name) and n.id == 'preserve_answer_masks'
+                   for n in ast.walk(attach))
 
     inputs = functions['_inputs_sale_basis']
     remove_keyword(inputs, 'pieces', None)
@@ -325,6 +322,97 @@ if wave == '2024-25':
                  p_condition_labels(d / 'Panel/ag_mod_p_24.dta')))
     return _inputs_sale_basis(wave, SALE_BASIS_WILDCARD, pieces=pieces)
 ''')
+
+
+def _reverse_sale_coverage(old, new):
+    """Undo just the #2775 sale edits, after the #1724 and #2457 checks."""
+    previous, current = ({node.name: node for node in tree.body
+                          if isinstance(node, ast.FunctionDef)} for tree in (old, new))
+    for name in ('_sale_block', '_attach_sales', 'sale_basis_decisions'):
+        assert ast.get_docstring(previous[name]) and ast.get_docstring(current[name])
+        current[name].body[0] = previous[name].body[0]
+
+    # Check both literal declarations exactly. The new functions are
+    # checked by signature with the other modern additions below.
+    for declaration in ast.parse("""
+_SALE_KEY = ['i', '_crop_code', 'u', 'condition_sold']
+_SALE_COUNTS = ['_sale_both', '_sale_quantity_only', '_sale_value_only', '_sale_blank',
+                '_sale_unmatched', '_sale_yes', '_sale_no', '_sale_unknown']
+""").body:
+        match, = [node for node in new.body if ast.dump(node) == ast.dump(declaration)]
+        new.body.remove(match)
+
+    def restore(name, source, width=1):
+        # In source order, require the exact replacement between its original
+        # neighboring statements. Leave everything else to the full inverse.
+        before, after = previous[name].body, current[name].body
+        block = ast.parse(source).body
+        start, = [i for i, node in enumerate(after) if ast.dump(node) == ast.dump(block[0])]
+        stop = start + len(block)
+        assert [ast.dump(n) for n in after[start:stop]] == [ast.dump(n) for n in block]
+        assert ast.dump(after[start - 1]) == ast.dump(before[start - 1])
+        assert ast.dump(after[stop]) == ast.dump(before[start + width])
+        after[start:stop] = before[start:start + width]
+
+    # Only the two marginal flags in the line frame became joint counts.
+    sale = current['_sale_block']
+    frame, = [n.value.args[0] for n in sale.body if isinstance(n, ast.Assign)
+              and ast.unparse(n.targets[0]) == 'out' and isinstance(n.value, ast.Call)]
+    expansion, counts = frame.keys.pop(), frame.values.pop()
+    assert expansion is None
+    assert ast.dump(counts) == ast.dump(ast.parse(
+        '_sale_line_counts(qs, vs, df[sold_flag])', mode='eval').body)
+    for key, value in (('_quantity_recorded', 'qs'), ('_value_recorded', 'vs')):
+        frame.keys.append(ast.Constant(key))
+        frame.values.append(ast.parse(f'{value}.notna().values', mode='eval').body)
+    restore('_sale_block', """
+qs = (_sale_amount(df[qty_sold]) if qty_sold is not None and qty_sold in df.columns
+      else pd.Series(pd.NA, index=df.index, dtype='Float64'))
+vs = (_sale_amount(df[value_sold]) if value_sold is not None and value_sold in df.columns
+      else pd.Series(pd.NA, index=df.index, dtype='Float64'))
+""", width=2)
+    restore('_sale_block', 'grp = _group_sales(out)')
+
+    # Both reductions use the same keys. Check the price eligibility calls
+    # separately for agreeing donors and conflicting candidate targets.
+    attach = '_attach_sales'
+    restore(attach, """
+skey = _SALE_KEY
+sale = _group_sales(_sale_pieces(sale))
+""", width=7)
+    restore(attach, """
+agree = ok_a[ok_a['_branch'] == ''].copy()
+agree['logp'] = _sale_log_price(agree)
+agree = agree.loc[agree['logp'].notna()]
+""", width=3)
+    restore(attach, "tier_b['logp'] = _sale_log_price(tier_b)")
+    restore(attach, """
+carried = ['_hrow', '_srow', 'Quantity_sold', 'Value_sold', 'condition_sold',
+           'Sale_gate', 'Sale_coverage', '_branch']
+""")
+    restore(attach, 'no_sale = ~_sold_answers(ok)')
+    restore(attach, """
+dec = sale.set_index('_srow')[skey + ['Quantity_sold', 'Value_sold', '_from_module_q',
+                                       '_quantity_recorded', '_value_recorded',
+                                       'Sale_gate', 'Sale_coverage']].copy()
+""")
+    tally, = [(node, i) for node in ast.walk(current[attach]) if isinstance(node, ast.Dict)
+              for i, key in enumerate(node.keys) if getattr(key, 'value', None) == 'zero_quantity']
+    entry, i = tally
+    assert ast.dump(entry.values[i]) == ast.dump(ast.parse(
+        'int((~qty.gt(0).fillna(False)).sum())', mode='eval').body)
+    entry.values[i] = ast.parse('int((~(qty > 0)).sum())', mode='eval').body
+
+    # A blank report occupies a slot. Carry the indicators on the same
+    # rows as the two amounts. All other placement checks remain exact.
+    restore('derive_other_unit_sale', """
+free = (harv['_branch'].isna() & harv['Quantity_sold'].isna()
+        & harv['Value_sold'].isna()).to_numpy()
+""")
+    restore('derive_other_unit_sale', """
+for field in ('Sale_gate', 'Sale_coverage'):
+    harv.loc[at, field] = pairs[field].array
+""", width=0)
 
 
 def test_old_helper_and_r1_r3_source_inverse_exact():
@@ -382,6 +470,15 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         'plot_labor_inputs': 'wave=None',
         'inputs_blank_area_unit_acres': 'wave',
         'inputs_partial_sum_hours': 'wave',
+        # #2775. The raw gate and pair counts and the common price test.
+        '_sale_amount': 'column',
+        '_crop_2024_reported_sales': 'frame, qty, value, flag, error',
+        '_sale_line_counts': 'quantity, value, gate',
+        '_sale_labels': 'out',
+        '_group_sales': 'frame',
+        '_sale_pieces': 'sale',
+        '_sale_log_price': 'frame',
+        '_serve_no_sales': 'harv, sale_pieces',
     }
     error, = [node for node in new.body if isinstance(node, ast.ClassDef)
               and node.name == 'RefreshCoverGenerationError']
@@ -598,6 +695,7 @@ for column, name in (('kg', 'sold_kg'), ('text', '_sold_kg_text'), ('factor', '_
         index, = [i for i, node in enumerate(sale.body) if ast.dump(node) == pair[0]]
         assert ast.dump(sale.body[index + 1]) == pair[1]
         del sale.body[index:index + 2]
+    _reverse_sale_coverage(old, new)
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,

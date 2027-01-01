@@ -365,6 +365,10 @@ Data Scheme:
     # Module I sales are Farm-level, with no allocation to plots. See
     # CONTENTS.org for this wave's scope. Q uses the same-unit wildcard
     # for P, with Farm-level fallback; dry-season production is unserved.
+    # An explicit No in I or Q, with no amount, is served 0/0 with
+    # Sale_gate = no on every harvest row of the household, crop and season,
+    # in every wave, without a unit (GH #2775). It speaks for that crop and
+    # season only. Dry-season sales are unserved.
     # In the four older waves, sales attach to a harvest row of single-plot
     # crops only, in the sale's OWN unit (ag_i02b / ag_q02b, GH #824).  The sale-basis
     # ladder admits exact stated condition matches, an unknown wildcard,
@@ -492,11 +496,25 @@ Data Scheme:
     Value_harvested_check:
       type: str
       optional: true
+    # GH #2775. Sum recorded answers only. A wholly blank pair with every
+    # gate No is 0/0. A missing amount otherwise remains missing.
     Quantity_sold: float
     Value_sold: float
+    # Both markers are NA without an attached I/Q report. Gate answers
+    # are yes, no, unknown or mixed. Coverage means complete, unmatched, partial,
+    # disjoint, quantity_only, value_only or blank across the native lines.
+    # Each complete line records a positive pair or two zeros. A fully
+    # recorded group with any other pair is unmatched. A price requires
+    # yes, complete and two positive totals.
+    Sale_gate:
+      type: str
+      optional: true
+    Sale_coverage:
+      type: str
+      optional: true
     # The sale's own unit and shelled/unshelled answer (ag_i02b / ag_q02b, ag_i02c /
-    # ag_q02c).  On a harvest row Unit_sold is the row's `u`, by construction.  They
-    # are what a Farm-level row states, and NA where there is no sale (GH #1457).
+    # ag_q02c). The unit may differ from the harvest's under #1457.
+    # Both are NA when there is no positive amount.
     Unit_sold:
       type: str
       optional: true

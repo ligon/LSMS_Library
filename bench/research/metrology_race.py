@@ -25,7 +25,7 @@ ERHS_CONFLICTS = ("Big mada", "Small tomato can", "Gebete/Buchu", "Jemb",
 METHODS = ("local", "market", "country", "hierarchy")
 SEEDS = range(2026, 2031)
 CELL = ["j", "t", "v"]
-DISTRICT = ["j", "t", "Region", "Woreda"]
+DISTRICT = ["j", "t", "Region", "District"]
 
 
 def _purchases(native, geography, goods, *, erhs=False):
@@ -154,8 +154,8 @@ def _district_errors(predictions, quotes, geo):
     if ref.nunique().ne(1).any():
         raise ValueError("Conflicting quotes in a district")
     prices = predictions.join(geo, on=["t", "v"])
-    assert prices[["Region", "Woreda"]].notna().all().all()
-    matched = _same_locations(prices.set_index(["Region", "Woreda"], append=True), DISTRICT)
+    assert prices[["Region", "District"]].notna().all().all()
+    matched = _same_locations(prices.set_index(["Region", "District"], append=True), DISTRICT)
     reference = np.log(ref.first().astype(float))
     return matched.sub(reference, axis=0).reindex(reference.index).astype(float)
 
@@ -187,7 +187,7 @@ def erhs():
     print("Anchored village prices", predicted.count().to_dict(), "of", len(predicted))
     print("District-good-rounds with purchases", food.groupby(DISTRICT).ngroups)
     _report("ERHS district prices vs dedicated price file",
-            _district_errors(predicted, quotes, geo), "Woreda")
+            _district_errors(predicted, quotes, geo), "District")
     pooled = ["country", "hierarchy"]
     print("ERHS on all district quotes supported by the two broadest estimators")
     print(_scores(_district_errors(predicted[pooled], quotes, geo)).round(5).to_string())

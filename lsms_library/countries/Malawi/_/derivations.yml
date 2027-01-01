@@ -42,9 +42,14 @@
 # = 0.75 (Mann-Whitney P(shelled > unshelled) at or beyond it on either
 # side), SALE_BASIS_MARGIN = 0.5 (the sale's log-price margin between the two
 # medians exceeds half their gap), and the GH #833 1:1 gate on every rung.
-# A zero-quantity, zero-value line (a crop the household did NOT sell,
-# summed to 0 by `_sale_block`) is served as 0.0 as before and carries NO
-# key: it is the survey's "did not sell", not a sale.
+# GH #2775. Both donor and target price require Sale_gate=yes,
+# Sale_coverage=complete and two positive totals. Each complete line
+# records two positives or two zeros. A group with both amounts recorded
+# on every line and any other pair is unmatched. Gate and coverage stay
+# visible on every attached I/Q report, including nonpositive groups with
+# no sale-basis key. Only no + blank supplies zeros for missing amounts.
+# A reported zero pair has complete coverage. These dedicated source
+# columns disclose the distinction (AGENTS.md, Derived Values).
 
 Malawi::interview_date::food-date-year-from-cover:
   waves: ['2013-14']
@@ -308,7 +313,10 @@ Malawi::crop_production::sale-basis-unknown-wildcard:
     not an exact match.  Every Module P harvest row (P asks no S/U)
     and every 2010-11 / 2013-14 Module Q sale (Q has no ag_q02c before
     2016-17) can reach its row here.  1:1 gate as on every rung.
-    The 2024-25 rung covers only P/Q, never rainy G/I.
+    The 2024-25 rung covers only P/Q, never rainy G/I.  An explicit No
+    carries no key in any wave, whether or not this match reaches its row: it
+    is served 0/0 and shown by Sale_gate = no with Sale_coverage = blank
+    (GH #2775).
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_wildcard
   raw_variables:
@@ -351,10 +359,12 @@ Malawi::crop_production::sale-basis-from-price:
   columns: [Quantity_sold, Value_sold]
   rule: >-
     One side answered NOT APPLICABLE (ag_i02c / ag_q02c or ag_g13c code 3)
-    and the other SHELLED or UNSHELLED, and the wave's own agreeing sales
-    (attached on an exact match, sale S/U/NA == harvest S/U/NA, Value_sold
-    and Quantity_sold > 0) show the basis is PRICED in the sale's cell:
-    >= 10 on each of shelled and unshelled in the (crop, u) cell on log
+    and the other SHELLED or UNSHELLED. Both the sale and each reference
+    require Sale_gate=yes, Sale_coverage=complete and positive finite
+    totals for Quantity_sold and Value_sold (GH #2775). The wave's own
+    agreeing sales (exact match, sale S/U/NA == harvest S/U/NA) show
+    the basis is PRICED when the sale's cell holds at least
+    10 on each of shelled and unshelled in the (crop, u) cell on log
     unit price (else in the (crop) cell on log price relative to the
     sale's own (crop, u) median, that cell holding >= 3), with Mann-Whitney
     P(shelled > unshelled) >= 0.75 or <= 0.25.  The sale's basis b is then
@@ -410,8 +420,8 @@ Malawi::crop_production::sale-basis-from-price:
         APPLICABLE CROPS, MAKE SURE TO ASK WHETHER THE REPORTED VALUE IS
         SHELLED OR UNSHELLED", CODE FOR S/U 1/2/3; README.org section 3.
     - text: >-
-        the reference population is the wave's own AGREEING sales; the
-        contradictions and the NA-vs-S/U sales are excluded from it because
+        the reference population is the wave's own AGREEING sales with
+        eligible prices. Contradictions and NA-vs-S/U sales stay out because
         they are what is being decided (testing them against a distribution
         they are in is circular).  Never across waves: a wave script sees
         one wave's Module I/Q, and the wave parquet must be a function of
@@ -475,8 +485,9 @@ Malawi::crop_production::sale-basis-from-price-overrule:
     decision frame), exactly as the contradiction rungs re-base a sale
     against a stated row.  Its own key so that an overruled recorded
     answer is countable and never hides inside `sale-basis-from-price`.
-    Sales the price cannot decide on this side (margin failed) stay
-    unresolved.  1:1 gate as on every rung.
+    The sale and every reference require Sale_gate=yes, Sale_coverage=complete
+    and positive finite totals (GH #2775). An unavailable price or failed
+    margin leaves this side unresolved.  1:1 gate as on every rung.
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_from_price_overrule
   raw_variables:
@@ -532,6 +543,8 @@ Malawi::crop_production::sale-basis-not-applicable:
     crop allowlist: Tobacco lands here because its cells do not separate,
     and so do Maize, Rice and Soyabean, whose physical basis exists but
     sells at one price -- the key is what makes that visible.
+    Only references with Sale_gate=yes, Sale_coverage=complete and positive
+    finite totals count (GH #2775). The sale itself needs no price here.
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_not_applicable
   raw_variables:
@@ -595,6 +608,8 @@ Malawi::crop_production::sale-basis-no-reference:
     measurement that it does not.  That is a weaker ground than
     `sale-basis-not-applicable` and is therefore its own key, exposed per
     row (@ligon, 2026-09-25, ruling 2).  1:1 gate as on every rung.
+    Only references with Sale_gate=yes, Sale_coverage=complete and positive
+    finite totals count (GH #2775). The sale itself needs no price here.
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_no_reference
   raw_variables:
@@ -659,6 +674,8 @@ Malawi::crop_production::contradiction-price-sale:
     the only row of that plot-crop in that unit, or the exact match would
     have taken it -- and this key says the harvest row's S/U was
     overruled by the sale's answer plus its price.
+    The sale and every reference require Sale_gate=yes, Sale_coverage=complete
+    and positive finite totals (GH #2775).
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_contradiction_sale
   raw_variables:
@@ -699,7 +716,8 @@ Malawi::crop_production::contradiction-price-harvest:
   rule: >-
     As contradiction-price-sale, but the price sides with the HARVEST row's
     stated basis: the sale's own S/U is overruled, and the sale is attached
-    to the row on the row's basis.
+    to the row on the row's basis. The sale and every reference require
+    Sale_gate=yes, Sale_coverage=complete and positive finite totals (GH #2775).
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_contradiction_harvest
   raw_variables:
@@ -746,6 +764,8 @@ Malawi::crop_production::sale-basis-unresolved:
     `derivation_inputs` retains the refused lines and adds the served crop and
     production_obs where a Farm-level row exists. Refused non-sales remain
     retrievable without a served observation coordinate.
+    A sale or reference price is unavailable without Sale_gate=yes,
+    Sale_coverage=complete and positive finite totals (GH #2775).
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_unresolved
   raw_variables:

@@ -2,7 +2,9 @@
 
 Use the IHS6 interview for shared refreshment households and keep the
 distinct retained IHPS interviews. Dry season is not served. Only Q sales
-enter the same-unit wildcard ladder; I sales remain Farm-level.
+enter the same-unit wildcard ladder; positive I sales remain Farm-level.
+An explicit No in I or Q is served as 0/0 on every harvest row of the
+household and crop, as in the four earlier waves (GH #2775).
 Module G's ag_g13_1 is served as Value_harvested, as entered (GH #2011).
 See ledger 1724-malawi-2024-perennial-reconstruction, secs. 2-5.
 """
@@ -14,7 +16,7 @@ from lsms_library.local_tools import get_dataframe, to_parquet
 
 sys.path.append('../../_/')
 from malawi import (CS_24, _CROPS_2024, _crop_2024_covers, _crop_2024_ids,
-                    _crop_2024_perennial_pieces, _crop_2024_select,
+                    _crop_2024_perennial_pieces, _crop_2024_reported_sales, _crop_2024_select,
                     _farm_level_sales, _harvest_block, _sale_block,
                     assemble_crop_production, attach_sold_kg, p_condition_labels)
 
@@ -55,27 +57,30 @@ def _harvest(frame):
 
 
 def _sales(frame):
-    qty = pd.to_numeric(frame['ag_i02a'], errors='raise')
-    value = pd.to_numeric(frame['ag_i03'], errors='raise')
-    positive = qty.gt(0).fillna(False) | value.gt(0).fillna(False)
-    frame = frame.loc[positive]
-    if not pd.to_numeric(frame['ag_i01'], errors='raise').eq(1).fillna(False).all():
-        raise ValueError('Malawi 2024-25 crop_production has a positive I record without Sale Yes')
+    """Return ``(no, farm)``: explicit No answers to match, and Farm-level sales."""
+    frame = _crop_2024_reported_sales(
+        frame, 'ag_i02a', 'ag_i03', 'ag_i01',
+        'Malawi 2024-25 crop_production has a positive I record without Sale Yes')
     _native_key(frame, _SALE_KEY)
     sale = _sale_block(
         frame, hhid='hhid', cropcode='crop_code', sold_flag='ag_i01',
         qty_sold='ag_i02a', value_sold='ag_i03', unit_sold='ag_i02b',
         condition='ag_i02c', unit_sold_text='ag_i02b_oth',
     )
+    if len(sale) != len(frame):
+        raise ValueError('Malawi 2024-25 crop_production lost an I record')
+    # One line per household and crop, so every gate here is Yes or No.
+    is_no = sale['Sale_gate'].eq('no').to_numpy(dtype=bool)
+    no, sale = sale[is_no], sale[~is_no]
     # Use the established Farm-level shape and native quantity/value masks.
     # No plot-level attachment was attempted, so discard the old ladder's
     # disposition tally. The constructor's unset outcome adds no derivation.
     farm, _ = _farm_level_sales(WAVE, sale.assign(outcome=pd.NA))
-    if len(farm) != len(frame):
+    if len(farm) != len(sale):
         raise ValueError('Malawi 2024-25 crop_production lost a positive I record')
     farm = _label_modern_crops(farm)
     none = pd.Series(pd.NA, index=farm.index, dtype='string')
-    return attach_sold_kg(
+    return no, attach_sold_kg(
         farm.assign(t=WAVE, Derivation=none, Value_harvested_check=none), [sale])
 
 
@@ -93,11 +98,14 @@ def build_crop_production():
         _harvest(_crop_2024_select(xs_g, 'case_id', xs_ids, prefix=CS_24)),
         _harvest(_crop_2024_select(pn_g, 'y5_hhid', pn_ids, omit=refresh)),
     ]
-    plot_rows = assemble_crop_production(WAVE, harvest, []).reset_index()
-    sales = [
+    no_sales, sales = zip(
         _sales(_crop_2024_select(xs_i, 'case_id', xs_ids, prefix=CS_24)),
         _sales(_crop_2024_select(pn_i, 'y5_hhid', pn_ids, omit=refresh)),
-    ]
+    )
+    # Only the No answers reach the harvest rows. They hold no positive amount,
+    # so no sale is allocated to a plot (#1724, GH #2775).
+    plot_rows = assemble_crop_production(WAVE, harvest, list(no_sales),
+                                         attach_other_unit_sales=False).reset_index()
     # Nothing about a rainy Farm-level record is a sale-ladder decision.
     # Country's historical diagnostics are left unchanged.
     plot_rows.attrs = {}

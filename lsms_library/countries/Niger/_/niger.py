@@ -3680,6 +3680,107 @@ def derive_cs07_inferred_grams(first, wave):
     return out
 
 
+# Public CS07 variety codes and preferred labels for full-tiya cereals.
+CS07_TIYA_CEREALS = {
+    '7013': 'Maïs en grain', '7014': 'Maïs en grain',
+    '7022': 'Mil', '7053': 'Sorgho', '7054': 'Sorgho',
+}
+CS07_TIYA_KG = 'Niger::community_prices::full-tiya-kilograms'
+CS07_TIYA_BOWL = 'Niger::community_prices::full-tiya-bowl'
+CS07_TIYA_WITHHELD = 'Niger::community_prices::full-tiya-weight-withheld'
+_CS07_TIYA_SHA256 = '658ee237c404ef697325601b825f58a54c67e5610e10480aac504ea8d304a560'
+
+
+def _cs07_tiya_keys(quotes):
+    """Identify the approved set across both 2014–15 visits (GH #2636).
+
+    A small positive gram reading is only a candidate. Bind the complete set
+    of slot keys, prices and quantities, as in #2335. Refuse changed evidence
+    rather than infer a new unit from the threshold.
+    """
+    selected = (quotes['u'].eq('Gramme') & quotes['variety'].isin(CS07_TIYA_CEREALS)
+                & quotes['Price'].gt(0) & quotes['Quantity'].gt(0)
+                & quotes['Quantity'].lt(100)).fillna(False)
+    key = ['v', 'variety', 'visit', 'obs']
+    reviewed = quotes.loc[selected]
+    # Q01 supplies the Preferred product before any caller's label override.
+    # Q02 alone cannot prove it. A missing product would disappear in
+    # _finish_community_prices but still be selected by derivation_inputs.
+    product = reviewed['variety'].map(CS07_TIYA_CEREALS).astype('string')
+    if (len(reviewed) != 8 or reviewed[SECOND_ENTRY_FLAG].fillna(True).any()
+            or 'j' not in reviewed
+            or not reviewed['j'].astype('string').eq(product).fillna(False).all()
+            or ('t' in quotes and not quotes['t'].eq('2014-15').fillna(False).all())
+            or not reviewed['visit'].isin([1, 2]).all()
+            or ('Derivation' in reviewed and reviewed['Derivation'].notna().any())
+            or quotes.duplicated(key, keep=False)[selected].any()
+            or not reviewed['v'].astype('string').str.fullmatch(r'[1-9][0-9]*', na=False).all()
+            or _reviewed_answers_digest(reviewed[key + ['Price', 'Quantity']],
+                                         'Niger/2014-15/CS07/GH2636') != _CS07_TIYA_SHA256):
+        raise AssertionError('Review the changed CS07 cereal readings before applying GH #2636.')
+    keys = pd.Series(pd.NA, index=quotes.index, dtype='string')
+    second = selected & quotes['visit'].eq(2)
+    maize = quotes['variety'].map(CS07_TIYA_CEREALS).eq('Maïs en grain')
+    keys.loc[second & ~maize] = CS07_TIYA_KG
+    keys.loc[second & maize] = CS07_TIYA_BOWL
+    keys.loc[selected & quotes['visit'].eq(1)] = CS07_TIYA_WITHHELD
+    return keys
+
+
+def derive_cs07_tiya_weights(quotes, wave):
+    """Apply #2636 per slot after #1087, form numbering and #2335.
+
+    The quoted number stands for kilograms or a whole bowl in visit 2.
+    The visit-1 quote has no defensible weight. Preserve its price and
+    recorded unit, and expose the original quantity separately.
+    """
+    out = quotes.copy()
+    if wave != '2014-15':
+        return out
+    keys = _cs07_tiya_keys(out)
+    kg = keys.eq(CS07_TIYA_KG).fillna(False)
+    bowl = keys.eq(CS07_TIYA_BOWL).fillna(False)
+    unknown = keys.eq(CS07_TIYA_WITHHELD).fillna(False)
+    # Both visit-2 corrections replace the file's own Gramme label.
+    out['u_native'] = out['u'].where(kg | bowl).astype('string')
+    out['Quantity_native'] = out['Quantity'].where(unknown).astype('Float64')
+    out.loc[kg, 'u'] = 'Kg'
+    out.loc[bowl, 'u'] = 'Tiya'
+    out.loc[unknown, 'Quantity'] = pd.NA
+    out.loc[keys.notna(), 'Derivation'] = keys[keys.notna()]
+    return out
+
+
+def _cs07_source_observations(wave):
+    """Recover native inputs with slot selection as in the CS07 scripts."""
+    frames = []
+    for codes, slots in _cs07_source_slots(wave):
+        first = derive_cs07_first_entry(slots)
+        first['source_row'] = slots['source_row']
+        frames.append(first.join(codes, on='source_row', validate='many_to_one'))
+    first = pd.concat(frames, ignore_index=True)
+    if wave != '2014-15':
+        yield first
+        return
+
+    from lsms_library import missing_codes
+    from lsms_library.paths import countries_root
+    root = countries_root() / 'Niger'
+    rel = f'{wave}/Data/{_CS07_2014_P2}'
+    path = str(root / rel)
+    labels = tools.get_dataframe(path, convert_categoricals=True)
+    codes = tools.get_dataframe(path, convert_categoricals=False).reset_index(drop=True)
+    maps = _community_prices_maps(dirs=[root / wave / '_', root / '_'])
+    labels_dec, _, _ = missing_codes.decode(labels, 'Niger', rel)
+    codes_dec, _, _ = missing_codes.decode(codes, 'Niger', rel)
+    second = _cs07_2014_visit2(labels_dec, codes_dec, *maps)
+    second_inputs = second.join(codes, on='source_row', validate='many_to_one')
+    # Product, variety and unit codes need nulls on the other visit.
+    native_codes = ('cs07q01', 'cs07q02', 'cs07q03')
+    yield first.astype({k: 'Int64' for k in native_codes})
+    yield second_inputs.astype({k.upper(): 'Int64' for k in native_codes})
+
+
 def inputs_cs07_inferred_grams(wave):
     """Source answers for the reviewed slots, joined by the unit-independent key.
 
@@ -3688,29 +3789,31 @@ def inputs_cs07_inferred_grams(wave):
     The 2014-15 second visit uses upper-case CS07Q names. Preserve the
     spelling in each file and leave the other visit's columns empty.
     """
-    frames = []
-    for codes, slots in _cs07_source_slots(wave):
-        first = derive_cs07_first_entry(slots)
-        first['source_row'] = slots['source_row']
-        frames.append(first.join(codes, on='source_row', validate='many_to_one'))
-    first = pd.concat(frames, ignore_index=True)
-    reviewed = first.loc[_cs07_reviewed_grams(first, wave)]
-    if wave == '2014-15':
-        from lsms_library.paths import countries_root
-        root = countries_root() / 'Niger'
-        path = str(root / wave / 'Data' / _CS07_2014_P2)
-        labels = tools.get_dataframe(path, convert_categoricals=True)
-        codes = tools.get_dataframe(path, convert_categoricals=False).reset_index(drop=True)
-        maps = _community_prices_maps(dirs=[root / wave / '_', root / '_'])
-        second = _cs07_2014_visit2(labels, codes, *maps)
-        selected = second.loc[_cs07_reviewed_grams(second, wave)]
-        second_inputs = selected.join(codes, on='source_row', validate='many_to_one')
-        # Product, variety and unit codes need nulls on the other visit.
-        native_codes = ('cs07q01', 'cs07q02', 'cs07q03')
-        reviewed = reviewed.astype({k: 'Int64' for k in native_codes})
-        second_inputs = second_inputs.astype({k.upper(): 'Int64' for k in native_codes})
-        reviewed = pd.concat([reviewed, second_inputs], ignore_index=True)
+    frames = [part.loc[_cs07_reviewed_grams(part, wave)]
+              for part in _cs07_source_observations(wave)]
+    reviewed = pd.concat(frames, ignore_index=True)
     return reviewed.assign(t=wave).set_index(['t', 'v', 'variety', 'visit', 'obs'])
+
+
+def _inputs_cs07_tiya(wave, key):
+    """Unaltered CS07 answers by original variable name, including the shared unit."""
+    if wave != '2014-15':
+        raise ValueError('GH #2636 applies only to 2014–15.')
+    slots = pd.concat(_cs07_source_observations(wave), ignore_index=True)
+    reviewed = slots.loc[_cs07_tiya_keys(slots).eq(key)].drop(columns='source_row')
+    return reviewed.assign(t=wave).set_index(['t', 'v', 'variety', 'visit', 'obs'])
+
+
+def inputs_cs07_tiya_kg(wave):
+    return _inputs_cs07_tiya(wave, CS07_TIYA_KG)
+
+
+def inputs_cs07_tiya_bowl(wave):
+    return _inputs_cs07_tiya(wave, CS07_TIYA_BOWL)
+
+
+def inputs_cs07_tiya_withheld(wave):
+    return _inputs_cs07_tiya(wave, CS07_TIYA_WITHHELD)
 
 
 COMMUNITY_PRICES_INDEX = ['t', 'v', 'j', 'u', 'variety', 'visit', 'obs']
@@ -3776,8 +3879,7 @@ def _finish_community_prices(df, t):
     df['i'] = df['v']
     keep = ['t', 'v', 'i', 'j', 'u', 'variety', 'visit', 'obs',
             'Price', 'Quantity', 'Description', SECOND_ENTRY_FLAG]
-    if 'Derivation' in df:
-        keep.append('Derivation')
+    keep.extend(col for col in ('Derivation', 'u_native', 'Quantity_native') if col in df)
     df = df[keep]
     df = df.set_index(['t', 'v', 'i', 'j', 'u', 'variety', 'visit', 'obs']).sort_index()
     return df

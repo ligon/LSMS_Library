@@ -95,6 +95,9 @@ household_roster:
             - mapping:
                 Oui: 12
                 Non: 0
+        # GH #1565. Only an explicit Non flags a departure.
+        StillMember: s01q00aa
+        DepartureReason: s01q00b
   df_temp:
       file: s00_me_sen2021.dta
       idxvars:

@@ -58,7 +58,7 @@ def test_azerbaijan_supplies_both_geographies_on_the_population_point_file():
     spec = ll.Country("Azerbaijan", preload_panel_ids=False)["1995"].resources["cluster_features"]
     assert spec["df_geo"]["file"] == "../Data/PP.dta"
     assert spec["df_geo"]["myvars"]["Region"] == "zone"
-    assert spec["df_geo"]["myvars"]["Rayon"] == "raion"
+    assert spec["df_geo"]["myvars"]["District"] == "raion"
     assert spec["df_inout"]["file"] == "../Data/APP1.dta"
     assert spec["df_inout"]["myvars"]["Rural"][0] == "inout"
 
@@ -113,11 +113,12 @@ def test_timor_leste_keeps_both_sets_of_region_codes(clusters):
 
 
 @pytest.mark.requires_s3
-def test_azerbaijan_rayon_labels_can_recur_in_another_zone(clusters):
+def test_azerbaijan_district_codes_can_recur_in_another_zone(clusters):
     frame = clusters.xs("Azerbaijan", level="country")
-    assert frame.Rayon.count() == frame.Region.count() == len(frame) == 168
-    assert frame.Rayon.nunique() == 68
-    assert frame.groupby("Rayon", observed=True).Region.nunique().gt(1).sum() == 2
+    assert frame.District.count() == frame.Region.count() == len(frame) == 168
+    assert frame.District.nunique() == 68
+    zones = frame.groupby("District", observed=True).Region.nunique()
+    assert set(zones.index[zones.gt(1)]) == {"20", "57"}
 
 
 @pytest.mark.requires_s3

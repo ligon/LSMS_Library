@@ -290,8 +290,8 @@ for every household matched by =village= (GH #2619). In the village
 list, each of the 25 district labels belongs to a single state. A
 district label therefore identifies a group within this survey wave
 without an additional state key. This check covers these two files
-only. The question about reserve villages in other modules remains
-open (GH #2045).
+only. See the cross-file comparison below for the reserve villages
+(GH #2045).
 
 * sample.Rural — NOT available (2026-07-12, #602)
 
@@ -394,6 +394,102 @@ The wave's =data_info.yml= reads =village= from =HHLIST.DTA= for =sample=,
 =individual_education=. Check their agreement and the village modules
 before applying any recode. This document review establishes no lost
 join and changes no key, sampling weight or stratum.
+
+** Cross-file comparison of the distributed data (GH #2045)
+
+No current India table uses a =VILL= questionnaire file. The comparison
+found no reason to recode a served village, stratum or weight. The
+files show which numbering they use today. They cannot establish which
+files were corrected earlier or what the field team did.
+
+The audit compared numeric and labelled reads of 52 Stata files.
+The 2,251 distinct households in =HHLIST= each match one of 120 unique
+=PSULIST= villages. Village names, state and district labels, numeric
+state, district and stratum, and positive raising factors agree on
+every match. The stratum dictionaries differ as described under #1577.
+In =VILL01A1=, each listed village occurs once. After trimming spaces
+and ignoring case, 113 names agree and seven pairs agree up to the end
+of the shorter name. Each file has 120 distinct names and no identical
+name belongs to different numbers across the two files. The state and
+district labels correspond one to one across files, although only 57
+state and 72 district texts agree after the same normalization.
+
+All 31 =SECT= files use listed village numbers. In =SECT06A= and
+=SECT09B3= the field is called =distcode=. It takes the village values
+and satisfies the same check as the other modules. Across all 211,731
+rows, =hhcode= equals 100 times the village number plus =hh=, and no
+household maps to multiple villages. Twenty-eight files cover all 120
+villages. =SECT02E= covers 119, =SECT09D2= covers 118 and =SECT10B=
+covers 109. All include the three apparent reserve villages, but only
+13 include the full listed household set in each of those three.
+
+One household outside the reserves occurs in 74 rows across 26 sections
+and has no =HHLIST= entry. This is a separate discrepancy from the
+one-household difference between the design and the listing. The same
+unlisted household accounts for every unmatched Country row. Its =v=
+is missing on three rows each of =household_roster= and
+=individual_education= and one row each of =employment=, =housing=,
+=interview_date= and =months_food_inadequate=. Comments in the last
+two scripts overstate the household match rate. Direct Wave education
+retains the =SECT01A= village. The derived =household_characteristics=
+uses =Mover= for the missing cluster, which supplies no evidence of
+migration. =assets= has no =v= and all its households match =sample=.
+All ten Country tables cover 120 villages counting assets through that
+lookup. For listed households the numeric cluster comparisons agree.
+The raw strings in =sample.v= and the =cluster_features= index have no
+overlap because the former retains the float suffix.
+
+*** Where the village questionnaires differ
+
+Treating the first 120 numbers as the primary slots leaves three gaps
+and three apparent reserves in =PSULIST=. All three are in numeric
+stratum 3, in two districts with a constant positive weight within
+each. All three reserve names agree with =VILL01A1=. Neither list
+assigns a sampled village to any of the three gaps.
+
+Of 19 =VILL= modules, ten have the exact listed set of nonblank keys
+and =VILL05B= has a strict subset. Seven others use two of the missing
+primary slots between them. Six contain the slot named in the
+producer's recode instruction. Two contain a slot in the other
+district, including one file shared with the six. =VILL04B2= has one
+additional number outside both the primary slots and the listed set.
+Its identity is unresolved.
+
+Of six assignments of gaps to reserves, two fit contiguous district
+blocks of the observed sizes. Both respect the direction of the
+producer's instruction in the district with one reserve. In the other
+district, one assignment would combine two distinct keys in =VILL06=,
+which has 120 rows and 120 distinct numbers. If that file covers the
+sample once, the other assignment fits. Under that hypothesis five of
+the seven affected modules would cover the full frame and two would
+remain subsets. =VILL05A= alone cannot distinguish the choices because
+it contains neither reserve in that district.
+
+Repeated keys in =VILL01A2=, =VILL05A= and =VILL05B= account for 5, 64
+and 33 rows beyond one per village. Multiple records alone do not
+establish a collision. Four modules have a blank key. Only the row in
+=VILL02B= has other populated fields. Check each source before using a
+village questionnaire for linkage. Reproduce the counts with
+=lsms_library._india_village_identity_audit.audit()=.
+
+* Educational attainment is in =individual_education= only (GH #2845, 2026-12-31)
+
+Ruling (@ligon, 2026-12-31, #2845): =Educational Attainment= lives in
+=individual_education= only. Until then =household_roster= also served
+=v01a05= of =SECT01A.DTA=, as the raw eight-character Stata label, and
+=individual_education= served the same variable through
+=harmonize_education=. The roster column is removed.
+
+Measured on =SECT01A.DTA= before the removal: 14,493 people in each
+table, the same =(t, i, pid)= keys, no blank attainment in either, and
+every roster label equal to the =individual_education= value after the
+mapping (0 disagreements). Nobody and no mapped value is lost.
+
+The mapping takes 11 source labels to 10 levels: =Prof. de= (95 people)
+and =BA/BSc= (245) both become =Bachelor=. The roster's raw label kept
+them apart; =individual_education= does not. Whether a professional
+degree should stay distinguishable is an open question on #2845, and
+=v01a05= is still in the file for anyone who needs it.
 
 * District text in the 1997-98 village list (GH #2601)
 

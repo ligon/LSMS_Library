@@ -45,7 +45,8 @@ from lsms_library.ehcvm import (crop_condition_codes, crop_condition_labels,
 
 from lsms_library.local_tools import (get_dataframe, to_parquet, format_id,
                                        get_categorical_mapping)
-from burkina_faso import add_emc_plate_kg, check_plate_codes, ehcvm_i
+from burkina_faso import (add_emc_plate_kg, add_harvest_container_kg,
+                          check_harvest_container_codes, check_plate_codes, ehcvm_i)
 from mapping import KEY_HARVEST_TO_DATE
 
 
@@ -193,8 +194,10 @@ df = pd.DataFrame({
 })
 
 check_plate_codes(src_codes['s16cq12b'], df['u'])
+check_harvest_container_codes(src_codes['s16cq12b'], df['u'])
 check_plate_codes(src_codes['s16cq16b'], df['Unit_sold'])
 df = add_emc_plate_kg(_finish_crop_production(df, '2018-19'))
+df = add_harvest_container_kg(df)  # GH #1976, harvest only
 # After the tail and the plate kilograms, so the key rides on served rows and joins
 # whatever the row already carries (derivations.MULTI_SEP, sorted).
 df = stamp_harvest_to_date(df, KEY_HARVEST_TO_DATE)

@@ -100,7 +100,7 @@ def s16b_rows(raw):
     if missing:
         raise S16b2021Error('missing own source columns: ' + ', '.join(sorted(missing)))
     reserved = set(ALIASES.values()) | set(AMOUNTS.values()) | set(INDEX)
-    reserved.add('input_code_native')
+    reserved.update(('input_code_native', 'u_native', 'Purchase_sack_price_unresolved'))
     reserved |= {alias + '_unlisted' for alias in ALIASES.values()}
     if set(raw.columns) & reserved:
         raise S16b2021Error('source columns collide with adapter aliases')
@@ -179,4 +179,95 @@ def s16b_plot_inputs(raw, *, household_id, input_map, seed_crop_map, unit_map):
     if not out.index.is_unique:
         raise S16b2021Error('distinct selected inputs collide on declared keys')
     out.attrs = deepcopy(raw.attrs)
+    return out
+
+
+# #2485. Pin both decisions by source position and the native keys of every
+# classified line in one digest. A release with the same counts but different
+# members needs review. Position itself is never evidence for the classifier.
+_DECISION_DIGEST = 'e2ad69e5db135e36ee1670dfe1b7f3fd72417b055768f72dbbbec91482d51e88'
+_USE_KEY = 'Senegal::plot_inputs::sac-gros-read-as-kilogram'
+_PRICE_KEY = 'Senegal::plot_inputs::sack-priced-purchase'
+_NATIVE = ['grappe', 'menage', 's16bq01']
+
+
+def _sac_gros_decisions(raw, parcels):
+    """Classify the decoded file before the individual #2214 corrections."""
+    from hashlib import sha256
+    from lsms_library._senegal_2021_sac_gros_audit import (
+        classify_sac_gros_lines, find_sack_priced_mineral_purchases,
+    )
+
+    uses = classify_sac_gros_lines(raw, parcels)
+    prices = find_sack_priced_mineral_purchases(raw, parcels)
+    marks = pd.Series(0, index=pd.RangeIndex(1, len(raw) + 1), dtype='uint8')
+
+    def positions(rows):
+        records = pd.Index(rows['record_1based'])
+        if (not records.is_unique or not records.isin(marks.index).all()
+                or not pd.MultiIndex.from_frame(rows[_NATIVE]).equals(
+                    pd.MultiIndex.from_frame(raw.iloc[records - 1][_NATIVE]))):
+            raise S16b2021Error('16B decision does not match its source record')
+        return records
+
+    if not uses.empty:
+        classes = uses['classification'].map(
+            {'likely_kilograms': 1, 'likely_sacks': 2, 'open_ambiguous': 3})
+        if classes.isna().any():
+            raise S16b2021Error('unknown 16B unit classification')
+        marks.loc[positions(uses)] = classes.to_numpy(dtype='uint8')
+    if not prices.empty:
+        unresolved = prices.loc[~prices['in_gh2214_reviewed']]
+        marks.loc[positions(unresolved)] += 4
+    digest = sha256(marks.to_numpy().tobytes())
+    digest.update(raw.loc[marks.to_numpy() != 0, _NATIVE].to_numpy(dtype='<i8').tobytes())
+    if digest.hexdigest() != _DECISION_DIGEST:
+        raise S16b2021Error('Senegal 2021-22: review the changed 16B decisions under #2485')
+
+    selected = raw['s16bq02'].eq(1).fillna(False).to_numpy(dtype=bool)
+    decisions = raw.loc[selected, _NATIVE + ['s16bq03b']].set_index(_NATIVE)
+    decisions['kg'] = (marks.to_numpy()[selected] % 4 == 1)
+    decisions['unresolved'] = (marks.to_numpy()[selected] >= 4)
+    return decisions
+
+
+def derive_sac_gros(frame, raw, parcels):
+    """Keep the original use label, apply the ruled kg class and flag purchases.
+
+    Match the applied projection by native household and input. Two of the
+    likely kilograms already have #2214 corrections. Keep both histories.
+    """
+    from lsms_library.derivations import union_keys
+
+    decisions = _sac_gros_decisions(raw, parcels)
+    native = pd.MultiIndex.from_frame(frame[_NATIVE])
+    if (not native.is_unique or not decisions.index.is_unique
+            or len(native) != len(decisions) or not native.isin(decisions.index).all()):
+        raise S16b2021Error('16B decisions and applied input keys disagree')
+    aligned = decisions.reindex(native)
+    if not aligned['s16bq03b'].reset_index(drop=True).astype('Int64').equals(
+            frame['s16bq03b'].reset_index(drop=True).astype('Int64')):
+        raise S16b2021Error('16B use unit lost its original code')
+    out = frame.copy()
+    out['u_native'] = aligned['s16bq03b'].map(USED_UNITS).astype('string').array
+    kg = aligned['kg'].to_numpy()
+    suspect = aligned['unresolved'].to_numpy()
+    out['Purchase_sack_price_unresolved'] = pd.array(suspect, dtype='boolean')
+    units = out.index.get_level_values('u')
+    if not out['u_native'].iloc[kg].eq('Sac Gros').fillna(False).all() or not (
+            units[kg].isin(['Sac Gros', 'Kg']).all()):
+        raise S16b2021Error('16B kilogram decision conflicts with prior unit')
+    if not out.loc[suspect, 'Unit_purchased'].eq('Kg').fillna(False).all():
+        raise S16b2021Error('16B purchase decision conflicts with prior unit')
+
+    derivation = out['Derivation'].astype('string').copy()
+    for mask, key in ((kg, _USE_KEY), (suspect, _PRICE_KEY)):
+        if mask.any():
+            derivation.iloc[mask] = [union_keys((value, key)) for value in derivation.iloc[mask]]
+    out['Derivation'] = derivation.array
+    out.index = pd.MultiIndex.from_arrays(
+        [units.where(~kg, 'Kg') if name == 'u' else out.index.get_level_values(name)
+         for name in out.index.names], names=out.index.names)
+    if not out.index.is_unique:
+        raise S16b2021Error('16B use unit change would merge distinct input lines')
     return out

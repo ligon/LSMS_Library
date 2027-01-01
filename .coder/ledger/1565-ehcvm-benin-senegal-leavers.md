@@ -92,3 +92,5 @@ Deliverables (no framework or country config file changes):
 - **Doc note surfaced during verification**: on canonical nullable `boolean` `Departed`, `pd.NA != True` evaluates to `<NA>`, so bare `df[df['Departed'].ne(True)]` (documented in `lsms_library/data_info.yml:905`) works within `2021-22` (no `NA`s) but silently drops `2018-19` (`Departed = NA`); across waves the NA-safe idiom is `df[df['Departed'].ne(True).fillna(True)]` (or `df[~df['Departed'].fillna(False)]`). Recorded for maintainer follow-up; `data_info.yml` untouched here.
 - `scripts/api_surface_audit.py --strict` — OK (exit `0`, `hashed build inputs untracked by git: none`).
 - Static reachability — OK: no `_BUILD_TRANSFORMS` closure contains `_ehcvm_benin_senegal_leavers_audit`, `0` in-tree `.parquet` files under `lsms_library/countries/`.
+
+- 2026-12-31: the 45 preloaded-roster links of GH #1738 move the Benin split to 5,851 rows in 2,748 linked households and 287 rows in 112 unlinked households (was 5,837 / 2,739 and 301 / 121). The test pins follow.

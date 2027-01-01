@@ -427,11 +427,10 @@ _LOCATION_FIELDS = _LOCATION_SOURCE | {
     "linkage", "shared_with", "derivation", "source_type", "confidence", "locator", "note",
 }
 
-# GH #2619. Keep local levels under the names of the columns supplying them.
+# GH #2619. One record per column. `level` and `meaning` carry the local name
+# (rayon, county, woreda), which the column does not (GH #2842).
 _GEOGRAPHY_COLUMNS = {
-    "cluster_features": frozenset({
-        "Region", "District", "Rayon", "Woreda", "County", "Ecological_zone",
-    }),
+    "cluster_features": frozenset({"Region", "District", "Ecological_zone"}),
     "sample": frozenset({"Region", "District"}),
 }
 _GEOGRAPHY_COVERAGE = frozenset({"complete", "partial", "blank", "absent"})

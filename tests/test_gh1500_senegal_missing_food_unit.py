@@ -325,7 +325,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # and two membership-only columns; no food_acquired line changed.
         # Re-pinned 2026-12-22 (issue 2212): a new `consumption` block and its comment
         # are added, as in 2018-19; no other line changed.
-        '2021-22/_/data_info.yml': 'eb28324361af00153cf00af75e6bc6d1df136ea077410633259f79adc521517b',
+        # Re-pinned 2026-12-31 (#1565): household_roster reads s01q00aa and s01q00b, with
+        # one comment; food_acquired is unchanged.
+        '2021-22/_/data_info.yml': '67201c822e3db4a1f853ba90b4a449738073e53374d1aacd02b9dd45768707f8',
         # GH #2074 changes only food_security's docstring and nullable item
         # assignment in both waves. Keep the entire 2021-22 module pinned.
         # Re-pinned 2026-12-18 (issues 1958, 1731): only the shocks hook and the
@@ -340,7 +342,10 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # derivation_inputs); no hook changed.
         # Re-pinned 2026-12-26 (#2513). Only sample's imported helper
         # and the call to it changed. All food hooks are byte-identical.
-        '2021-22/_/mapping.py': '288332b63aaf7d2ff41c6219b3dbe63bd9c0ea810cb6e0f75ec444ddb8c20351',
+        # #2747 appends the 16C and 16D helpers after the entire original module.
+        # Re-pinned 2026-12-31 (#1565): only the household_roster hook and Relationship's
+        # docstring changed; no food hook did.
+        '2021-22/_/mapping.py': '6667e859b9ca4f1816b23f0ae9a524f6cc139446f9278b1710f48168b7800841',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
         # comment in data_scheme.yml now names the Unknown fill, and
         # harmonize_seed_crop maps maize / cowpea seed to crop_production's 'Maïs'
@@ -356,7 +361,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # two-line comment; food_acquired's entry is unchanged.
         # Re-pinned 2026-12-27 (#2211). Removing the new farm_participation
         # block restores the prior digest. Both waves' food rows are unchanged.
-        '_/data_scheme.yml': '6fd00d3daf10d09eede77751af184b4a3f3d43f1c85c901bbf671d9684712703',
+        # #2747 changes only crop_production. The food block is byte-identical.
+        # Re-pinned 2026-12-31 (GH #2774): the plot_labor comment only.
+        '_/data_scheme.yml': '47de87ec4c4347a3c226b827f9c090432b44079d2785c9d85c9f0221e6494869',
         # Re-pinned 2026-12-18 (issue 2163): one u cell, `129. paquet (250 g)` now serves
         # `Paquet` (was `Paquet (250 g)`); no key and no Unknown row changed.
         '_/categorical_mapping.org': '6f4f1773a769606bf3263dc4dd3118df7fccd69438e0038381a52c579f069261',
@@ -364,15 +371,69 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
     for rel, digest in protected.items():
         source = (COUNTRY / rel).read_bytes()
         if rel == '_/data_scheme.yml':
-            # #2210 adds only the unit of sale to crop_production. Check the
-            # complete insertion and keep the original digest for the rest.
-            sold = b'    Quantity_sold: float\n'
-            unit = (b'    # The sale has its own unit (s16cq16b) on this plot-crop row.\n'
+            # #1565 adds DepartureReason to household_roster; food_acquired is untouched.
+            departure = (b'    # 2021-22 s01q00b label on Departed rows where recorded (GH #1565).\n'
+                         b'    DepartureReason:\n'
+                         b'      type: str\n'
+                         b'      optional: true\n')
+            assert source.count(departure) == 1
+            source = source.replace(departure, b'')
+            # Keep checking #2210's sale-unit block immediately after both
+            # sale measures. #2747 adds reported kg to the 2021-22 wave.
+            sold = (b'    Quantity_sold: float\n'
+                    b'    Quantity_sold_kg: {type: float, optional: true}\n')
+            unit = (b'    # Each sale has its own unit, s16cq16b in 2018-19 and s16dq05b in 2021-22.\n'
                     b'    Unit_sold:\n'
                     b'      type: str\n'
                     b'      optional: true\n')
             assert source.count(sold + unit) == 1
             source = source.replace(sold + unit, sold)
+            # #1737 declares the 27 optional Own2021 s16b_2021 transport, Used,
+            # and *_unlisted check columns on plot_inputs; food_acquired is untouched.
+            code_native = b'    input_code_native: {type: int, optional: true}\n'
+            # #2485 adds just these 2021-22 input fields after input_code_native.
+            decisions = (
+                b'    # GH #2485. The original use card and the separate unresolved purchase screen.\n'
+                b'    u_native: {type: str, optional: true}\n'
+                b'    Purchase_sack_price_unresolved: {type: bool, optional: true}\n'
+            )
+            assert source.count(code_native + decisions) == 1
+            source = source.replace(code_native + decisions, code_native)
+            s16b_2021_opt = (
+                b'    # Own2021 (_/s16b_2021.py, GH #1483 / #1737) retains its 19 raw source\n'
+                b'    # transport fields (including q09c alongside Value_purchased per GH #2214),\n'
+                b'    # the Used application-gate alias, and 7 nullable boolean *_unlisted checks\n'
+                b'    # (60c4f5e01).  Absent in 2018-19, so every column is optional.\n'
+                b'    grappe: {type: int, optional: true}\n'
+                b'    menage: {type: int, optional: true}\n'
+                b'    vague: {type: int, optional: true}\n'
+                b'    s16bq01: {type: int, optional: true}\n'
+                b'    s16bq02: {type: int, optional: true}\n'
+                b'    s16bq03a: {type: float, optional: true}\n'
+                b'    s16bq03b: {type: int, optional: true}\n'
+                b'    s16bq03b_autre: {type: str, optional: true}\n'
+                b'    s16bq04: {type: int, optional: true}\n'
+                b'    s16bq04_autre: {type: str, optional: true}\n'
+                b'    s16bq05: {type: int, optional: true}\n'
+                b'    s16bq06: {type: int, optional: true}\n'
+                b'    s16bq06_autre: {type: str, optional: true}\n'
+                b'    s16bq07a: {type: float, optional: true}\n'
+                b'    s16bq07b: {type: int, optional: true}\n'
+                b'    s16bq08: {type: int, optional: true}\n'
+                b'    s16bq09a: {type: float, optional: true}\n'
+                b'    s16bq09b: {type: int, optional: true}\n'
+                b'    s16bq09c: {type: int, optional: true}\n'
+                b'    Used: {type: bool, optional: true}\n'
+                b'    Input_native_unlisted: {type: bool, optional: true}\n'
+                b'    Used_unlisted: {type: bool, optional: true}\n'
+                b'    u_unlisted: {type: bool, optional: true}\n'
+                b'    Received_as_gift_unlisted: {type: bool, optional: true}\n'
+                b'    Unit_received_as_gift_unlisted: {type: bool, optional: true}\n'
+                b'    Purchased_unlisted: {type: bool, optional: true}\n'
+                b'    Unit_purchased_unlisted: {type: bool, optional: true}\n'
+            )
+            assert source.count(code_native + s16b_2021_opt) == 1
+            source = source.replace(code_native + s16b_2021_opt, code_native)
         assert hashlib.sha256(source).hexdigest() == digest, rel
     text = (COUNTRY / '2018-19' / '_' / 'data_info.yml').read_text(encoding='utf-8')
     block = text.split('\nfood_acquired:\n', 1)[1].split('\nassets:', 1)[0]

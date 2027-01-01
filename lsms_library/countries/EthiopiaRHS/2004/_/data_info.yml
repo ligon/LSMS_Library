@@ -94,7 +94,7 @@ crop_production:
 # aggregate file (richest HH coverage); v = paid (numeric PA code 1..20).
 # The sample/cluster_features df_edit hooks dedup to (i)/(v) grain, set
 # uniform self-weights (ERHS is a purposive panel; see data_scheme.yml),
-# and map Region/Woreda via the cross-wave erhs_village_* Code tables.
+# and map Region/District (woreda) via the cross-wave erhs_village_* Code tables.
 # REQUIRED for test_covers_all_waves: 2004 must be covered by sample().
 # (The all-NaN R6 rows do not carry a hhid clash; sample dedups on i.)
 sample:
@@ -116,6 +116,6 @@ cluster_features:
         Region:
             - paid
             - mappings: ['erhs_village_region', 'Code', 'Region']
-        Woreda:
+        District:
             - paid
             - mappings: ['erhs_village_woreda', 'Code', 'Woreda']

@@ -1,16 +1,18 @@
-"""2021–22 panel proxies follow the registered links in Senegal, Niger and Mali."""
+"""2021–22 panel proxies follow the registered links in Senegal, Niger, Mali and Togo."""
 from importlib import import_module
 import json
 
+import numpy as np
 import pandas as pd
 import pytest
 
 import lsms_library as ll
 from lsms_library import paths
 from lsms_library.errors import CrosswalkFormatError
+from tests._held_checks import private_held_check
 
-COUNTRIES = ("Senegal", "Niger", "Mali")
 OLD, NEW = "2018-19", "2021-22"
+BASELINES = {"Senegal": OLD, "Niger": OLD, "Mali": OLD, "Togo": "2018"}
 
 
 @pytest.fixture
@@ -27,13 +29,14 @@ def crosswalk(tmp_path, monkeypatch):
     return prepare
 
 
-@pytest.mark.parametrize("country", COUNTRIES)
+@pytest.mark.parametrize("country", BASELINES)
 @pytest.mark.parametrize("as_index", [False, True])
 def test_original_source_keys_only(country, as_index, crosswalk):
     # A rename, an identity link, a source from Niger's older panel and a
     # same-number newcomer. Only the first two are in this panel.
+    old = BASELINES[country]
     sample = crosswalk(country, json.dumps({
-        f"{NEW},a": f"{OLD},z", f"{NEW},b": f"{OLD},b", "2014-15,c": "2011-12,d",
+        f"{NEW},a": f"{old},z", f"{NEW},b": f"{old},b", "2014-15,c": "2011-12,d",
     }))
     frame = pd.DataFrame({
         "i": ["z", "c", "a", "b"], "t": NEW, "strata": ["A", "B", "A", "B"],
@@ -72,21 +75,28 @@ def test_unusable_crosswalk_fails_loudly(text, crosswalk):
         sample(pd.DataFrame({"i": ["a"], "strata": ["A"], "panel_weight": [3.]}))
 
 
-def test_private_map_precedes_the_config_and_rejects_corruption(crosswalk, tmp_path):
-    sample = crosswalk("Mali", json.dumps({f"{NEW},a": f"{OLD},a"}))
+@pytest.mark.parametrize("country", BASELINES)
+def test_private_map_precedes_the_config_and_rejects_corruption(country, crosswalk, tmp_path):
+    old = BASELINES[country]
+    sample = crosswalk(country, json.dumps({f"{NEW},a": f"{old},a"}))
     frame = pd.DataFrame({"i": ["a", "b"], "strata": ["A", "A"], "panel_weight": [2., 3.]})
-    private = tmp_path / "data/Mali/_/panel_ids.json"
+    private = tmp_path / "data" / country / "_" / "panel_ids.json"
     private.parent.mkdir(parents=True)
     assert sample(frame).panel_weight.notna().tolist() == [True, False]
-    private.write_text(json.dumps({f"{NEW},b": f"{OLD},a"}), encoding="utf-8")
+    private.write_text(json.dumps({f"{NEW},b": f"{old},a"}), encoding="utf-8")
     assert sample(frame).panel_weight.notna().tolist() == [False, True]
+    wrong = "2018-19" if old == "2018" else "2018"
+    private.write_text(json.dumps({f"{NEW},b": f"{wrong},a"}), encoding="utf-8")
+    with pytest.raises(CrosswalkFormatError, match="panel_ids.json"):
+        sample(frame)
     private.write_text("{}", encoding="utf-8")
     with pytest.raises(CrosswalkFormatError, match="panel_ids.json"):
         sample(frame)
 
 
-@pytest.mark.parametrize("country", COUNTRIES)
+@pytest.mark.parametrize("country", BASELINES)
 def test_only_the_affected_sample_hashes_follow_private_maps(country, tmp_path, monkeypatch):
+    old = BASELINES[country]
     c = ll.Country(country)
     monkeypatch.setattr(paths, "data_root", lambda name="": tmp_path / name)
     path = tmp_path / country / "_" / "panel_ids.json"
@@ -94,13 +104,13 @@ def test_only_the_affected_sample_hashes_follow_private_maps(country, tmp_path, 
 
     def hashes():
         return (c[NEW]._input_hash("sample"), c._table_cache_hash("sample", c.waves),
-                c[OLD]._input_hash("sample"), c[NEW]._input_hash("household_roster"))
+                c[old]._input_hash("sample"), c[NEW]._input_hash("household_roster"))
 
     shipped = hashes()
     assert all(shipped)
-    path.write_text(json.dumps({f"{NEW},a": f"{OLD},z"}), encoding="utf-8")
+    path.write_text(json.dumps({f"{NEW},a": f"{old},z"}), encoding="utf-8")
     first = hashes()
-    path.write_text(json.dumps({f"{NEW},b": f"{OLD},z"}), encoding="utf-8")
+    path.write_text(json.dumps({f"{NEW},b": f"{old},z"}), encoding="utf-8")
     second = hashes()
     for a, b, d in zip(shipped[:2], first[:2], second[:2]):
         assert len({a, b, d}) == 3
@@ -114,35 +124,53 @@ def test_only_the_affected_sample_hashes_follow_private_maps(country, tmp_path, 
     assert renamed[2:] == shipped[2:]
 
 
+def _same_sample(left, right):
+    """Compare the complete sample without formatting any index or row on failure."""
+    return (left.index.identical(right.index) and left.columns.identical(right.columns)
+            and left.flags == right.flags and left.equals(right))
+
+
 @pytest.mark.requires_s3
-@pytest.mark.parametrize("country", COUNTRIES)
+@pytest.mark.parametrize("country", BASELINES)
+@private_held_check
 def test_served_proxy_matches_recurrence_even_for_one_wave(country):
     # Independent check on the public IDs after the walk. The user can
     # request just the later wave without building the earlier sample.
+    old = BASELINES[country]
     late = ll.Country(country).sample(waves=[NEW]).xs(NEW, level="t").sort_index()
-    both = ll.Country(country).sample(waves=[OLD, NEW])
-    pd.testing.assert_frame_equal(late, both.xs(NEW, level="t").sort_index())
+    both = ll.Country(country).sample(waves=[old, NEW])
+    unchanged = _same_sample(late, both.xs(NEW, level="t").sort_index())
+    assert unchanged
     linked = late.index.get_level_values("i").isin(
-        both.xs(OLD, level="t").index.get_level_values("i"))
-    assert linked.any() and not linked.all()
-    assert late.weight.notna().all() and late.weight.gt(0).all()
+        both.xs(old, level="t").index.get_level_values("i"))
+    mixed = linked.any() and not linked.all()
+    positive = late.weight.notna().all() and late.weight.gt(0).all()
+    assert mixed and positive
     expected = late.weight.where(linked)
-    pd.testing.assert_series_equal(late.panel_weight, (expected / expected.mean()).rename("panel_weight"),
-                                   check_exact=False, rtol=1e-6, atol=0)
+    expected = expected / expected.mean()
+    actual = late.panel_weight
+    matches = (actual.dtype == expected.dtype and actual.index.identical(expected.index)
+               and np.allclose(actual.to_numpy(dtype=float, na_value=np.nan),
+                               expected.to_numpy(dtype=float, na_value=np.nan),
+                               equal_nan=True, rtol=1e-6, atol=0))
+    assert matches
 
 
 @pytest.mark.requires_s3
-def test_reused_country_refreshes_the_id_walk_before_publishing(tmp_path, monkeypatch, request):
+@pytest.mark.parametrize("name", ["Senegal", "Togo"])
+@private_held_check
+def test_reused_country_refreshes_the_id_walk_before_publishing(name, tmp_path, monkeypatch, request):
     # Isolate both L2 caches and the two private maps. A removed link gets
     # its own ID, so a stale in-memory walk is visible even if the *count*
     # of eligible households is right.
     monkeypatch.setenv("LSMS_DATA_DIR", str(tmp_path))
     paths.data_root.cache_clear()
     request.addfinalizer(paths.data_root.cache_clear)
-    private = paths.data_root("Senegal") / "_"
-    assert private.is_relative_to(tmp_path)
+    private = paths.data_root(name) / "_"
+    isolated = private.is_relative_to(tmp_path)
+    assert isolated
     private.mkdir(parents=True, exist_ok=True)
-    country = ll.Country("Senegal", preload_panel_ids=True)
+    country = ll.Country(name, preload_panel_ids=True)
 
     def later(c):
         return c.sample(waves=[NEW]).xs(NEW, level="t").sort_index()
@@ -150,21 +178,30 @@ def test_reused_country_refreshes_the_id_walk_before_publishing(tmp_path, monkey
     initial = later(country)
     links = country.panel_ids.copy()
     updates = {k: v.copy() for k, v in country.updated_ids.items()}
-    key = next(k for k in links if k.startswith(f"{NEW},"))
+    key = next((k for k in links if k.startswith(f"{NEW},")), None)
+    present = key is not None and NEW in updates
+    assert present
+    source = key.split(",", 1)[1]
     prior = links.pop(key).split(",", 1)[1]
+    consistent = updates[NEW].get(source, source) == prior and prior in initial.index
+    assert consistent
     replacement = "test-unlinked"
-    updates[NEW][key.split(",", 1)[1]] = replacement
+    updates[NEW][source] = replacement
     panel, renames = private / "panel_ids.json", private / "updated_ids.json"
     panel.write_text(json.dumps(links), encoding="utf-8")
     renames.write_text(json.dumps(updates), encoding="utf-8")
 
     revised = later(country)
-    assert prior not in revised.index
-    assert pd.isna(revised.loc[replacement, "panel_weight"])
-    assert revised.loc[replacement, "weight"] == initial.loc[prior, "weight"]
-    pd.testing.assert_frame_equal(revised, later(ll.Country("Senegal")))
+    moved = (prior not in revised.index and replacement in revised.index
+             and replacement not in initial.index)
+    assert moved
+    weights_ok = (pd.isna(revised.at[replacement, "panel_weight"])
+                  and revised.at[replacement, "weight"] == initial.at[prior, "weight"])
+    fresh_agrees = _same_sample(revised, later(ll.Country(name)))
+    assert weights_ok and fresh_agrees
 
     panel.unlink()
     renames.unlink()
-    pd.testing.assert_frame_equal(initial, later(country))
-    pd.testing.assert_frame_equal(initial, later(ll.Country("Senegal")))
+    reused_ok = _same_sample(initial, later(country))
+    fresh_ok = _same_sample(initial, later(ll.Country(name)))
+    assert reused_ok and fresh_ok

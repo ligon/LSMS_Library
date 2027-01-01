@@ -97,11 +97,32 @@ Sampling:
         region, prefecture and milieu agree 540/540; the 2021-22 point equals the
         2018 fix to the last digit on all 535 with one (0.0 km).  `rotating-panel`
         records the DESIGN: the BID has the 12 households of 2018/19 surveyed if
-        found and the cluster completed otherwise.  The library serves NO household
-        link across this boundary: 2021-22's `i` is `E2_`-prefixed, because 1,397 of
-        the 5,441 recurring (grappe, menage) keys are at the wrong-household baseline
-        (_/CONTENTS.org, "2021-22 wired"; GH #1697).
+        found and the cluster completed otherwise.  The household link is SERVED
+        since GH #2748: the committed crosswalk _/updated_ids.json renames the
+        4,044 households with ehcvm_ponderations_tgo2021.dta `panel == 1` and a
+        2018 (grappe, menage) onto their bare 2018 id (3,935 with cover
+        PanelHH == 'Ménage panel' + 109 with cover PanelHH == 'Ménage non-panel',
+        disclosed in _/derivations.yml).  The other 2,418 of 6,462 households keep
+        their own `E2_` id (431 recurring keys flagged PanelHH == 'Ménage panel'
+        with `panel == 2`, disclosed in _/derivations.yml; 11 new keys flagged
+        PanelHH == 'Ménage panel'; 966 recurring keys and 1,010 new keys flagged
+        'Ménage non-panel' with `panel == 2`).  The link is identity on (grappe,
+        menage).  Then 29 households are corrected by name because their people decide
+        (2026-12-31, GH #2748): 24 of the 2,418 are linked to their own number; 48-8,
+        76-15, 377-1 and 470-3 are linked to 2018's 48-11, 76-5, 377-3 and 470-7; and
+        2021-22's 470-7 is not linked.  That gives 4,069 links and 2,393 own ids.  The figures
+        below are for the flag's 4,044. All 4,044 pairs share `v`, milieu and vague. Head sex agrees
+        for 96.1% of links and 63.6% of pairs with another 2018 household
+        from the same cluster (seed 2425). For each pair of raw s01 rosters
+        we maximize one-to-one matches by sex and birth year within one year.
+        Of 18,247 follow-up members with usable sex and birth year through
+        2019, 9,552 (52.3%) match on the links and 2,295 (12.6%) in the
+        comparison. See CONTENTS.org under GH #2748 for the age fallback
+        and the separate household-level checks. Retention is unknown.
+        The 2021-22 `panel_weight` proxy uses cross-sectional `poids`
+        normalized to mean one over the 4,069 links. The other 2,393
+        households have NA for this proxy and retain cross-sectional weights.
       source_type: local-documentation
       confidence: high
       source_file: 'lsms_library/countries/Togo/2021-22/Documentation/tgo_ehcvm2_information_de_base_eng.pdf'
-      locator: 'section 4.1 "Household and Community Component", PDF pp. 11-12; measured on s00_me_tgo2021.dta, s00_me_tgo2018.dta and grappe_gps_tgo2018.dta through get_dataframe, 2026-11-04'
+      locator: 'section 4.1 "Household and Community Component", PDF pp. 11-12; measured on s00_me_tgo2021.dta, s00_me_tgo2018.dta, ehcvm_ponderations_tgo2021.dta, s01_me_tgo2021.dta, s01_me_tgo2018.dta and grappe_gps_tgo2018.dta through get_dataframe (GH #1697, #2748)'

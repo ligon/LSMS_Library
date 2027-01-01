@@ -58,6 +58,7 @@ runtime builder, country config, or cache hash:
     panel leaver served as a flagged row rather than dropped; `False` for other
     rows in a flagging round; `NA` elsewhere. Currently served by
     `Guinea-Bissau 2021-22` (341 leavers) and `Burkina_Faso 2021-22` (4,161).
+    Since GH #1738, also `Benin 2021-22` (6,138) and `Senegal 2021-22` (15,202).
     Crucially, `data_info.yml:891` notes *"A leaver's MonthsSpent is NA, so
     household_characteristics and household size do not count them"* —
     `roster_to_characteristics` does **not** currently read `Departed` directly!
@@ -156,10 +157,10 @@ runtime builder, country config, or cache hash:
      registering `household_roster`, of which 36 supply the 118 declared waves
      (Nepal's data are pending), 27 undeclared waves;
      `Panama` declares no roster)**:
-     - `Departed` served: **2 waves / 2 countries** (`Burkina_Faso 2021-22`,
-       `Guinea-Bissau 2021-22`), both alongside `MonthsSpent` (with `MonthsSpent`
+     - `Departed` served: **4 waves / 4 countries** (`Benin`, `Burkina_Faso`,
+       `Guinea-Bissau` and `Senegal`, all 2021-22; 2 before GH #1738), both alongside `MonthsSpent` (with `MonthsSpent`
        withheld to `NA` on departed rows).
-     - `MonthsSpent`: **34 waves / 14 countries** (including the 2 `Departed`
+     - `MonthsSpent`: **34 waves / 14 countries** (including the 4 `Departed`
        waves).
      - `MonthsAway`: **40 waves / 11 countries**.
      - `WeeksAway`: **3 waves / 2 countries** (`Cambodia 2019-20`, `Ethiopia
