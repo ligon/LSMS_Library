@@ -9,6 +9,7 @@ parcel allocation, nutrient grade, factor or monetary derivation is changed.
 """
 from copy import deepcopy
 
+import numpy as np
 import pandas as pd
 
 
@@ -195,6 +196,22 @@ _NATIVE = ['grappe', 'menage', 's16bq01']
 MINERAL_FERTILISER_CODES = (3, 4, 5, 6)
 SACK_50KG_KEY = 'Senegal::plot_inputs::fertiliser-sack-stated-50kg'
 SACK_50KG_UNIT = 'Sac (50 kg)'
+# #2485, guard ruling of 2026-12-31 ("Accepted").  A sack answer of mineral
+# fertiliser that the household's own evidence reads as kilograms is not
+# stated at 50 kg.  It keeps the card's unit and no weight, and carries this
+# key, so the lines are countable.  Two rules, each on thresholds the #2485
+# classifier already uses (none fitted here):
+#   purchase: the same input was bought in Kg, in the same number as the
+#       sacks used, at a kilogram price (not sack-priced by the classifier's
+#       screen: 20 times the input's median and 5,000 FCFA a unit).  This is
+#       the classifier's kg_purchase_exact_match, which 2018-19 never ran.
+#   rate (2021-22 only): the line is a likely sack on the parcel card or the
+#       rate alone (no purchase or gift vote) and at 50 kg a sack exceeds the
+#       classifier's ceiling of 600 kg of product per hectare of farm.  In
+#       2021-22 code 2 is a kilogram on most lines, so the sack reading is
+#       itself inferred; in 2018-19 the card says Sac, and the rate rule is
+#       not applied there.
+SACK_PROBABLE_KG_KEY = 'Senegal::plot_inputs::fertiliser-sack-probable-kilograms'
 
 
 def _sac_gros_decisions(raw, parcels):
@@ -238,7 +255,62 @@ def _sac_gros_decisions(raw, parcels):
     # likely sacks and every ambiguous line stay outside.
     decisions['sack50'] = (marks.to_numpy()[selected] % 4 == 2) & (
         decisions.index.get_level_values('s16bq01').isin(MINERAL_FERTILISER_CODES))
+    # Guard ruling: a mineral likely sack that is probably kilograms is not
+    # stated.  Outside the digest, which pins the classifier's classes.
+    doubt = pd.Series(False, index=marks.index)
+    if not uses.empty:
+        doubt.loc[positions(uses)] = sack_rate_doubt(uses)
+    decisions['sack_doubt'] = decisions['sack50'] & doubt.to_numpy()[selected]
+    decisions['sack50'] &= ~decisions['sack_doubt']
     return decisions
+
+
+def sack_rate_doubt(uses):
+    """The rate rule of the guard, on the classifier's own columns.
+
+    A mineral likely sack with no purchase or gift vote whose rate at 50 kg a
+    sack is above the classifier's ceiling for mineral fertiliser.  A frame
+    without the vote and rate columns has no such evidence.
+    """
+    from lsms_library._senegal_2021_sac_gros_audit import RATE_UPPER_KG_HA
+
+    if not {'vote_acq', 'rate_50kg_ha', 'classification'} <= set(uses.columns):
+        return np.zeros(len(uses), dtype=bool)
+    rate = pd.to_numeric(uses['rate_50kg_ha'], errors='coerce')
+    return (uses['classification'].eq('likely_sacks')
+            & uses['s16bq01'].isin(MINERAL_FERTILISER_CODES)
+            & uses['vote_acq'].isna()
+            & rate.gt(RATE_UPPER_KG_HA['mineral_fertilizer']).fillna(False)).to_numpy(dtype=bool)
+
+
+def kilogram_priced_equal_purchase(frame, input_codes):
+    """The purchase rule of the guard, on served input lines.
+
+    True where the line bought the input in ``Kg``, in the same number as the
+    quantity used, and paid a kilogram price: below the classifier's sack
+    screen (20 times the input's median price per kilogram, and 5,000 FCFA a
+    unit).  The median is over this frame's paid ``Kg`` purchases of the same
+    input code, and an input with fewer than the classifier's minimum of
+    purchases has none, so the rule is silent on it.
+    """
+    from lsms_library._senegal_2021_sac_gros_audit import (
+        MIN_PER_INPUT_PRICE_OBS, SACK_PRICE_MEDIAN_MULTIPLE, SACK_PRICE_MIN_FCFA,
+    )
+
+    codes = pd.Series(input_codes).reset_index(drop=True)
+    if len(codes) != len(frame):
+        raise S16b2021Error('input codes do not match the input lines')
+    used = pd.to_numeric(frame['Quantity'].reset_index(drop=True), errors='coerce')
+    bought = pd.to_numeric(frame['Quantity_purchased'].reset_index(drop=True), errors='coerce')
+    paid = pd.to_numeric(frame['Value_purchased'].reset_index(drop=True), errors='coerce')
+    in_kg = frame['Unit_purchased'].reset_index(drop=True).astype('string').eq('Kg').fillna(False)
+    priced = in_kg & bought.gt(0).fillna(False) & paid.gt(0).fillna(False)
+    price = (paid / bought).where(priced)
+    stats = price.groupby(codes).agg(['count', 'median'])
+    median = codes.map(stats['median'].where(stats['count'] >= MIN_PER_INPUT_PRICE_OBS))
+    sack_priced = (price >= SACK_PRICE_MEDIAN_MULTIPLE * median) & (price >= SACK_PRICE_MIN_FCFA)
+    return (priced & median.notna() & bought.eq(used).fillna(False)
+            & ~sack_priced.fillna(False)).to_numpy(dtype=bool)
 
 
 def _with_key(derivation, mask, key):
@@ -264,6 +336,32 @@ def mineral_fertiliser_sacks(input_codes, units, quantities, *, recorded_unit):
             & amount.gt(0).fillna(False)).to_numpy(dtype=bool)
 
 
+def derive_sack_probable_kilograms(frame, selected, *, recorded_unit):
+    """Flag sacks of mineral fertiliser that are probably kilograms (#2485).
+
+    ``selected`` is a boolean array over the rows of ``frame``.  Each selected
+    row serves ``recorded_unit`` with a positive ``Quantity``.  Nothing is
+    changed but ``Derivation``, which gains the registry key: the unit stays
+    the card's, so the line has no weight, and the quantity stays the answer.
+    Such a line must not then be stated at 50 kg.
+    """
+    selected = pd.Series(selected).to_numpy(dtype=bool)
+    if len(selected) != len(frame):
+        raise S16b2021Error('probable-kilogram selection does not match the input lines')
+    out = frame.copy()
+    derivation = (out['Derivation'].astype('string').copy() if 'Derivation' in out
+                  else pd.Series(pd.NA, index=out.index, dtype='string'))
+    units = out.index.get_level_values('u')
+    chosen = derivation.iloc[selected]
+    if (not (units[selected] == recorded_unit).all()
+            or not out['Quantity'].iloc[selected].gt(0).fillna(False).all()
+            or chosen.str.contains(SACK_50KG_KEY, regex=False).fillna(False).any()
+            or chosen.str.contains(SACK_PROBABLE_KG_KEY, regex=False).fillna(False).any()):
+        raise S16b2021Error('probable-kilogram decision conflicts with the served use')
+    out['Derivation'] = _with_key(derivation, selected, SACK_PROBABLE_KG_KEY).array
+    return out
+
+
 def derive_fertiliser_sack_50kg(frame, selected, *, recorded_unit):
     """State 50 kg for the selected sacks of mineral fertiliser (#2485).
 
@@ -285,6 +383,7 @@ def derive_fertiliser_sack_50kg(frame, selected, *, recorded_unit):
     if (not (units[selected] == recorded_unit).all()
             or not out['Quantity'].iloc[selected].gt(0).fillna(False).all()
             or chosen.str.contains('::plot_inputs::use-', regex=False).fillna(False).any()
+            or chosen.str.contains(SACK_PROBABLE_KG_KEY, regex=False).fillna(False).any()
             or chosen.str.contains(SACK_50KG_KEY, regex=False).fillna(False).any()):
         raise S16b2021Error('50 kg sack decision conflicts with the served use')
     out['Derivation'] = _with_key(derivation, selected, SACK_50KG_KEY).array
@@ -335,6 +434,9 @@ def derive_sac_gros(frame, raw, parcels):
     if not out.index.is_unique:
         raise S16b2021Error('16B use unit change would merge distinct input lines')
     sack = aligned['sack50'].to_numpy()
-    if (sack & kg).any() or not out['u_native'].iloc[sack].eq('Sac Gros').fillna(False).all():
+    doubt = aligned['sack_doubt'].to_numpy()
+    if ((sack | doubt) & kg).any() or (sack & doubt).any() or not (
+            out['u_native'].iloc[sack | doubt].eq('Sac Gros').fillna(False).all()):
         raise S16b2021Error('16B 50 kg sack decision conflicts with the use card')
+    out = derive_sack_probable_kilograms(out, doubt, recorded_unit='Sac Gros')
     return derive_fertiliser_sack_50kg(out, sack, recorded_unit='Sac Gros')

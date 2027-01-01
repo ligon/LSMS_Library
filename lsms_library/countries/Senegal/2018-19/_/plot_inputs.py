@@ -48,7 +48,10 @@ Senegal::plot_inputs::fertiliser-sack-stated-50kg.  Quantity stays the number
 of sacks, and in this wave the label 'Sac (50 kg)' can only have been `Sac`
 (u_native is a 2021-22 column; Country.derivation_inputs returns s16bq03b).
 Seed, organic and phytosanitary sacks keep `Sac`.  The one shared step is in
-_/s16b_2021.py, which 2021-22 uses too.
+_/s16b_2021.py, which 2021-22 uses too.  One such line (household 486004, 50
+`Sac` of urea beside 50 Kg bought at 160 FCFA/kg) is probably kilograms and is
+not stated: it keeps `Sac` under fertiliser-sack-probable-kilograms (guard
+ruling of 2026-12-31).
 """
 from pathlib import Path
 import sys
@@ -57,7 +60,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
 
-from s16b_2021 import derive_fertiliser_sack_50kg, mineral_fertiliser_sacks
+from s16b_2021 import (derive_fertiliser_sack_50kg, derive_sack_probable_kilograms,
+                       kilogram_priced_equal_purchase, mineral_fertiliser_sacks)
 
 import lsms_library.local_tools as tools
 from lsms_library.ehcvm import served_unit_labels
@@ -220,5 +224,10 @@ df = stamp_s16b(df, reviewed, country='Senegal', wave='2018-19')
 assert len(df) == len(srcn), 'Senegal plot_inputs 2018-19: a source line was dropped'
 sacks = mineral_fertiliser_sacks(srcn['s16bq01'], df.index.get_level_values('u'),
                                  srcn['s16bq03a'], recorded_unit='Sac')
-df = derive_fertiliser_sack_50kg(df, sacks, recorded_unit='Sac')
+# Guard ruling of 2026-12-31: a sack line whose own purchase reads as kilograms
+# (bought in Kg, in the same number, at a kilogram price) is probably kilograms.
+# It keeps `Sac` and no weight, under fertiliser-sack-probable-kilograms.
+doubt = sacks & kilogram_priced_equal_purchase(df, srcn['s16bq01'])
+df = derive_sack_probable_kilograms(df, doubt, recorded_unit='Sac')
+df = derive_fertiliser_sack_50kg(df, sacks & ~doubt, recorded_unit='Sac')
 to_parquet(df, 'plot_inputs.parquet')

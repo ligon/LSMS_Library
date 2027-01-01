@@ -2795,26 +2795,54 @@ than 0.1 ha recorded, so the area is the doubt there.  The others include
 declares no =comparable_sets.yml=, so the purchase-above-use screen does not
 run here, before or after.
 
-*WAITING: three households that are probably kilograms* (review of
-2026-12-31).  They are served as 50 kg sacks under the ruling, and await a
-maintainer decision on a guard.
+*Three households that are probably kilograms: left unstated* (guard ruling,
+@ligon 2026-12-31, "Accepted"; review of 2026-12-31).  Their lines keep the
+card's unit (=Sac=, =Sac Gros=) and so have no weight, =Quantity= is the
+answer, and =Derivation= carries
+=Senegal::plot_inputs::fertiliser-sack-probable-kilograms=.  So 631 and 127
+lines are stated at 50 kg, not the 632 and 129 of the tables above, which
+describe the ruling before the guard.
 
 - 2018-19 486004 (0.66 ha): 50 =Sac= of urea, bought as 50 kg for 8,000 FCFA,
-  160 FCFA/kg against a wave median of 188.5.  Served 1,150 kg N; 23 if
+  160 FCFA/kg against a wave median of 190.  1,150 kg N if sacks; 23 if
   kilograms.
 - 2021-22 468011 (0.25 ha): 50 =Sac Gros= of urea, no purchase; 10,000 kg of
-  product per hectare.  1,150 kg N; 23 if kilograms.
+  product per hectare at 50 kg.  1,150 kg N if sacks; 23 if kilograms.
 - 2021-22 470012 (0.75 ha): 100 =Sac Gros= of NPK, no purchase; 6,667 kg per
-  hectare.  850 kg N; 17 if kilograms.
+  hectare.  850 kg N if sacks; 17 if kilograms.
 
-The two 2021-22 lines are likely sacks only because the parcel card repeats
-the unit; the recorded area could be the error instead.  Together they are
-2,000 of the 8,370 kg N added in 2021-22 (24%).  Guard options, none chosen:
-(1) leave unstated, and counted, a line that its own purchase or gift does not
-confirm and that at 50 kg exceeds the classifier's 600 kg of product per
-hectare (2021-22 2 lines, 2,000 kg N; 2018-19 7 lines, 1,877.5 kg N);
-(2) correct the three as reviewed lines in the #2214 manner (486004 has the
-direct evidence, the other two do not); (3) serve as ruled, with this note.
+They are selected by two rules and not by a list, and both rules use only
+thresholds the #2485 classifier already had (=_/s16b_2021.py=):
+
+- /Purchase/ (2018-19): the same input was bought in =Kg=, in the same number
+  as the sacks used, at a kilogram price, that is below the classifier's sack
+  screen (20 times the input's median price per kilogram and 5,000 FCFA a
+  unit).  This is the classifier's =kg_purchase_exact_match=, which the
+  2018-19 file never went through.  Of the 632 lines, 7 have a served purchase
+  equal to the count; 6 are priced per sack (5,000 to 11,875 FCFA a unit) and
+  stay stated; 486004 is the seventh.  (Seven more equal-count lines on filed
+  answers are #2214 purchases, already multiplied by 50.)
+- /Rate/ (2021-22): the classifier calls the line a likely sack with no
+  purchase or gift vote, and at 50 kg a sack it exceeds the classifier's own
+  ceiling of 600 kg of product per hectare of the household's farm
+  (=RATE_UPPER_KG_HA=, the 16A area).  Of the 129 lines, 27 have no purchase
+  or gift vote; two exceed the ceiling (10,000 and 6,667 kg/ha) and the next
+  is at 235.  Four lines above the ceiling have a purchase at 50 kg a sack
+  and stay stated: there the area is the doubt.
+
+The rate rule is *not* applied to 2018-19.  There the card says =Sac=; in
+2021-22 code 2 is a kilogram on most lines, so "sack" is itself an inference.
+The review measured what the rate rule would take in 2018-19 with no purchase
+or gift confirmation: 6 lines beyond 486004 (727.5 kg N; 132007, 78 sacks of
+DAP on 5.13 ha, is 702 of it).  They are served as stated; not ruled.
+
+The lines are not read as kilograms either: their 23, 23 and 17 kg N are not
+served.  =nitrogen_kg= is 121,590.49 kg in 2018-19 (122,740.49 with all 632
+stated) and 61,464.84 kg in 2021-22 (63,464.84).  Households with a row are
+unchanged (1,318 and 853): each of the three has another fertiliser line.
+Lines with no unit factor: 19 and 454 (18 and 452).
+=Country('Senegal').derivation_inputs(key)= returns the three filed lines,
+with the household's 16A parcel answers for the two of 2021-22.
 
 *Still without a weight.*  2021-22: =Sac moyen= mineral lines (about 26,400
 kg N at 50 kg in the study) and the 15 ambiguous mineral lines.  Both waves:

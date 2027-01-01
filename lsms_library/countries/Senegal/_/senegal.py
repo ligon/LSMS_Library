@@ -324,7 +324,7 @@ def _sac_gros_inputs(wave, decision):
     columns = native_keys + ['s16bq02', 's16bq03a', 's16bq03b', 's16bq05', 's16bq07a',
                          's16bq07b', 's16bq08', 's16bq09a', 's16bq09b', 's16bq09c']
     out = raw.loc[selected, columns].copy()
-    if decision == 'kg':
+    if decision in ('kg', 'sack_doubt'):
         # Tuples retain every plot in source order, blanks included. All
         # parcel inputs for the same household use the same positions.
         fields = ['s16aq09a', 's16aq09b', 's16aq47', 's16aq24a', 's16aq24b']
@@ -349,7 +349,7 @@ def inputs_sack_priced_purchase(wave=None):
     return _sac_gros_inputs(wave, 'unresolved')
 
 
-def _sack_50kg_inputs_2018():
+def _sack_50kg_inputs_2018(doubt=False):
     """2018-19 `Sac` uses of mineral fertiliser, as filed, at the served key."""
     from lsms_library.missing_codes import decode
     from lsms_library.paths import countries_root
@@ -365,6 +365,20 @@ def _sack_50kg_inputs_2018():
     selected = (codes['s16bq02'].eq(1) & codes['s16bq01'].isin(_MINERAL_FERTILISER_CODES)
                 & labels['s16bq03b'].astype('string').eq('Sac').fillna(False)
                 & pd.to_numeric(codes['s16bq03a'], errors='coerce').gt(0)).to_numpy(dtype=bool)
+    # The guard's purchase rule, as the build applies it: on the applied
+    # lines after #2214, with the medians of their paid Kg purchases.
+    adapter = tools.get_formatting_functions(base / '_' / 's16b_2021.py', 's16b_2021')
+    applied = codes['s16bq02'].eq(1).to_numpy(dtype=bool)
+    lines = pd.DataFrame({
+        'Quantity': pd.to_numeric(codes['s16bq03a'], errors='coerce'),
+        'Quantity_purchased': pd.to_numeric(codes['s16bq09a'], errors='coerce'),
+        'Value_purchased': pd.to_numeric(codes['s16bq09c'], errors='coerce'),
+        'Unit_purchased': codes['s16bq09b'].map({2: 'Kg'}).astype('string'),
+    }).loc[applied]
+    kilograms = np.zeros(len(codes), dtype=bool)
+    kilograms[applied] = adapter['kilogram_priced_equal_purchase'](
+        lines, codes.loc[applied, 's16bq01'])
+    selected &= kilograms if doubt else ~kilograms
     input_map = tools.get_categorical_mapping(
         tablename='harmonize_input', idxvars='Original Label',
         dirs=[str(base / '2018-19' / '_'), str(base / '_')],
@@ -377,7 +391,7 @@ def _sack_50kg_inputs_2018():
         [i(pd.Series(pair)) for pair in out[['grappe', 'menage']].itertuples(index=False, name=None)],
         labels.loc[selected, 's16bq01'].astype('string').map(lambda x: input_map.get(x, x)).to_numpy(),
         ['(not crop-specific)'] * len(out),
-        [_SACK_50KG_UNIT] * len(out),
+        ['Sac' if doubt else _SACK_50KG_UNIT] * len(out),
     ], names=['t', 'i', 'input', 'crop', 'u'])
     if not out.index.is_unique:
         raise ValueError('Senegal #2485 2018-19 sack replay repeats a served key')
@@ -393,4 +407,21 @@ def inputs_fertiliser_sack_50kg(wave=None):
         frames.append(_sack_50kg_inputs_2018())
     if wave in (None, '2021-22'):
         frames.append(_sac_gros_inputs('2021-22', 'sack50'))
+    return pd.concat(frames)
+
+
+def inputs_fertiliser_sack_probable_kilograms(wave=None):
+    """Original answers behind the sack uses that are probably kilograms.
+
+    2018-19: the 16B line, whose own purchase is the evidence.  2021-22: the
+    16B line and, as tuples in file order, the household's 16A parcel areas
+    and fertiliser answers, which give the rate.
+    """
+    if wave not in (None, '2018-19', '2021-22'):
+        raise KeyError(f'Senegal #2485 sack guard applies to 2018-19 and 2021-22, not {wave!r}')
+    frames = []
+    if wave in (None, '2018-19'):
+        frames.append(_sack_50kg_inputs_2018(doubt=True))
+    if wave in (None, '2021-22'):
+        frames.append(_sac_gros_inputs('2021-22', 'sack_doubt'))
     return pd.concat(frames)

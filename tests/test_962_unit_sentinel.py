@@ -583,9 +583,10 @@ MINTED_UNIT_SPELLINGS = {
     ('Senegal/_/s16b_2021.py', 'Sac (50 kg)'): (
         'plot_inputs, GH #2485, second ruling of 2026-12-31: a sack of '
         'mineral fertiliser (s16bq01 3-6) is given a stated weight of 50 kg. '
-        'Written only where the card says "Sac" (2018-19, 632 lines) or '
+        'Written only where the card says "Sac" (2018-19, 631 lines) or '
         '"Sac Gros" on a line the classifier calls a likely sack (2021-22, '
-        '129 lines), with a positive quantity.  Quantity stays the sack '
+        '127 lines), with a positive quantity; three more such lines are '
+        'probably kilograms and keep the card unit.  Quantity stays the sack '
         'count and Derivation carries fertiliser-sack-stated-50kg.  A '
         'recorded unit given a stated size, not a fill for a missing unit; '
         'the label states its own kilograms, so no price-ratio factor is '

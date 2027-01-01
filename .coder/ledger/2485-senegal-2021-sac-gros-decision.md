@@ -142,3 +142,18 @@ under `Senegal::plot_inputs::fertiliser-sack-stated-50kg`. Seed, organic and
 phytosanitary sacks, `Sac moyen` and the ambiguous lines keep no weight. The
 classifier and its digest are unchanged. Measurements:
 `Senegal/_/CONTENTS.org`, "A sack of mineral fertiliser is 50 kg".
+
+### Guard for probable kilograms (ruling of 2026-12-31, "Accepted")
+
+Three stated sacks of mineral fertiliser look like kilograms (2018-19 486004;
+2021-22 468011, 470012). They are left unstated and unweighted under
+`Senegal::plot_inputs::fertiliser-sack-probable-kilograms`. Reused, not
+rebuilt: the classifier's sack-price screen (`SACK_PRICE_MEDIAN_MULTIPLE`,
+`SACK_PRICE_MIN_FCFA`, `MIN_PER_INPUT_PRICE_OBS`) for the purchase rule in
+2018-19, and its `vote_acq`, `rate_50kg_ha` and `RATE_UPPER_KG_HA` for the
+rate rule in 2021-22. The guard sits after the class digest, which is
+unchanged. The two rules select exactly the three ruled lines; no threshold
+was fitted. The rate rule is not applied to 2018-19 (6 further lines there,
+727.5 kg N, are not ruled). Nitrogen: 122,740.49 -> 121,590.49 kg (2018-19),
+63,464.84 -> 61,464.84 kg (2021-22).
+

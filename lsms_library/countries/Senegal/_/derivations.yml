@@ -1149,3 +1149,50 @@ Senegal::plot_inputs::fertiliser-sack-stated-50kg:
   validated_against: tests/test_gh2485_senegal_fertiliser_sack_50kg.py
   contents: 'Senegal/_/CONTENTS.org, 2026-12-31, "A sack of mineral fertiliser is 50 kg"'
   since: '2026-12-31'
+
+Senegal::plot_inputs::fertiliser-sack-probable-kilograms:
+  waves: ['2018-19', '2021-22']
+  columns: [u]
+  rule: >-
+    A sack use of mineral fertiliser that the household's own answers read as
+    kilograms is not stated at 50 kg. u keeps the card's unit (Sac in 2018-19,
+    Sac Gros in 2021-22), so the line has no weight, and Quantity stays the
+    answer. Two rules. Purchase (2018-19): the same input was bought in Kg, in
+    the same number as the sacks used, at a kilogram price, below the #2485
+    classifier's sack screen of 20 times the input's median price per kilogram
+    and 5,000 FCFA a unit. Rate (2021-22): the classifier calls the line a
+    likely sack with no purchase or gift vote, and at 50 kg a sack it exceeds
+    the classifier's ceiling of 600 kg of product per hectare of the
+    household's farm. The rate rule is not applied in 2018-19, where the card
+    says Sac. Three lines: 2018-19 household 486004 (urea), 2021-22 households
+    468011 (urea) and 470012 (NPK).
+  function: lsms_library.countries.Senegal._.s16b_2021:derive_sack_probable_kilograms
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_fertiliser_sack_probable_kilograms
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b,
+                  s16bq05, s16bq07a, s16bq07b, s16bq08, s16bq09a, s16bq09b, s16bq09c,
+                  s16aq09a, s16aq09b, s16aq47, s16aq29a1, s16aq29a2, s16aq29b1,
+                  s16aq29b2, s16aq29c1, s16aq29c2, s16aq29d1, s16aq29d2]
+  assumptions:
+    - text: >-
+        A purchase of the same number of kilograms at a kilogram price shows
+        that the use was counted in kilograms.
+      basis: derived-from-data
+      evidence: >-
+        486004 used 50 Sac of urea and bought 50 Kg for 8,000 FCFA, 160 FCFA a
+        kilogram against a wave median of 190. Of the 7 mineral Sac lines whose
+        served purchase equals the count, the other 6 are priced per sack
+        (5,000 to 11,875 FCFA a unit). Review of 2026-12-31.
+    - text: >-
+        A likely sack that rests on the parcel card or the rate alone and
+        implies more than 600 kg of product per hectare is not a count of
+        50 kg sacks. The recorded area could be the error instead.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling on GH #2485, 2026-12-31 ("Accepted"). 468011: 50
+        units of urea on 0.25 ha, 10,000 kg per hectare at 50 kg. 470012: 100
+        units of NPK on 0.75 ha, 6,667 kg per hectare. Of the 27 mineral likely
+        sacks with no purchase or gift vote, the next highest rate is 235 kg
+        per hectare. The ceiling is the classifier's RATE_UPPER_KG_HA.
+  validated_against: tests/test_gh2485_senegal_fertiliser_sack_50kg.py
+  contents: 'Senegal/_/CONTENTS.org, 2026-12-31, "A sack of mineral fertiliser is 50 kg"'
+  since: '2026-12-31'

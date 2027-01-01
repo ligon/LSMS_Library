@@ -659,14 +659,14 @@ class TestHeldDataGH1482:
         # Senegal 2018-19 & 2021-22
         # 82,746.39 until GH #2485 (second ruling, 2026-12-31) stated 50 kg for
         # the 632 `Sac` lines of mineral fertiliser: + 39,994.10 kg.
-        assert imp.loc[('Senegal', '2018-19', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(122740.49, abs=0.05)
-        assert imp.loc[('Senegal', '2018-19', 'household', 'ml6_price_gated'), 'nitrogen_kg_total'] == pytest.approx(122740.49, abs=0.05)
+        assert imp.loc[('Senegal', '2018-19', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(121590.49, abs=0.05)
+        assert imp.loc[('Senegal', '2018-19', 'household', 'ml6_price_gated'), 'nitrogen_kg_total'] == pytest.approx(121590.49, abs=0.05)
         # GH #2485 (2026-12-31) reads 4,625 'Sac Gros' uses as Kg.  Before it only
         # the 47 DAP lines on use-unit code 1 and two #2214 kilogram corrections
         # converted: 1,033.21 kg, still pinned as ``before_2485_units`` in
         # tests/test_gh2485_senegal_2021_sac_gros.py.
         # Then 55,094.84; the 129 mineral likely sacks at a stated 50 kg add 8,370.
-        assert imp.loc[('Senegal', '2021-22', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(63464.84, abs=0.05)
+        assert imp.loc[('Senegal', '2021-22', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(61464.84, abs=0.05)
 
         # Togo 2018 & 2021-22
         tgo18 = s16b.loc[('Togo', '2018')]

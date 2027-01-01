@@ -102,10 +102,15 @@ def adapter():
     imports = [node for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
     assert [(node.module, [x.name for x in node.names]) if isinstance(node, ast.ImportFrom)
             else (None, [x.name for x in node.names]) for node in imports] == [
-                ('copy', ['deepcopy']), (None, ['pandas']),
+                ('copy', ['deepcopy']), (None, ['numpy']), (None, ['pandas']),
                 ('hashlib', ['sha256']),
                 ('lsms_library._senegal_2021_sac_gros_audit',
                  ['classify_sac_gros_lines', 'find_sack_priced_mineral_purchases']),
+                # The #2485 guard reads the classifier's own ceiling and price screen.
+                ('lsms_library._senegal_2021_sac_gros_audit', ['RATE_UPPER_KG_HA']),
+                ('lsms_library._senegal_2021_sac_gros_audit',
+                 ['MIN_PER_INPUT_PRICE_OBS', 'SACK_PRICE_MEDIAN_MULTIPLE',
+                  'SACK_PRICE_MIN_FCFA']),
                 ('lsms_library.derivations', ['union_keys'])]
     spec = importlib.util.spec_from_file_location('senegal1483_pure', ADAPTER)
     module = importlib.util.module_from_spec(spec)

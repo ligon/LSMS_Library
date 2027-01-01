@@ -7,7 +7,7 @@ Two tiers:
      detection, counterfactual seed_kg/nitrogen_kg computation without input
      mutation, and the production dependency on the two frame classifiers.
   2. ``@pytest.mark.requires_s3`` held-data verification tests: pin the 5,452
-     positive ``s16bq03b == 2`` count (5,487 total raw / 731 still served as ``Sac Gros``), the
+     positive ``s16bq03b == 2`` count (5,487 total raw / 733 still served as ``Sac Gros``), the
      2,065 / 2,434 exact purchase match, the 1,196 mineral-fertilizer
      breakdown, the 15 uncorrected sack-priced kg purchases on ``Sac Gros``
      (16 at ``ratio >= 20``, 15 strictly ``> 20``), the 9-release cross-EHCVM
@@ -245,7 +245,11 @@ class TestOfflineSynthetic:
                     assert all(target not in name.name for name in node.names)
                 if isinstance(node, ast.ImportFrom) and node.module == target:
                     imported.update(name.name for name in node.names)
-            expected = ({'classify_sac_gros_lines', 'find_sack_priced_mineral_purchases'}
+            # The guard for probable kilograms reads the classifier's own
+            # price screen and rate ceiling, so they are build inputs too.
+            expected = ({'classify_sac_gros_lines', 'find_sack_priced_mineral_purchases',
+                         'MIN_PER_INPUT_PRICE_OBS', 'SACK_PRICE_MEDIAN_MULTIPLE',
+                         'SACK_PRICE_MIN_FCFA', 'RATE_UPPER_KG_HA'}
                         if rel == '_/s16b_2021.py' else set())
             assert imported == expected
             assert br.framework_imports_fingerprint((str(path),))
@@ -398,9 +402,10 @@ class TestHeldDataGH2485:
         assert c['raw_sac_gros_all'] == 5487
         assert c['raw_sac_gros_positive'] == 5452
         assert c['raw_sac_gros_missing_qty'] == 35
-        # 860 and 825 until the 129 mineral likely sacks became 'Sac (50 kg)'.
-        assert c['served_sac_gros_all'] == 731
-        assert c['served_sac_gros_positive'] == 696
+        # 860 and 825 until 127 mineral likely sacks became 'Sac (50 kg)'.  Two
+        # more mineral likely sacks are probably kilograms and keep the card's unit.
+        assert c['served_sac_gros_all'] == 733
+        assert c['served_sac_gros_positive'] == 698
         assert c['mineral_sac_gros_positive'] == 1196
 
         cls = held_audit['classified']
@@ -494,8 +499,9 @@ class TestHeldDataGH2485:
         # ruling of 2026-12-31).  The other scenarios start from the use card.
         assert imp.loc[('current', 'nitrogen_kg'), 'n_hh'] == 853
         assert imp.loc[('current', 'nitrogen_kg'), 'n_hh_positive'] == 844
-        assert imp.loc[('current', 'nitrogen_kg'), 'total_kg'] == pytest.approx(63464.84, abs=0.02)
-        assert imp.loc[('current', 'nitrogen_kg'), 'omitted_no_unit_factor'] == 452
+        # 63,464.84 and 452 before the guard kept two probable-kilogram lines unstated.
+        assert imp.loc[('current', 'nitrogen_kg'), 'total_kg'] == pytest.approx(61464.84, abs=0.02)
+        assert imp.loc[('current', 'nitrogen_kg'), 'omitted_no_unit_factor'] == 454
 
         assert imp.loc[('likely_kg_amb_unchanged', 'seed_kg'), 'omitted_no_unit_factor'] == 790
         assert imp.loc[('likely_kg_amb_na', 'seed_kg'), 'omitted_no_unit_factor'] == 299
@@ -519,8 +525,8 @@ class TestHeldDataGH2485:
             warnings.simplefilter('ignore')
             pi21 = ll.Country('Senegal').plot_inputs(waves=['2021-22'])
         units = pd.Series(pi21.index.get_level_values('u'), dtype='string')
-        assert int(units.eq('Sac Gros').sum()) == 731
-        assert int(units.eq(adapter.SACK_50KG_UNIT).sum()) == 129
+        assert int(units.eq('Sac Gros').sum()) == 733
+        assert int(units.eq(adapter.SACK_50KG_UNIT).sum()) == 127
         assert int(pi21.u_native.eq('Sac Gros').sum()) == 5487
 
     @_private
