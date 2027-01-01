@@ -267,7 +267,10 @@ def serve(rows, answered, *, on, where=None, clear=(), recorded_zero='raise'):
     for r in (GATE_YES_BLANK, BLANK, CODED, NOT_ASKED):
         marker[~recorded & is_(r)] = r
     # A No whose key holds an amount on some row is not a plain No: no zero beside it.
-    group = flat.astype(object).fillna('\x00').agg('\x1f'.join, axis=1).to_numpy()
+    group = pd.Series('', index=flat.index, dtype=object)       # column-wise: safe on 0 rows
+    for c in on:
+        group = group + '\x1f' + flat[c].astype(object).fillna('\x00')
+    group = group.to_numpy(dtype=object)
     holds = pd.Series(said_no & recorded).groupby(group).transform('any').to_numpy(dtype=bool)
     zero = said_no & ~recorded & ~holds
     marker[zero] = np.asarray(key_response, dtype=object)[zero]

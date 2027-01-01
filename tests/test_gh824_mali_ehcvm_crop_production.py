@@ -380,7 +380,8 @@ class TestServed:
         _same(w18["Quantity"], oracle["Quantity"])
         for col in ("Quantity_sold", "Value_sold"):
             _same(w18[col], oracle[col].mask(no, 0.0))
-        assert w18["Sale_response"].isin(["gate-no", "gate-no-harvest-unfinished"]).fillna(False).equals(no)
+        assert (w18["Sale_response"].isin(["gate-no", "gate-no-harvest-unfinished"])
+                .fillna(False).to_numpy(dtype=bool) == no.to_numpy(dtype=bool)).all()
         for col in ("u", "Unit_sold"):
             pd.testing.assert_series_equal(
                 w18[col].astype("string"), oracle[col].astype("string"), check_names=False)

@@ -200,6 +200,12 @@ def test_a_nullable_integer_key_with_a_missing_value_still_matches(R):
     assert report['answers_without_row'] == {}
 
 
+def test_serve_takes_a_frame_with_no_rows(R):
+    rows = _rows([]).astype({'Quantity_sold': 'float64', 'Value_sold': 'float64'})
+    out, report = R.serve(rows, _answers(R, [('a', 'mil', False, N, N)]), on=['i', 'crop'])
+    assert len(out) == 0 and report['answers_without_row'] == {'gate-no': 1}
+
+
 def test_serve_refuses_a_repeated_answer_key(R):
     rows = _rows([('a', '1', 'mil', 'rainy', 5, N, N, pd.NA)])
     ans = pd.DataFrame({'i': ['a', 'a'], 'crop': ['mil', 'mil'], 'response': ['gate-no', 'blank']})
