@@ -564,11 +564,9 @@ PLOT_CLASSES = {
     "Mali": {"unfinished": (1623, 332, 577), "mixed": (37, 37, 82)},
     "Burkina_Faso": {"unfinished": (739, 206, 307), "mixed": (22, 22, 38)},
 }
-# (derived rows, of them carrying kilograms: crop_production's harvest kg, which the
-# recipe overwrites too when the caller has them).  Burkina's second pair is after
-# #2202's withhold (sweep/agw-ehcvm-malawi-20261221): its 3 totals leave the derived set,
-# 2 of them with kilograms.
-KG_ON_DERIVED = {"Mali": {(3360, 0)}, "Burkina_Faso": {(3955, 1231), (3952, 1229)}}
+# (derived rows, of them carrying harvest kg). After #2202 withheld three
+# totals, 1,229 plates remain. GH #1976 adds 1,424 Sac gros and 162 Tine.
+KG_ON_DERIVED = {"Mali": {(3360, 0)}, "Burkina_Faso": {(3952, 1229 + 1424 + 162)}}
 
 
 # Served rows (not gate-no) whose u_native carries the file's "Autre" text, by use.
