@@ -528,7 +528,12 @@ class TestFeature:
             plan, line = plans.loc[[key]].iloc[0], crops.loc[[key]].iloc[0]
             assert plan["Response"] == "planned" and plan["u"] == unit
             assert plan["Quantity_planned"] > 0 and plan["Price_expected"] > 0
-            if sold_in is None:
+            if sold_in is None and country == "Mali":
+                # GH #2847 (rulings of 2026-12-31): this line answers "Non" to 16C.15,
+                # so it is 0 sold to date, marked; the plan beside it is the sale to come.
+                assert line["Quantity_sold"] == 0 and line["Value_sold"] == 0
+                assert line["Sale_response"] == "gate-no" and pd.isna(line["Unit_sold"])
+            elif sold_in is None:
                 assert pd.isna(line["Quantity_sold"]) and pd.isna(line["Value_sold"])
             else:
                 assert line["Quantity_sold"] > 0 and line["Unit_sold"] == sold_in != unit

@@ -8467,6 +8467,17 @@ harvests only drops the marked rows.  Were they treated as sales of unknown size
 rows also keyed =harvest-to-date=; counting every marked row of 2021-22, 2,199 (190,404; the
 reviewer's figure).
 
+*A =Non= beside a planned sale.*  =planned_crop_sales= (GH #2209) holds what a household
+still meant to sell from stock.  A crop with a plan and a =Non= was served NA sold before
+and is 0 sold now, on both kinds of =Non= row: the zero is what had been sold by the
+interview and the plan is the sale to come (2018-19 household 1007, maize: 0 sold, a plan of
+=Sac (100 Kg)=; pinned in =tests/test_gh2209_planned_crop_sales.py=).  Revenue to date plus
+planned sales is therefore not double counted, and a zero is not "will not sell".
+
+*The script pins.*  The four wave scripts changed, so =country._MALI_CROP_MAKE_SCRIPT_DIGESTS=
+was renewed with them (=tests/test_gh2253_crop_make_script_pins.py=); a stale pin turns the
+reviewed prepared Make route off.  The Makefile digest did not move.
+
 *Pending a ruling* (nothing below is applied; each is one switch in
 =lsms_library/crop_sale_response.py=):
 
