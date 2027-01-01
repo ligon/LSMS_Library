@@ -38,34 +38,40 @@ no_kg_factor:
       fresh coconut: count unit; eggs get NO inferred kilograms" (GH #1042).  Container and
       non-count units ('All', 'Basket', 'Heap', ...) are not declared here.
 
-  # GH #2793 (scrum master's default, 2026-12-31, pending the maintainer; a
-  # reversible choice: delete these five entries to restore the inferred
-  # factor).  `Gallon` here is the bare label, which since GH #2793 only a
-  # SOLID carries: a liquid's gallon is served `Gallon (4.54609 litres)` and
-  # reads its volume from the label.  One entry per item so that the Egg
-  # entry above stays as GH #1042 wrote it.
-  - &solid_gallon
+  # GH #2793.  Ruling (@ligon, 2026-12-31): every row left on the bare
+  # `Gallon` label stays in gallons with NO weight.  Since GH #2793 a liquid's
+  # gallon is served `Gallon (4.54609 litres)` and reads its volume from the
+  # label; what is left on `Gallon` is the five items below.  One entry per
+  # item so that the Egg entry above stays as GH #1042 wrote it.
+  - &bare_gallon
     item: Shea Butter
     units: [Gallon]
     reason: >-
-      A gallon measure of a solid has no stated weight, and the only
-      inferred factor left for the bare `Gallon` label is 0.040 kg per
-      gallon: 50 / 1,250, from ONE household's single row (1998-99,
-      household 485911: one gallon of shea butter valued at 50 cedis, over
-      that household's own poultry at 1,250 cedis per kilogram).  Before
-      GH #2793 the label's factor was 0.676, pooled with the liquids that
-      have since left it.  Neither is a weight of a gallon of shea butter,
-      eggs, coconuts, palm nuts or oil seeds, so none is minted and the
-      rows are served in their native unit.
+      No weight is known for these gallons, and they are not one thing.  A
+      Metrology study (2026-12-31) read them from Section 8H farmgate
+      prices: the egg and coconut lines price as a COUNT (25 cedis an egg,
+      20 a coconut), not a volume; shea butter in cluster 4872 prices as
+      that cluster's bowl, and household 485911's as one piece; palm nut is
+      a real container near the American tin; "Other Oil Seeds" is most
+      likely an oil filed under that code.  Each reading rests on one to
+      seven households, so the ruling records them in CONTENTS.org and
+      applies none.  Without this declaration the only inferred factor for
+      the label would be 0.040 kg per gallon: 50 / 1,250, from household
+      485911's single shea-butter row over its own chicken price per
+      kilogram.  Before GH #2793 it was 0.676, pooled with the liquids.
     evidence: >-
       CONTENTS.org, "2026-12-31 -- A Gallon is a stated volume (GH #2793)",
-      "The solids".  57 rows, 82.5 gallons: Shea Butter 29, Egg 10,
-      Coconut (fresh) 10, Palm Nut 6, Other Oil Seeds 2 (1991-92 and 1998-99).
-  - <<: *solid_gallon
+      "The rows left on Gallon".  57 served rows, 42 with a quantity (15 are
+      padded price-only rows of 1991-92), 82.5 gallons, 12 household lines
+      in 6 clusters: Shea Butter 29, Egg 10, Coconut (fresh) 10, Palm Nut 6,
+      Other Oil Seeds 2 (1991-92 and 1998-99).  Metrology as shipped finds 0
+      observations (these waves' purchases are value-only); the study passed
+      the 8H lines to it as purchases.
+  - <<: *bare_gallon
     item: Egg
-  - <<: *solid_gallon
+  - <<: *bare_gallon
     item: Coconut (fresh)
-  - <<: *solid_gallon
+  - <<: *bare_gallon
     item: Palm Nut
-  - <<: *solid_gallon
+  - <<: *bare_gallon
     item: Other Oil Seeds

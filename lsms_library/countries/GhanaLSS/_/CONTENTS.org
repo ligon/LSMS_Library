@@ -6992,7 +6992,8 @@ ten items measured by the gallon, five are liquid: Other Alcoholic Beverages
 (753 rows), Oil (palm) (203), Milk (fresh) (61), Other Beverages (27), Other
 Oils (6): 1,050 rows.  Five are not: Shea Butter (29), Egg (10), Coconut
 (fresh) (10), Palm Nut (6), Other Oil Seeds (2): 57 rows.  Those keep
-=u = 'Gallon'=, get no stated size and no kilograms ("The solids", below).
+=u = 'Gallon'=, get no stated size and no kilograms ("The rows left on
+=Gallon=", below; not all five are solids).
 
 *Which gallon.*  No GSS questionnaire, manual or code list gives the size
 (GLSS3 Part B =GALLON *15=, GLSS4 Part B pp. 8.15 and 8.17, GLSS5 Part B
@@ -7043,7 +7044,7 @@ not measures.  4.54609 is kept as PROVISIONAL.  Every figure below scales
 with it: a US gallon is 16.7% less, a 4.5-litre can 1.0% less, a 5-litre can
 10.0% more, on 9,182 kg.
 
-*What moves.*  Measured cold, =3f7dcd355= against the relabel (the solids'
+*What moves.*  Measured cold, =3f7dcd355= against the relabel (the no-kg
 declaration, below, then takes 3.30 kg off the totals in this table).  In
 =food_acquired= 1,050 rows change =u= and nothing else; no value moves.  All
 1,050 go to the =metric= rung (847 from =unit_nonpurchase=, 203 from
@@ -7076,24 +7077,71 @@ declaration, below, then takes 3.30 kg off the totals in this table).  In
   0.20 share) and =seed_kg= are identical.  The crop and input tables still
   carry a bare =Gallon= (7 sales, 140 input lines, 1987-89) with no weight.
 
-*The solids.*  The 57 rows left on =Gallon= (1991-92 and 1998-99, all own
-production) are declared in =_/no_kg_factor.yml=, one entry per item, and are
-served in their native unit with no kilograms (=KgFactorSource == 'none'=).
-Before this change they had 55.78 kg at the pooled 0.676 kg per gallon.  With
-the liquids gone from the label the only inferred factor left was 0.040 kg:
-50 / 1,250, from one row of one household (1998-99, household 485911: one
-gallon of shea butter valued at 50 cedis, over that household's own poultry
-at 1,250 cedis per kilogram), which would have given the 57 rows 3.30 kg.
-Neither is a weight.  Measured cold against the relabel alone (=7a292813d=):
-=food_quantities()= 10,208,770.42 to 10,208,767.12 kg (12 served rows go
-from =kg= to =Gallon=); =unit_nonpurchase= 28,321 to 28,264 and =none=
-3,709,992 to 3,710,049; =food_prices()= loses 10 rows and =units='kgprice'=
-12 (1998-99 Shea Butter 90 to 82 priced rows, its median per kg 34,546 to
-250,000 cedis, because the eight gone were priced at 0.04 kg a gallon);
-=nutrition= energy 15,460,446,575 to 15,460,431,989 kcal in 12 households;
-=kg_factor_declared_none= 16,633 to 16,690 rows.  Nothing else moves.  This
-is the scrum master's default (2026-12-31) pending the maintainer, and it is
-reversible: delete the five entries.
+*The rows left on =Gallon=.*  Ruling (@ligon, 2026-12-31, on GH #2793): all
+57 stay in gallons with no weight.  They are declared in
+=_/no_kg_factor.yml=, one entry per item, and served in their native unit
+(=KgFactorSource == 'none'=).
+
+What is there.  57 served rows, 82.5 gallons, but only 42 rows hold a
+quantity: 15 are the padded price-only rows of 1991-92 (8 on the egg line, 7
+on the coconut line; see "Produced rows are padded").  They come from 12
+household lines in 6 clusters, all Section 8H own production:
+
+| wave    | household | cluster, region    | item            | gallons | price | rows (with quantity) |
+|---------+-----------+--------------------+-----------------+---------+-------+----------------------|
+| 1991-92 | 309506    | 3095, Central      | Coconut (fresh) |       6 |    20 | 10 (3)               |
+| 1991-92 | 367907    | 3679, Northern     | Egg             |      42 |    25 | 10 (2)               |
+| 1998-99 | 465220    | 4652, Brong Ahafo  | Palm Nut        |       8 | 1,000 | 6 (6)                |
+| 1998-99 | 440811    | 4408, Eastern      | Other Oil Seeds |       1 | 7,500 | 2 (2)                |
+| 1998-99 | 485911    | 4859, Northern     | Shea Butter     |       1 |    50 | 1 (1)                |
+| 1998-99 | 7 households | 4872, Upper West | Shea Butter    |    24.5 | 1,000 | 28 (28)              |
+
+"Solids" is loose.  A Metrology study the maintainer had run (2026-12-31)
+read the five items' gallons as at least four different things:
+
+- /Egg and coconut price as a count, not a volume./  25 cedis is the price
+  of one egg (32 other egg lines at exactly 25; Northern mean 24.2 per
+  =All=) and the two quantities are 30 and 12.  20 cedis is the modal price
+  of one coconut (108 of 200 priced count lines), and both neighbours in the
+  cluster use =All= at 20.  Likeliest a count keyed as code 15 (=All= is 25).
+- /Shea butter in cluster 4872 prices as that cluster's bowl./  Seven
+  households by the gallon and seven by the bowl, every line at 1,000 cedis,
+  same quantities.  Too cheap for 4.5 litres of butter (a beer bottle of it
+  is 1,200).  One cluster: one observation of a local usage, not seven.
+- /Household 485911's shea butter is one piece./  50 cedis, against 100 for
+  a ball (=All=) in its region and 1,500 for a bowl in its cluster.
+- /Palm nut is a real container, near the American tin./  Priced at 0.89 of
+  an American tin nationally (446 lines) and 0.74 of a bowl (363).  1998-99
+  has no kilogram line for palm nuts; borrowing 1991-92's fitted tin gives
+  2.6 to 3.1 kg.  One household.
+- /"Other Oil Seeds" is most likely an oil under that code./  Its modal unit
+  is the beer bottle, which in 1998-99 is used for palm oil, coconut oil,
+  shea butter and this item and for no pulse or nut; the printed section
+  ("PULSES, NUTS AND SEED/OIL") has no code for palm kernel or groundnut oil.
+  7,500 cedis is five to six bottles.  Not shown directly, and the same code
+  also holds real seeds, so it is not in =LIQUID_ITEMS=.
+
+Metrology as shipped finds 0 observations for these rows: the waves'
+purchases are value-only (=u = 'Value'=), and it reads purchases.  The study
+adapted it by passing the 8H farmgate lines as if they were purchases; in
+kilograms that fit can say nothing defensible for any of the five.  The
+ruling records these readings here and applies none of them: each rests on
+one to seven households.  A re-read of the egg and coconut unit as =All=
+would also depend on whether =All= is a count, which is open (GH #1042).
+
+What the declaration changed.  Before GH #2793 the rows had 55.78 kg at the
+pooled 0.676 kg per gallon.  With the liquids gone from the label the only
+inferred factor left was 0.040 kg: 50 / 1,250, household 485911's shea
+butter "gallon" (the piece above) over its own chicken at 1,250 cedis per
+kilogram, which would have given the rows 3.30 kg.  Measured cold against
+the relabel alone (=7a292813d=): =food_quantities()= 10,208,770.42 to
+10,208,767.12 kg (12 served rows go from =kg= to =Gallon=);
+=unit_nonpurchase= 28,321 to 28,264 and =none= 3,709,992 to 3,710,049;
+=food_prices()= loses 10 rows and =units='kgprice'= 12 (1998-99 Shea Butter
+90 to 82 priced rows, its median per kg 34,546 to 250,000 cedis, because the
+eight gone were priced at 0.04 kg a gallon); =nutrition= energy
+15,460,446,575 to 15,460,431,989 kcal in 12 households;
+=kg_factor_declared_none= 16,633 to 16,690 rows.  Nothing else moves.
 
 *Disclosure.*  4.54609 is the library's number, so it is registered:
 =GhanaLSS::food_acquired::gallon-stated-litres= in =_/derivations.yml=, and

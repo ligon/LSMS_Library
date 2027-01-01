@@ -152,7 +152,7 @@ def test_the_registry_entry_says_what_is_evidence_and_what_is_choice(gh):
 
 
 def test_a_solid_by_the_gallon_is_declared_no_kg(gh):
-    """The 57 solid rows: native unit, no weight (scrum master's default)."""
+    """The rows left on ``Gallon``: native unit, no weight (ruling 2026-12-31)."""
     cells = ll.Country('GhanaLSS')._no_kg_factor_cells()
     assert {(j, 'Gallon') for j in SOLIDS_SERVED} <= set(cells)
     assert not {j for j, u in cells if u == 'Gallon'} & set(gh.LIQUID_ITEMS)
