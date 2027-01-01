@@ -6,6 +6,43 @@
 #
 # Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
 
+Niger::plot_labor::preharvest-parcel-mean:
+  waves: ['2014-15']
+  columns: [PersonDays, Wage]
+  rule: >-
+    In the second visit, sum the sowing and upkeep days on each order
+    separately for family (2A.28–33), mutual aid (34) and hired (35).
+    Within household, field, parcel and source, take the arithmetic mean
+    of the nonmissing line totals. Average hired pay (35E) independently.
+    The key marks two or more contributions to either mean, including
+    equal totals. Add the first visit and all harvest reports (36–43)
+    unchanged. Inputs retain each PH order and both stages for comparison.
+  function: lsms_library.countries.Niger.2014-15._.plot_labor:derive_preharvest
+  inputs: lsms_library.countries.Niger.2014-15._.plot_labor:inputs_preharvest
+  raw_variables: [GRAPPE, MENAGE, EXTENSION, AS02AQA, AS02AQ01, AS02AQ03,
+                  AS02AQ28B, AS02AQ29B, AS02AQ30B, AS02AQ31B, AS02AQ32B, AS02AQ33B,
+                  AS02AQ34A, AS02AQ34B, AS02AQ34C, AS02AQ34D,
+                  AS02AQ35A, AS02AQ35B, AS02AQ35C, AS02AQ35D, AS02AQ35E]
+  assumptions:
+    - text: Sowing and upkeep and harvest are separate stages on the same line.
+      basis: questionnaire
+      evidence: ECVMA2 agricultural questionnaire, passage 2, Section 2A, pp. 6–9.
+    - text: Repeated pre-harvest reports estimate one parcel total per source.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling on #2249, 2026-12-31, following the #2718 intensity
+        comparisons. Order does not establish how work was split across crops.
+        Hired harvest (43) remains unresolved.
+    - text: >-
+        A No over blank day cells contributes zero days. Recorded days win.
+        Recorded pay of zero counts, and an unanswered wage stays missing.
+      basis: modelling-choice
+      evidence: >-
+        Rule (c), #2142 Q2 and #2249. Exclude day codes 99 and 999 and
+        wage code 999999 before forming totals. Mutual-aid outlays are excluded.
+  contents: 'Niger/_/CONTENTS.org, "Repeated sowing and upkeep reports (GH #2249)"'
+  since: '2026-12-31'
+
 Niger::private_transfers::gate-zero:
   waves: ['2018-19', '2021-22']
   columns: [Cash]
@@ -343,6 +380,67 @@ Niger::community_prices::inferred-grams:
       evidence: 'Niger/_/CONTENTS.org, GH #2335 ruling of 2026-12-27.'
   contents: 'Niger/_/CONTENTS.org, "CS07 weights reported in kilograms (GH #2335)"'
   since: '2026-12-27'
+
+Niger::community_prices::full-tiya-kilograms:
+  waves: ['2014-15']
+  columns: [u]
+  rule: >-
+    In the reviewed visit-2 millet and sorghum slots, read the quoted
+    number as kilograms. Retain the price, quantity and original unit label.
+    Check all eight slot keys and answers together before applying any
+    branch of the full-tiya decision.
+  function: lsms_library.countries.Niger._.niger:derive_cs07_tiya_weights
+  inputs: lsms_library.countries.Niger._.niger:inputs_cs07_tiya_kg
+  raw_variables: &cs07_p2_vars [grappe, numquest, CS07Q01, CS07Q02, CS07Q03,
+                                CS07Q04, CS07Q05, CS07Q06, CS07Q07, CS07Q08, CS07Q09]
+  assumptions:
+    - text: >-
+        These prices are for a full tiya weighing three kilograms. The
+        common unit recorded for all slots does not establish the unit
+        for an individual anomalous slot.
+      basis: modelling-choice
+      evidence: 'GH #2636 decision of 2026-12-31 after the #2690 slot comparison.'
+  contents: 'Niger/_/CONTENTS.org, "Full-tiya cereal weights after review (GH #2636)"'
+  since: '2026-12-31'
+
+Niger::community_prices::full-tiya-bowl:
+  waves: ['2014-15']
+  columns: [u]
+  rule: >-
+    Read the reviewed visit-2 maize quantities as one full Tiya each.
+    Preserve the original unit label. There is no observed metric weight.
+    Use the same whole-set check as full-tiya-kilograms.
+  function: lsms_library.countries.Niger._.niger:derive_cs07_tiya_weights
+  inputs: lsms_library.countries.Niger._.niger:inputs_cs07_tiya_bowl
+  raw_variables: *cs07_p2_vars
+  assumptions:
+    - text: >-
+        The number counts whole bowls. The mass of another bowl is
+        insufficient evidence for this bowl's weight.
+      basis: modelling-choice
+      evidence: 'GH #2636 decision of 2026-12-31 after the #2690 slot comparison.'
+  contents: 'Niger/_/CONTENTS.org, "Full-tiya cereal weights after review (GH #2636)"'
+  since: '2026-12-31'
+
+Niger::community_prices::full-tiya-weight-withheld:
+  waves: ['2014-15']
+  columns: [Quantity]
+  rule: >-
+    Withhold Quantity for the reviewed visit-1 millet quote. Preserve
+    its Price, unit and recorded quantity in Quantity_native. Use the
+    same whole-set check as full-tiya-kilograms.
+  function: lsms_library.countries.Niger._.niger:derive_cs07_tiya_weights
+  inputs: lsms_library.countries.Niger._.niger:inputs_cs07_tiya_withheld
+  raw_variables: [grappe, numquest, cs07q01, cs07q02, cs07q03, cs07q04, cs07q05,
+                  cs07q06, cs07q07, cs07q08, cs07q09]
+  assumptions:
+    - text: >-
+        The price remains evidence of a quote. Its weight cannot be
+        determined from the responses.
+      basis: modelling-choice
+      evidence: 'GH #2636 decision of 2026-12-31 after the #2690 slot comparison.'
+  contents: 'Niger/_/CONTENTS.org, "Full-tiya cereal weights after review (GH #2636)"'
+  since: '2026-12-31'
 
 # A DELETION: a dropped row has nowhere to carry a Derivation key, so this entry
 # is the disclosure (`rows: 0`), `derivation_inputs` returns the dropped slots,

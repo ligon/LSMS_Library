@@ -108,6 +108,26 @@ them.**
 - **Not every issue is a bug.** Triage honestly — a large share classify as
   by-design / already-fixed / enhancement. The win is often *closing* and
   *reconciling*, not patching.
+- **Check offline inputs within the approved scope.** Skip this for work
+  that needs no survey data. Before dispatch, the coordinator checks the
+  granted source list against the permitted cache root and layouts. A DVC
+  directory manifest alone does not establish that the requested members
+  are available. Verify and stage only admitted inputs, read-only. Report
+  any gaps and continue checks that do not require those inputs.
+  `LSMS_SKIP_AUTH` suppresses import-time authentication. Use the execution
+  plan's network restrictions to enforce offline operation.
+- **Reuse frames when the inputs stay fixed.** Compare post-read options on
+  the same in-memory frame if each option leaves it unchanged. Keep separate
+  private roots for base and candidate. Run the requested cold, warm and
+  cache-bypass checks when the build, source selection or cache is at issue.
+  Never clear a shared cache.
+- **Assign one editor for overlapping country notes.** Every worker reads
+  `_/CONTENTS.org` first, including its log and pending items. Give the editor
+  proposed wording and any contradictions in the approved report. The
+  dispatch evidence reader collects only `report.md`. Use a separate file
+  only when the agreed handoff supports it. The editor reconciles the notes
+  and gets the result reviewed. If required documentation remains open,
+  draft its residual title, body and tier and use `Addresses #N`.
 
 ## Running a multi-country sweep on Savio
 The reviewed operational recipe is in [savio-sweep.md](savio-sweep.md), with
