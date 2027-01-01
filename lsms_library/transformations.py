@@ -3860,6 +3860,8 @@ PURCHASE_GAP_DONOR_CLASSES = {
     # The household's own most recent purchase, its quantity and cost.
     'Nigeria::food_acquired::w4-last-purchase-30d': 'own-evidence',
     'Nigeria::food_acquired::w5-last-purchase-30d': 'own-evidence',
+    # GH #1700: Price only. The purchase quantity and bill are reported.
+    'Panama::food_acquired::price-total-paid-over-quantity': 'own-evidence',
     'Senegal::food_acquired::salt-per-capita-withheld': 'withheld',
     'Senegal::food_acquired::near-zero-quantity-withheld': 'withheld',
     'Togo::food_acquired::s07bq03a-floored-count-withheld': 'withheld',
@@ -5702,10 +5704,11 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
         ``'kgvalue'``) are **not independent sources**: comparing them can
         return an identity dressed as a validation.  Check the agreement
         share for the country you hold before treating them as two
-        measurements (GH #845).  Same-day measurement on the other
-        ``Price``-bearing countries, provenance not established: Panama
-        100%, GhanaLSS 100% (produced rows only), Guatemala 97.7%, Serbia
-        88.5% of comparable rows.
+        measurements (GH #845).  Panama agrees on 100%, because the
+        library divides in all three waves (GH #1700).  Same-day
+        measurement on the other ``Price``-bearing countries, provenance
+        not established: GhanaLSS 100% (produced rows only), Guatemala
+        97.7%, Serbia 88.5% of comparable rows.
 
         See ``slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org``.
     serve_waves : collection of wave labels, optional
@@ -10787,9 +10790,8 @@ def _resolve_crop_level(names):
 def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     """Reported crop SALE revenue per household (EPAR ``value_crop_sales``).
 
-    MECHANICAL reduction.  Sums ``crop_production.Value_sold`` -- the sale
-    value the household actually REPORTED -- to the ``(t, i)`` grain, or to
-    ``(t, i, crop)`` with ``by='j'``.
+    Sum the sale receipts in ``crop_production.Value_sold`` at the
+    ``(t, i)`` grain, or at ``(t, i, crop)`` with ``by='j'``.
 
     Parameters
     ----------
@@ -10826,7 +10828,8 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     with >= 10 priced observations, then a national fallback) is the same
     one EPAR and the WB both use.  Compose the two -- value the harvest with
     ``median_price_valuation``, then sum -- to get their quantity.  This
-    function deliberately reports only what the instrument wrote down.
+    function sums the supplied receipts. A recorded receipt contributes
+    even if its sale lacks the quantity or line coverage needed for a price.
 
     **No de-duplication, by design (count, never clip).**  Where a country
     attached a household-crop sale total to more than one physical row, a
@@ -10844,19 +10847,26 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     repeats out of 45,592 rows (1.9% of value) are ordinary coincidence --
     two plots of one crop sold in equal quantity for equal money.
 
-    **A household-crop sale is on ONE row, so a sum is complete and counts it
-    once.**  Where the survey records the sale per household and crop (Malawi,
+    **Each retained household-crop sale contributes once.**
+    Where the survey records the sale per household and crop (Malawi,
     Mali 2017-18 and 2021-22, Niger 2014-15 and 2021-22, Nigeria W3-W5, Tanzania,
     Ethiopia), a sale that no harvest row can hold sits on one ``plot_id =
     'Farm-level'`` row (GH #843, #1457), and this sum keeps those rows.  It used to
     be a systematic lower bound: of Malawi's 87,440 ``(t, i, crop)`` groups grown on
     ONE plot, 26.5% carried a sale row, against 2.7% of 19,311 grown on more.
 
-    A household present in ``crop_production`` that reported no sale at all
-    is ABSENT from the output, never 0 -- ``sum(min_count=1)``, the same
-    never-zero-fill rule as :func:`rcsi`.  Reindex against
-    ``sample.reorder_levels(['t', 'i']).index`` if you want the non-sellers as
-    explicit zeros (``sample()`` itself is ``(i, t)`` and would match nothing).
+    At either grain, ``sum(min_count=1)`` keeps a reported zero and sums
+    the known receipts when some are missing. A group with every receipt
+    missing is omitted. An absent group therefore cannot establish that
+    the household sold nothing. To see households without a receipt in
+    a single country, reindex its household result on
+    ``sample.reorder_levels(['t', 'i']).index``.
+
+    In Malawi, ``Sale_gate="no"`` with ``Sale_coverage="blank"`` identifies
+    a supplied zero when every line explicitly answered No and both
+    amounts were blank. That zero counts too. Restoring missing receipts
+    in GH #2775 removes some former zero totals at both grains without
+    changing the sum of recorded receipts.
     """
     df = _country_index_for_transform(crop_production, 'crop_production')
     if value_col not in df.columns:
@@ -12323,7 +12333,9 @@ def median_price_valuation(item_df, geo_levels, *,
         ``kg_qty`` is the sold quantity in kilograms.  Rows with a zero or
         missing price are excluded from the median pool (matching the WB
         ``replace crop_price_temp = . if ==0``), but still *receive* an
-        imputed price in step 3.
+        imputed price in step 3. For Malawi ``Value_sold`` donors, an
+        affirmative sale, complete coverage and positive native amounts
+        are required even with explicit ``kg_qty`` (GH #2775).
     2.  *Median ladder*.  For each ``(geo_cell, *item_keys)`` group, count the
         usable observed prices ``n``.  Walking ``geo_levels`` from finest
         to coarsest, then a final national level, the imputed price for a row
@@ -12689,6 +12701,10 @@ def median_price_valuation(item_df, geo_levels, *,
         price = value / sold_kg
     price = price.replace([np.inf, -np.inf], np.nan)
     price = price.where(price > 0)
+    if value_col == 'Value_sold':
+        from ._sale_evidence import supported_sale_prices
+
+        price = price.where(supported_sale_prices(df))
 
     # GH #1254: local currency prices from different survey years must not
     # mix by default, at either a geographic rung or the national fallback.

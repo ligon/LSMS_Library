@@ -4297,6 +4297,41 @@ produced rows there lack =Expenditure=, so the earlier ratio was also
 missing. Every recorded quote in that round belongs to a group of
 several reports. Use the country view to see the original visits.
 
+*** Vectorized =reduce_duplicate_food_rows= (GH #905, 2026-12-30)
+
+=lsms_library/countries/GhanaLSS/_/ghanalss.py::reduce_duplicate_food_rows=
+previously aggregated =Quantity=, =_qp= (=Quantity * Price=), and carried
+additive columns (=_ADDITIVE_MEASURES = ('Expenditure',)=) through a per-group
+Python callback (=_sum = lambda s: s.sum(min_count=1)=).  Because
+=reconcile_after_crosswalk= invokes =reduce_duplicate_food_rows= on the full
+wave table whenever =to_country_food_labels= introduces even one duplicate key
+(guinea corn + sorghum -> =Guinea Corn/Sorghum= in GLSS3 and GLSS4), every
+singleton row also paid the Python-callback cost.
+
+It now uses vectorized pandas =GroupBy= Cython reductions
+(=grouped[sum_cols].sum(min_count=1)= and =grouped[[price] + first_cols].first()=),
+eliminating the per-group Python callback while preserving:
+- exact output column order (=keys + [quantity] + carried + [price]=) and
+  default =RangeIndex= from =reset_index()=;
+- =dropna=False= and =sort=False= grouping semantics (including =NA= keys and
+  nullable dtypes);
+- all-NA vs recorded =0.0= distinction (an all-NA measure group stays NA rather
+  than becoming =0.0=, while a recorded =0.0= sums to =0.0= and falls back to
+  first non-NA =Price=);
+- quantity-weighted mean =Price = sum(q * p) / sum(q)= where =q.notna() & (q != 0)=
+  (preserving mixed-NA behavior such as =(q=NA, p=10) + (q=2, p=NA) -> Price=NA=);
+- non-mutation of the input DataFrame and preservation of =df.attrs=.
+
+Measured on held GLSS microdata (100% of rows on all three live call sites,
+0 NA mismatches, 0 ULP across every numeric cell on all live call sites, and
+<= 2 ULP across all 7 waves under cross-visit collapse):
+- =1991-92= =reconcile_after_crosswalk= (682,627 -> 682,547 rows; 160 dup rows):
+  =90.73 s -> 0.27 s= (*335.4x* reducer speedup; full wave script =105.85 s -> 18.20 s=).
+- =1998-99= Section 8H =prod_long= (98,482 -> 98,475 rows; 14 dup rows):
+  =7.65 s -> 0.04 s= (*207.2x* reducer speedup).
+- =1998-99= =reconcile_after_crosswalk= (660,207 -> 660,172 rows; 70 dup rows):
+  =80.89 s -> 0.35 s= (*233.3x* reducer speedup; full wave script =89.75 s -> 5.88 s=).
+
 ** One food vocabulary, not seven: the cross-wave drift (2026-09-05, GH #782)
 
 Each wave's =harmonize_food= carries its *own* =Preferred Label= column and

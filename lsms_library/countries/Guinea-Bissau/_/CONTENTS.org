@@ -1664,3 +1664,28 @@ Both tables carry =attrs['kg_factor_evidence']['rounded']=. Its
 The estimates depend on the comparability of units across waves.
 They cannot recover unrounded answers. The separate weights in the
 20 December entry remain unused (GH #1727).
+
+* 2026-12-31 -- =Litro= in food after GH #1725: one price factor, 1.25 kg (GH #1729)
+
+=Litro= is declared no mass (=u_kg= names =Quilograma= and =Grama= only), so
+food litres reach kilograms by the price ratio.  Measured on =fcd94435c=
+with =_guinea_bissau_litro_tonelada_audit.audit_held_food_litro()=: all
+11,929 =Litro= rows (2018-19 5,397; 2021-22 6,532, of which 1,682 are the
+withheld NA rows) are on the =unit= rung at 1.25 kg, the factor that
+2018-19's 2,716 priced =Litro= purchases give.  The 2021-22 rows carry the
+rounding key and supply no price (all 80,647 priced purchases of the wave,
+2,308 of them =Litro=), so 2021-22 alone gives no =Litro= factor.
+
+| | before #1725 | since |
+|-|-|-|
+| rungs | =unit= 11,847, =item_unit= 65, =item_unit_tight= 17 | =unit= 11,929 |
+| pooled factor, kg | 4/3 | 1.25 |
+| =Litro= kg served | 41,395.33 | 38,825.63 (17,885.63 and 20,940.00) |
+| above 1 kg a litre | 10,334.83 | 7,765.13 (3,577.13 and 4,188.00) |
+| above the assumed densities | 9,780.67 | 7,210.96 |
+
+The 82 item-rung rows were =Leite condensado= (65, 1.00 kg) and
+=Lait concentré non-sucré= (17, 1.67 kg); both needed 2021-22 prices.
+The factor is a price equivalent, the same for oil, honey, milk and
+juice, and not a weight.  Whether =Litro= should be declared a mass is
+still open (GH #1729); nothing here decides it.
