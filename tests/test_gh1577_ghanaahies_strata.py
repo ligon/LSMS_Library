@@ -125,6 +125,10 @@ def test_different_code_and_label_keys_are_refused(monkeypatch):
 
 
 @pytest.mark.requires_s3
+# nightly: row counts and a replay of the released files. The same comparison runs per pull
+# request on invented rows through the real year scripts
+# (test_year_scripts_match_inputs_in_any_quarter_order), and the refusals in the tests above.
+@pytest.mark.nightly
 def test_all_household_quarters_replay_and_keep_their_weights():
     country = ll.Country(NAME)
     sample = country.sample()

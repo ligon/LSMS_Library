@@ -360,6 +360,13 @@ def ghanalss_audit_report() -> audit.GhanaEggAuditReport:
 
 
 @pytest.mark.requires_s3
+# nightly: egg census and counterfactual policy options from _ghanalss_egg_units_nokg_audit, which
+# TestBuildClosureIsolationGH1073 proves is off the build path. Per pull request the synthetic
+# tier above runs the same audit code, test_gh1509_data_pins pins GhanaLSS kilograms and rung
+# counts, and test_gh1042_missing_unit_spellings the egg no_kg declaration. The module fixture
+# takes 550-875 s on a cluster node, so it has a limit of its own.
+@pytest.mark.nightly
+@pytest.mark.timeout(1800)
 class TestGhanaLSSHeldGH1073:
     def test_egg_census_and_dual_broken_metric_baselines(
         self, ghanalss_audit_report: audit.GhanaEggAuditReport,

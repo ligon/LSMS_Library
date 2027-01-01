@@ -178,7 +178,12 @@ class TestAcquired:
 @pytest.mark.requires_s3
 @pytest.mark.slow
 class TestExpenditures:
-    @pytest.mark.parametrize('basis', ['purchased', 'total'])
+    # nightly: the same relabel-and-sum check on the second basis (three more
+    # all-wave reads of the largest food table, about 200 s).  'purchased' stays
+    # per pull request; the sum does not depend on the basis, and labels= on
+    # food_expenditures is tested without survey data in test_food_labels.py and
+    # test_label_selection.py.
+    @pytest.mark.parametrize('basis', ['purchased', pytest.param('total', marks=pytest.mark.nightly)])
     def test_expenditures_sum_levels_without_losing_households_or_sources(
             self, country, basis, partition):
         preferred = country.food_expenditures(basis=basis, labels='Preferred')

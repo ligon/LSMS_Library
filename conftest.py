@@ -26,6 +26,46 @@ Three-tier test strategy
 Use ``make test`` for the fast tier and ``make test-full`` (now passes
 ``--rebuild-caches``) for a fully cold rebuild.
 
+Nightly-only tests
+------------------
+A test marked ``@pytest.mark.nightly`` (a function, a class, or one
+``pytest.param(..., marks=pytest.mark.nightly)``) is DESELECTED by default, so
+on GitHub's pull-request routes: the four data shards and the ``unit`` job.
+:func:`runs_nightly` is the one rule.  It runs them when
+
+* ``--run-nightly`` is given, or
+* ``LSMS_RUN_NIGHTLY`` is ``1`` / ``true`` / ``yes``, or
+* ``GITHUB_EVENT_NAME`` is ``schedule``: GitHub runs a scheduled workflow from
+  the DEFAULT branch's copy of the workflow file, on this branch's tests, so a
+  flag added to the workflow here would not reach the nightly run until the
+  next release.  The nightly shards of ``ci.yml`` (``nightly-shard``: the
+  pull-request shards with ``--run-nightly``) pass the flag as well, so that a
+  manual run of them includes these tests.
+
+The local whole-suite job (``bin/local_suite_full.sbatch``, the run a
+certificate attests) sets ``LSMS_RUN_NIGHTLY=1`` for its run and for both of
+its collection records, so it runs them; ``--no-nightly`` there leaves them out.
+
+The mark is for an expensive test whose guard is not needed on every pull
+request: an audit snapshot off the build path, or a real-data confirmation of a
+rule that cheaper tests in the pull-request run still cover.  It is not a way
+to retire a test: say in a comment beside the mark what still covers the code
+per pull request.  A deselected test is reported as deselected (the summary
+line and a ``nightly-only`` line), never as skipped or passed.  ``pytest
+--run-nightly -m nightly`` runs only the demoted tests.
+
+The deselection happens before the shard plugin (``scripts/pr_data_shards.py``)
+counts the collection, so its receipt's ``tests``, ``all_tests`` and
+``executed`` are the set this route runs and still have to be equal.  The
+receipt counts the marked tests (``nightly_marked``) and those left out
+(``nightly_deselected``): both are in each shard's public lines and in the
+certifier's output, and a collection with more marked tests than
+``nightly.most`` in ``.github/pr_data_shards.json`` fails its shard on every
+route.  The mark is written ``pytest.mark.nightly`` and in no other way, and
+the number of marked tests per file is pinned
+(tests/test_nightly_only_rule.py), so a new mark is an edited line that a
+reviewer sees.
+
 **Collection is a dry run** (GH #719).  Under ``--collect-only`` / ``--co`` no
 purge of any tier runs, because such an invocation executes no tests and must
 therefore have no side effects.  This matters beyond tidiness: the purge target
@@ -43,6 +83,38 @@ import pytest
 
 
 _UGANDA_TEST_ID = "test_uganda_invariance.py::test_parquet_matches_baseline["
+
+
+NIGHTLY_MARK = "nightly"
+NIGHTLY_ENV = "LSMS_RUN_NIGHTLY"
+_NIGHTLY = "_nightly_deselected"
+
+
+def runs_nightly(config) -> bool:
+    """THE rule: whether this session runs the tests marked ``nightly``.
+
+    Every route reads it here and nowhere else (see the module docstring).
+    """
+    if config.getoption("--run-nightly", default=False):
+        return True
+    if os.environ.get(NIGHTLY_ENV, "").strip().lower() in ("1", "true", "yes"):
+        return True
+    return os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+
+
+# A wrapper, and first: everything before ``yield`` runs before every other
+# implementation of the hook, whatever order the plugins were registered in.
+# The shard plugin's own (``tryfirst``, registered later than this file) counts
+# ``all_tests`` there, and must count what this route runs.
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_collection_modifyitems(config, items):
+    if not runs_nightly(config):
+        nightly = [item for item in items if item.get_closest_marker(NIGHTLY_MARK)]
+        if nightly:
+            items[:] = [item for item in items if not item.get_closest_marker(NIGHTLY_MARK)]
+            config.__dict__.setdefault(_NIGHTLY, set()).update(item.nodeid for item in nightly)
+            config.hook.pytest_deselected(items=nightly)
+    return (yield)
 
 
 def pytest_itemcollected(item):
@@ -63,6 +135,9 @@ def pytest_sessionfinish(session, exitstatus):
     # Xdist does not send deselected Items as TestReports. Its native worker
     # output carries collection evidence even when no Uganda test executes.
     if hasattr(session.config, "workeroutput"):
+        # The same goes for the nightly-only tests this worker deselected.
+        session.config.workeroutput["nightly_deselected"] = sorted(
+            getattr(session.config, _NIGHTLY, ()))
         session.config.workeroutput["uganda_invariance_scope"] = {
             name: sorted(getattr(session.config, "_uganda_invariance_" + name, ()))
             for name in ("collected", "deselected")
@@ -71,6 +146,8 @@ def pytest_sessionfinish(session, exitstatus):
 
 @pytest.hookimpl(optionalhook=True)
 def pytest_testnodedown(node, error):
+    node.config.__dict__.setdefault("_nightly_from_workers", set()).update(
+        getattr(node, "workeroutput", {}).get("nightly_deselected", ()))
     scope = getattr(node, "workeroutput", {}).get("uganda_invariance_scope", {})
     for name in ("collected", "deselected"):
         # Every worker collects the same items; union rather than count them.
@@ -79,6 +156,7 @@ def pytest_testnodedown(node, error):
 
 def pytest_terminal_summary(terminalreporter, exitstatus, config):
     """Report missing Uganda comparisons without reading/building any cache."""
+    _report_nightly(terminalreporter, config)
     # Standalone copies of this conftest need no repository helper, and normal
     # unrelated selections should not acquire a report (ledger1480 §§2–4).
     collected = getattr(config, "_uganda_invariance_collected", ())
@@ -97,6 +175,24 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):
     terminalreporter.section("Uganda baseline comparison coverage")
     for line in summary_lines(summary):
         terminalreporter.write_line(line)
+
+
+def _report_nightly(terminalreporter, config):
+    """Say how many nightly-only tests this session left out, as DESELECTED.
+
+    Without xdist pytest has counted them already.  With xdist each worker
+    deselects and the controller never hears of it, so the count its summary
+    line shows is completed here from what the workers sent back.
+    """
+    own = getattr(config, _NIGHTLY, set())
+    relayed = getattr(config, "_nightly_from_workers", set()) - own
+    if relayed:
+        terminalreporter.stats.setdefault("deselected", []).extend(sorted(relayed))
+    total = len(own | relayed)
+    if total:
+        terminalreporter.write_line(
+            f"nightly-only: {total} tests deselected, not run and not counted as passed; "
+            f"the nightly shards run them, and so does --run-nightly or {NIGHTLY_ENV}=1")
 
 
 def _addoption_once(parser, *names, **kwargs):
@@ -139,6 +235,15 @@ def pytest_addoption(parser):
     )
     _addoption_once(
         parser,
+        "--run-nightly",
+        action="store_true",
+        default=False,
+        help="Also run the tests marked `nightly`, which are deselected by "
+             "default (on every pull-request route).  LSMS_RUN_NIGHTLY=1 does "
+             "the same; a GitHub `schedule` run does it by itself.",
+    )
+    _addoption_once(
+        parser,
         "--no-purge",
         action="store_true",
         default=False,
@@ -158,7 +263,14 @@ def pytest_configure(config):
     )
     config.addinivalue_line(
         "markers",
-        "slow: mark test as slow (requires network or full data loading).",
+        "slow: mark test as slow (requires network or full data loading).  "
+        "Descriptive only: it deselects nothing.",
+    )
+    config.addinivalue_line(
+        "markers",
+        "nightly: expensive, and not needed on every pull request; deselected "
+        "unless --run-nightly, LSMS_RUN_NIGHTLY=1 or a scheduled GitHub run "
+        "(see conftest.runs_nightly).",
     )
 
     if getattr(config.option, "collectonly", False):

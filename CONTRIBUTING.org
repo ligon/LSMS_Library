@@ -780,6 +780,30 @@ required files before relying on the smoke test.
 
 A test file that skips tests while it runs (=pytest.skip= in a test or fixture) must be listed, with a reason, in ~.github/pr_data_shards.json~, or the =pr-data-validation= check fails and prints the line to add; the docstring of ~scripts/pr_data_shards.py~ explains this and how to refresh the numbers.
 
+** Tests that run only at night
+
+A test marked =@pytest.mark.nightly= (a function, a class, or one ~pytest.param(..., marks=pytest.mark.nightly)~) is deselected on GitHub's pull-request routes: the four machines of =pr-data-validation= and =unit-tests=.  One function decides, ~runs_nightly~ in the root ~conftest.py~.  The marked tests run when ~--run-nightly~ is given, when ~LSMS_RUN_NIGHTLY=1~, and in a GitHub =schedule= run.  ~pytest --run-nightly -m nightly~ runs only them.
+
+Where they run:
+
+- *The local whole-suite job* (~bin/local_suite_full.sbatch TAG SHA~, the run a certificate attests) runs them by default, in its run and in both of its collection records.  Run on ~development~ after every merge and before a release, it is the run in which they are sure to finish.  ~bin/local_suite_full.sbatch TAG SHA --no-nightly~ leaves them out, as a pull-request shard does; that run can still be certified, and ~scripts/certify_local.py~ prints how many tests were left out before it posts.  So a certificate normally covers the marked tests, which GitHub's own full route does not.
+- *At night*, in the four =nightly-shard= jobs of ~ci.yml~: the shards of =pr-data-validation= (same plugin, same plan, same steps) with ~--run-nightly~ added, so each marked test runs in the shard that owns its file, and the whole suite runs every night.  The job =nightly-data-tests= is the verdict: red unless all four shards passed and their receipts add up to the whole collection.  Nobody is notified of a red night; look at the Actions page of the default branch.
+- *By hand*: ~gh workflow run ci.yml --ref BRANCH~ starts the nightly jobs on a branch that has them (add ~-f run_serial_data_tests=true~ for the serial six-hour =data-tests= job as well).
+
+GitHub takes a schedule from the default branch's copy of ~ci.yml~ and the tests, plugin and wrapper from ~development~.  Two consequences: a change to the nightly jobs reaches the night with the next release; and a change on ~development~ to the shard receipt's keys or to the plugin's options can turn every night red until then, because the verdict that reads them is ~master~'s.
+
+Use the mark for an expensive test that need not guard every pull request: a snapshot of an audit module that is off the build path, or a real-data confirmation of a rule that cheaper tests still cover per pull request.  Say in a comment beside the mark what still covers the code.  A test that pins served values no unmarked test repeats is not a candidate.  It is not a way to retire a test, and the =slow= mark is descriptive only and deselects nothing.
+
+A mark is never silent:
+
+- write it ~pytest.mark.nightly~, literally; an alias (~from pytest import mark~, ~NIGHTLY = pytest.mark.nightly~) is refused by ~tests/test_nightly_only_rule.py~;
+- the number of marked tests in each file is pinned there (~NIGHTLY_TESTS~, 102 in all) and checked against a real collection, so a new mark, or a test added to a marked class, edits the pin;
+- the whole collection may hold no more marked tests than ~nightly.most~ in ~.github/pr_data_shards.json~ (102): the wrapper fails a GitHub shard of a collection with more, at night and on a pull request, whether the route runs them or not and however the test came by its mark; ~MAX_NIGHTLY~ in ~scripts/certify_local.py~ is the same number, for the local run.  So one more marked test edits three lines a reviewer sees;
+- a deselected test is reported as deselected, never as skipped or passed: pytest's last line counts it, and a line beginning =nightly-only:= says how many;
+- the shard receipt counts them (~nightly_marked~, and ~nightly_deselected~ for those the route left out); each GitHub shard prints ~tests marked nightly: N, of them deselected and not run on this route: K~, and the certifier prints both numbers of the local run.  The receipt's ~tests~, ~all_tests~ and ~executed~ count what the route runs, and must still be equal.
+
+The certifier's rule that an unchanged test file may not collect fewer tests than on ~development~ compares two collections made the same way (both with the marked tests, or both without under ~--no-nightly~).
+
 ** A short data check for a pull request tested in full locally
 
 The =pr-data-validation= check normally runs the whole suite, survey-file tests included, on four GitHub machines (about 90 minutes, after the queue).  A pull request whose exact merge already passed the whole suite in one local run can skip those machines (GH #2846).  For such a commit this replaces GH #932's "full data validation on every ready pull request" with the local run; =unit-tests= still runs on GitHub.

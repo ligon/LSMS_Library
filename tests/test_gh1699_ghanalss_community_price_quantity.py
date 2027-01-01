@@ -346,6 +346,12 @@ def held_ghanalss_audit():
 
 
 @pytest.mark.requires_s3
+# nightly: held numbers of a prototype imputation no table uses, from an audit module outside
+# every build closure (TestStaticReach); its rules are tested per pull request by the synthetic
+# classes above. test_gh1132_food_prices_empty_in_glss12 is weaker than
+# test_currency_denominated_units.py::test_ghanalss_food_prices_are_not_a_made_up_constant, which
+# stays per pull request and pins the exact wave list (a candidate for retirement; not retired).
+@pytest.mark.nightly
 class TestGH1699HeldGhanaLSSAudit:
     def test_seven_wave_value_counts_and_community_price_overlap(self, held_ghanalss_audit):
         _, res = held_ghanalss_audit

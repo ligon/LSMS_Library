@@ -365,8 +365,9 @@ def test_existing_data_recipe_is_reused_without_weaker_test_or_credential_gate()
     assert sum(step.get('run', '').split().count(flag)
                for job in workflow['jobs'].values() for step in job.get('steps', [])) == 1
     assert all(flag not in step.get('run', '').split() for step in reused if step is not full)
-    assert all(flag not in step.get('run', '').split()
-               for job in existing['jobs'].values() for step in job.get('steps', []))
+    # In ci.yml only the nightly shards use it: they run this same line (test_nightly_shards.py).
+    assert {name for name, job in existing['jobs'].items() for step in job.get('steps', [])
+            if flag in step.get('run', '').split()} == {'nightly-shard'}
     # This wrapper-only diagnostic option changes no child command or gate.
     assert full['run'].count(' ' + flag + ' ') == 1
     full['run'] = full['run'].replace(' ' + flag + ' ', ' ', 1)

@@ -409,7 +409,11 @@ class TestDelivered:
         read.var = root / 'Togo' / 'var' / f'{TABLE}.parquet'
         return read
 
-    @pytest.mark.parametrize('value', ['1', '0'])
+    # nightly: each of these tests cold-builds Togo three times in a private root
+    # (about 80 s each).  One stays per pull request, LSMS_NO_CACHE=1 on
+    # food_acquired; the off spelling and the three derived tables run nightly.
+    # The route itself is tested without survey data by the Fakeland classes above.
+    @pytest.mark.parametrize('value', ['1', pytest.param('0', marks=pytest.mark.nightly)])
     def test_togo_food_acquired_is_the_ordinary_frame(self, togo, value):
         clean = togo()
         parquet = pd.read_parquet(togo.var)
@@ -421,6 +425,9 @@ class TestDelivered:
 
     @pytest.mark.parametrize('table', ['food_expenditures', 'food_prices',
                                        'food_quantities'])
+    # nightly: see test_togo_food_acquired_is_the_ordinary_frame above, which keeps one cold Togo
+    # build per pull request.
+    @pytest.mark.nightly
     def test_togo_derived_tables_do_not_move(self, togo, table):
         clean = togo(table)
         _same(togo(table, LSMS_NO_CACHE='1'), clean)

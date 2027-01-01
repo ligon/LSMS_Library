@@ -348,6 +348,11 @@ def test_repeat_fingerprints_in_this_process():
 
 
 @pytest.mark.requires_s3
+# nightly: source inventory and simulations from a diagnostic kept outside build code
+# (test_diagnostic_remains_outside_build_code). The served EthiopiaRHS units are pinned per pull
+# request by test_ethiopiarhs_units_1044.py, the diagnostic's rules by the synthetic tests above.
+# No pull-request test repeats the source inventory.
+@pytest.mark.nightly
 class TestHeldData:
     @pytest.fixture(scope="class")
     def res(self):

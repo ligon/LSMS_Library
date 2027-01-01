@@ -8,7 +8,7 @@
 # `local-certified` commit status attests; scripts/certify_local.py reads its
 # result and refuses anything that is not complete.
 #
-#   sbatch -A ACCOUNT -p PARTITION [-q QOS] -J full-TAG bin/local_suite_full.sbatch TAG SHA [pytest args]
+#   sbatch -A ACCOUNT -p PARTITION [-q QOS] -J full-TAG bin/local_suite_full.sbatch TAG SHA [--no-nightly] [pytest args]
 #
 # SHA is normally the merge commit `scripts/certify_local.py PR --prepare`
 # builds: the pull request's head merged with a named development commit, i.e.
@@ -28,13 +28,24 @@
 #     from which the certifier applies GitHub's own skip accounting;
 #   - one BLAS thread, LSMS_BUILD_WORKERS=1, --dist=loadfile, a 600 s limit
 #     per test unless the site sets a longer one (below).
-#   - no LSMS_* variable but LSMS_BUILD_WORKERS, as in GitHub's test step.
+#   - no LSMS_* variable but LSMS_BUILD_WORKERS, as in GitHub's test step, and
+#     LSMS_RUN_NIGHTLY (below).
 #     Measured 2026-12-31: with LSMS_SKIP_AUTH set, 95 tests in 11 files skip
 #     themselves (the certifier refused that run by GitHub's per-file skip
 #     limits); with the credentials named by LSMS_S3_CREDS instead of sitting
 #     at the default place, tests that start a child process without the
 #     LSMS_* variables fail (tests/test_gh2354_site_q_aggregate_text.py).
 # Different from GitHub (stated in CONTRIBUTING.org):
+#   - THE TESTS MARKED `nightly` RUN HERE (conftest.py: `runs_nightly`), in the
+#     run and in both collection records, through LSMS_RUN_NIGHTLY=1.  GitHub's
+#     pull-request shards deselect them and its nightly shards run them, but
+#     the night is read from the default branch's workflow file, so this job,
+#     run on development after every merge and before a release, is where they
+#     are sure to finish.  `--no-nightly`, given first after SHA, leaves them
+#     out as a pull-request shard does (LSMS_RUN_NIGHTLY=0); the run is still
+#     scope=full, the receipt counts what was left out (`nightly_deselected`)
+#     and the certifier prints it.  The variable, not pytest's --run-nightly,
+#     so that collecting a parent commit older than the rule still works;
 #   - the interpreter and packages are the site's venv image, not a fresh
 #     `poetry install` from the commit's poetry.lock.  The workflow therefore
 #     refuses to certify a merge that changes the lock or pyproject.toml;
@@ -74,6 +85,7 @@
 set -euo pipefail
 TAG=$1; SHA=$2; shift 2
 [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ && "$SHA" =~ ^[0-9a-f]{40}$ ]]
+NIGHTLY=1; if [ "${1:-}" = --no-nightly ]; then NIGHTLY=0; shift; fi
 if [ $# -eq 0 ]; then SCOPE=full; else SCOPE=partial; fi
 LIMIT=${LSMS_CI_TIMEOUT:-600}; [[ "$LIMIT" =~ ^[1-9][0-9]{0,5}$ ]]
 C=${LSMS_CI_RESULTS:?set LSMS_CI_RESULTS}; SRC=${LSMS_CI_SOURCE:?set LSMS_CI_SOURCE}
@@ -99,7 +111,7 @@ N=${LSMS_CI_WORKERS:-24}; echo "$TAG $SHA $(hostname) n=$N"
 install -m 600 "$CREDS" "$CONFIG/s3_creds"
 E0=(env -i PATH="$(dirname "$P")":/usr/local/bin:/usr/bin:/bin HOME="$B/rt/home" USER="$USER" LC_ALL=C.UTF-8 LANG=C.UTF-8 PYTHONPATH="$W" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
  XDG_CONFIG_HOME="$B/rt/config" XDG_CACHE_HOME="$B/rt/cache" XDG_STATE_HOME="$B/rt/state" MPLCONFIGDIR="$B/rt/mpl" MPLBACKEND=Agg TMPDIR="$B/rt/tmp" DVC_SITE_CACHE_DIR="$B/rt/dvc"
- OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 LSMS_BUILD_WORKERS=1)
+ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 LSMS_BUILD_WORKERS=1 LSMS_RUN_NIGHTLY=$NIGHTLY)
 set +e
 # CI's prebuild: Uganda tables through make, then the shocks cache.
 ( cd lsms_library/countries/Uganda/_ && "${E0[@]}" make -j4 > "$B/prebuild.log" 2>&1; echo "prebuild make rc=$?"
@@ -121,7 +133,9 @@ def per_file(path):
         found = re.match(r'(tests/[^:\s]+\.py)::', line)
         if found:
             counts[found[1]] = counts.get(found[1], 0) + 1
-        elif (end := re.match(r'(\d+) tests? collected in ', line)):
+        # "N tests collected in", or "N/M tests collected (K deselected) in" where
+        # the nightly-only rule (conftest.py) left K out (--no-nightly): N is what ran.
+        elif (end := re.match(r'(\d+)(?:/\d+)? tests? collected (?:\(\d+ deselected\) )?in ', line)):
             total = int(end[1])
     if total is None or total != sum(counts.values()):
         raise SystemExit(f'{path}: the lines do not add up to the total')

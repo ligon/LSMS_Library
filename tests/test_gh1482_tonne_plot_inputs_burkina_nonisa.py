@@ -518,6 +518,10 @@ def held_audit():
 
 
 @pytest.mark.requires_s3
+# nightly: held audit of five countries from a module no build closure reaches
+# (test_no_build_closure_or_wave_script_reaches_the_module). TestOfflineML6AndSiteQ runs the same
+# logic per pull request; Mali's tonne rows are pinned by test_gh1482_mali_tonne_rows.
+@pytest.mark.nightly
 class TestHeldDataGH1482:
 
     def test_burkina_faso_item1_remeasurement_site_q_and_ml6(self, held_audit):

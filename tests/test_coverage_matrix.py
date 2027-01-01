@@ -663,6 +663,11 @@ def test_ghanalss_glss1_3_food_prices_verdicts_are_on_file_with_evidence():
 
 @pytest.mark.requires_s3
 @pytest.mark.slow
+# nightly: a cold build of GhanaLSS food_prices to grade three verdict rows (115 s). Per pull
+# request: how a verdict turns into a tier is tested on an invented matrix above, and
+# test_currency_denominated_units.py pins the waves GhanaLSS food_prices serves
+# (GHANALSS_FOOD_PRICES_WAVES).
+@pytest.mark.nightly
 def test_ghanalss_food_prices_grades_against_its_verdicts():
     """The verdicts match the BUILT table: the three adjudicated waves are the
     waves `food_prices()` serves nothing for, the two value-only waves close,

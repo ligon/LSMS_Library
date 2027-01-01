@@ -28,10 +28,11 @@ on:
   schedule:
     # Weekly DVC remote reachability sweep (GH #750); see the job below.
     - cron: '17 6 * * 1'
-    # Nightly data-tests on `development` (GH #932).  NOTE: GitHub runs a
-    # scheduled workflow from the DEFAULT branch's copy of this file (master),
-    # so this line takes effect only once it reaches master; the data-tests
-    # job checks out `development` explicitly for this event.
+    # Nightly data tests on `development` (GH #932): the four `nightly-shard`
+    # jobs below.  NOTE: GitHub runs a scheduled workflow from the DEFAULT
+    # branch's copy of this file (master), so this line and those jobs take
+    # effect only once they reach master; they check out `development`
+    # explicitly for this event.
     - cron: '41 10 * * *'
   # Manual trigger (GH #941).  `data-tests` otherwise runs only on a push to
   # master / separate_data, i.e. once per release -- so a failure there
@@ -43,6 +44,14 @@ on:
     inputs:
       run_windows_script_build:
         description: Run credentialed Windows conda script builds on this ref
+        type: boolean
+        default: false
+      # A manual run starts the nightly shards.  The serial six-hour job is a
+      # separate choice, so that the shards can be run by hand alone:
+      #   gh workflow run ci.yml --ref BRANCH                                  (the shards)
+      #   gh workflow run ci.yml --ref BRANCH -f run_serial_data_tests=true    (and the serial job)
+      run_serial_data_tests:
+        description: Also run the serial whole-suite data-tests job (six hours) on this ref
         type: boolean
         default: false
 
@@ -148,7 +157,7 @@ jobs:
           print("A green `unit-tests` check verifies the code paths that need no microdata.")
           print("Ready development PR data validation has its own `pr-data-validation` check;")
           print("administrator rules control whether that context is required. The existing")
-          print("`data-tests` job remains nightly on development, on release pushes and manual dispatch.")
+          print("`data-tests` job remains on release pushes and manual dispatch; the nightly shards run on development.")
           PY
 
   # Windows reader smoke exercises platform defaults: cp1252 text encoding,
@@ -328,7 +337,7 @@ jobs:
   # integration branches; reader creds only.
   dvc-remote-reachability:
     runs-on: ubuntu-latest
-    # Only the WEEKLY cron: the nightly one (GH #932) is for data-tests.
+    # Only the WEEKLY cron: the nightly one (GH #932) is for the nightly shards.
     if: github.event.schedule == '17 6 * * 1' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/master'
     steps:
       - uses: actions/checkout@v4
@@ -473,6 +482,7 @@ jobs:
     runs-on: ubuntu-latest
     # Apply the AGENTS.md 3b limits to both prerequisite builds and tests.
     # Keep pytest sequential below so session-order failures remain visible.
+    # (Only here: the nightly shards use two workers, like a pull request.)
     env:
       LSMS_BUILD_WORKERS: "1"
       OPENBLAS_NUM_THREADS: "1"
@@ -481,11 +491,12 @@ jobs:
     # Advisory/release/manual data job (GH #932); its PR skip is not a gate.
     # Ready development PR validation has a unique context in the PR-only
     # workflow. merge_group remains compatible but is unavailable on this
-    # User-owned repository. Nightly explicitly checks out development.
+    # User-owned repository. It no longer runs at night: serial, it was
+    # cancelled at this limit on 34 of 35 nights. See `nightly-shard` below.
+    # A manual dispatch starts it only when asked (`run_serial_data_tests`).
     if: >-
-      github.event_name == 'workflow_dispatch'
+      (github.event_name == 'workflow_dispatch' && inputs.run_serial_data_tests)
       || github.event_name == 'merge_group'
-      || github.event.schedule == '41 10 * * *'
       || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/separate_data'))
     # v0.19.0 and v0.20.0 each spent ~7 min on setup and prebuilds before
     # the 120-min limit cut off serial pytest after ~113 min (#2004).
@@ -495,9 +506,6 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-        with:
-          # A scheduled run would otherwise test the default branch (master).
-          ref: ${{ github.event_name == 'schedule' && 'development' || '' }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -566,3 +574,239 @@ jobs:
           poetry run pytest --tb=short --assert=plain --disable-warnings
           --timeout=600 --timeout-method=thread
           --durations=25 --junitxml={junit}
+
+  # The nightly run of the whole suite, as four shards (ruling 2027-01-01).
+  #
+  # Until then the nightly was the serial `data-tests` job above.  It was
+  # cancelled at its time limit on 34 of the 35 nights from 2026-11-26 to
+  # 2026-12-31 (two hours until 2026-12-25, six since), so nothing ran to the
+  # end at night.  These are the four shards of pr-data-validation.yml: the same
+  # plugin (scripts/pr_data_shards.py), the same plan (.github/pr_data_shards.json),
+  # the same steps and the same pytest line, plus `--run-nightly`.  That flag is
+  # the only difference: the tests marked `nightly` (conftest.py: `runs_nightly`)
+  # are deselected on every pull-request route and run here, each in the shard
+  # that owns its file.  The plan depends only on the set of test files.  No
+  # file is nightly-only today, so the flag does not change that set, and shard
+  # K here owns the files shard K of a pull request owns.  (A nightly-only file
+  # would run in exactly one shard here all the same.)
+  # tests/test_nightly_shards.py pins all of this.
+  #
+  # Budget: a pull-request shard took 60 to 113 minutes (job, start to end) in
+  # the 68 shards of the 17 successful runs of 2026-12-31 and 2027-01-01, which
+  # were made before any test was marked and so ran what a shard runs here.
+  # 210 minutes leaves the slowest of them 97, and is 150 below GitHub's own
+  # limit for a job.
+  #
+  # `nightly-ref` names one commit for all four: four checkouts of `development`
+  # a few seconds apart can differ, and the receipts could then not be added up.
+  # A failing shard does not stop the others (`fail-fast: false`); `nightly`
+  # below gives the verdict.  GitHub runs a schedule from the DEFAULT branch's
+  # copy of this file, so these jobs run at night only once they are on master;
+  # `gh workflow run ci.yml --ref <branch>` runs them on a branch that has them.
+  nightly-ref:
+    name: Nightly commit
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || github.event.schedule == '41 10 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.head.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A scheduled run would otherwise test the default branch (master).
+          ref: ${{ github.event_name == 'schedule' && 'development' || '' }}
+      - name: Name the commit every shard tests
+        id: head
+        shell: bash
+        run: |
+          sha=$(git rev-parse HEAD)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+          printf 'Nightly data tests: commit %s\n' "$sha"
+
+  nightly-shard:
+    needs: nightly-ref
+    name: Nightly data shard ${{ matrix.shard }} of 4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    timeout-minutes: 210
+    outputs:
+      receipt_1: ${{ steps.tests.outputs.receipt_1 }}
+      receipt_2: ${{ steps.tests.outputs.receipt_2 }}
+      receipt_3: ${{ steps.tests.outputs.receipt_3 }}
+      receipt_4: ${{ steps.tests.outputs.receipt_4 }}
+    env:
+      LSMS_BUILD_WORKERS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.nightly-ref.outputs.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Poetry
+        run: pip install poetry
+      - name: Install dependencies
+        run: poetry install --no-root
+      # GH #1031: the USER-CONFIG path (`config.s3_creds_path()`), as in the
+      # Windows job, so this run exercises what a user has: no
+      # `countries/.dvc/s3_creds`.  Resolved under `poetry run`, i.e. by the
+      # interpreter (and platformdirs) the library and the `requires_s3` gate
+      # in tests/conftest.py use.  `config.py` is loaded BY FILE so writing
+      # the file does not run the package's import-time auth flow.
+      - name: Configure S3 read credentials
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.LSMS_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.LSMS_AWS_SECRET_ACCESS_KEY }}
+        run: |
+          poetry run python - <<'EOF'
+          import importlib.util, os
+          spec = importlib.util.spec_from_file_location("cfg", "lsms_library/config.py")
+          cfg = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(cfg)
+          f, e = cfg.s3_creds_path(), os.environ
+          f.parent.mkdir(parents=True, exist_ok=True)
+          f.write_text("[default]\naws_access_key_id = " + e["AWS_ACCESS_KEY_ID"]
+                       + "\naws_secret_access_key = " + e["AWS_SECRET_ACCESS_KEY"] + "\n")
+          f.chmod(0o600)
+          print("wrote", f)
+          EOF
+          test ! -e lsms_library/countries/.dvc/s3_creds
+      # Fail loudly rather than let ~4,250 `requires_s3` tests skip and report
+      # green, which is what a credential the gate cannot see would do.
+      - name: Assert the requires_s3 gate is open
+        run: >-
+          poetry run python -c "import importlib.util as u;
+          s = u.spec_from_file_location('c', 'tests/conftest.py'); m = u.module_from_spec(s);
+          s.loader.exec_module(m);
+          assert m.aws_creds_available(), 'requires_s3 tests would be SKIPPED: no reader credentials'"
+      - name: Build Uganda tables
+        working-directory: lsms_library/countries/Uganda/_
+        run: >-
+          python "$GITHUB_WORKSPACE/scripts/private_ci_check.py"
+          --stage data-prebuild -- poetry run make -j2
+        timeout-minutes: 30
+      # The Make shocks compiler writes its reviewed (i,t) + Shock-column
+      # intermediate. Country.shocks() writes the pinned (i,t,Shock) cache that
+      # the invariance test compares. Run that normal path before xdist starts,
+      # so test scheduling cannot decide which of the two stages it reads.
+      - name: Finalize Uganda shocks cache for invariance
+        working-directory: lsms_library/countries/Uganda/_
+        run: >-
+          python "$GITHUB_WORKSPACE/scripts/private_ci_check.py"
+          --stage data-prebuild -- poetry run python -c
+          "import lsms_library as ll; ll.Country('Uganda').shocks()"
+        timeout-minutes: 15
+      - name: Run full test suite
+        id: tests
+        # The pull-request shard's line (pr-data-validation.yml, which explains
+        # the wrapper and the receipt) with `--run-nightly` added.
+        run: >-
+          python scripts/private_ci_check.py --stage data-tests --junit results.xml --public-test-failures
+          --public-shard-receipt --
+          poetry run pytest -p scripts.pr_data_shards --data-shard ${{ matrix.shard }}/4
+          --data-shard-receipt={receipt} --run-nightly -n 2 --dist=loadfile --tb=short --assert=plain --disable-warnings
+          --timeout=600 --timeout-method=thread
+          --durations=25 --junitxml={junit}
+
+  # The verdict of the night: one job to look at.  It runs whatever happened to
+  # the shards, has no checkout and no secret, and passes only if all four
+  # finished with success and their receipts, each for the commit `nightly-ref`
+  # named, add up to pytest's own full collection: every test file in exactly
+  # one shard.  The rule is the full route of `require_shards` in
+  # pr-data-validation.yml; tests/test_nightly_shards.py compares the two.
+  nightly:
+    name: nightly-data-tests
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '41 10 * * *') }}
+    needs: [nightly-ref, nightly-shard]
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 10
+    steps:
+      - name: Require every shard, and the whole collection
+        env:
+          REF_RESULT: ${{ needs.nightly-ref.result }}
+          SHARDS_RESULT: ${{ needs.nightly-shard.result }}
+          COMMIT: ${{ needs.nightly-ref.outputs.sha }}
+          RECEIPT_1: ${{ needs.nightly-shard.outputs.receipt_1 }}
+          RECEIPT_2: ${{ needs.nightly-shard.outputs.receipt_2 }}
+          RECEIPT_3: ${{ needs.nightly-shard.outputs.receipt_3 }}
+          RECEIPT_4: ${{ needs.nightly-shard.outputs.receipt_4 }}
+        run: |
+          # BEGIN_NIGHTLY_SHARD_GATE
+          python3 -I -S -B - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+
+          SHARDS = 4
+
+
+          def require_nightly(named, result, commit, receipts):
+              """Every shard succeeded and, together, they ran the whole suite once.
+
+              `named` is the result of the job that named the commit, `result`
+              that of the four shards together.  Skipped, cancelled, timed out
+              and missing are all "not success".
+              """
+              if named != 'success' or not isinstance(commit, str) or not re.fullmatch('[0-9a-f]{40}', commit):
+                  raise ValueError('No commit was named for the nightly shards')
+              if result != 'success':
+                  raise ValueError(f'The data shards did not all succeed: {result or "missing"}')
+              if len(receipts) != SHARDS:
+                  raise ValueError(f'Expected {SHARDS} shards')
+              records = [json.loads(receipt) for receipt in receipts]
+              whole = {(r['all_files'], r['all_tests'], r['all_names']) for r in records}
+              if len(whole) != 1:
+                  raise ValueError('The shards collected different suites')
+              all_files, all_tests, all_names = whole.pop()
+              for number, r in enumerate(records, 1):
+                  if (r['shard'], r['shards'], r['merge']) != (number, SHARDS, commit):
+                      raise ValueError(f'Receipt {number} belongs to another shard or commit')
+                  if not r['tests'] or r['executed'] != r['tests']:
+                      raise ValueError(f'Shard {number} ran {r["executed"]} of its {r["tests"]} tests')
+                  # The one line the pull-request gate does not have: the night
+                  # exists to run the tests marked `nightly`.
+                  if type(r['nightly_deselected']) is not int or r['nightly_deselected'] != 0:
+                      raise ValueError(f'Shard {number} left out {r["nightly_deselected"]} tests marked nightly')
+              files = sorted(name for r in records for name in r['files'])
+              if len(files) != len(set(files)):
+                  raise ValueError('A test file ran in more than one shard')
+              digest = hashlib.sha256('\n'.join(files).encode()).hexdigest()
+              if len(files) != all_files or digest != all_names:
+                  raise ValueError(f'The shards ran {len(files)} of {all_files} test files')
+              # A file skipped at collection has no tests; every shard saw the skip.
+              if len({tuple(r['collection_skips']) for r in records}) != 1:
+                  raise ValueError('The shards skipped different files at collection')
+              skipped = records[0]['collection_skips']
+              if set(skipped) & set(files):
+                  raise ValueError('A file skipped at collection is also reported as run')
+              total = sum(r['tests'] for r in records)
+              skips = [pair[0] for r in records for pair in r['skips'].values()]
+              marked = sum(r['marked_skips'] for r in records)
+              if total != all_tests:
+                  raise ValueError(f'The shards ran {total} of {all_tests} tests')
+              return (f'{total} tests in {len(files)} files, each in exactly one of {SHARDS} shards; '
+                      f'{sum(skips)} tests skipped, as declared, in {len(skips)} files, and {marked} by a mark; '
+                      f'{len(skipped)} files skipped at collection, not run: {" ".join(skipped) or "none"}')
+
+
+          if __name__ == '__main__':
+              e = os.environ
+              try:
+                  print(f'Nightly data tests complete, commit {e.get("COMMIT")}, tests marked nightly included: '
+                        + require_nightly(e.get('REF_RESULT'), e.get('SHARDS_RESULT'), e.get('COMMIT'),
+                                          [e.get(f'RECEIPT_{k}') for k in range(1, SHARDS + 1)]))
+              except (ValueError, KeyError, TypeError, AttributeError) as error:
+                  raise SystemExit('Nightly data tests refused: ' + (str(error) or type(error).__name__))
+          PY
+          # END_NIGHTLY_SHARD_GATE

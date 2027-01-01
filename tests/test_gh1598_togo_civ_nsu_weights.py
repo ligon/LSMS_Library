@@ -259,6 +259,11 @@ class TestOfflineAuditLogic:
 
 
 @pytest.mark.requires_s3
+# nightly: about 120 literals from _ehcvm_togo_civ_nsu_audit, which TestOfflineAuditLogic proves
+# is imported by no runtime module. Served EHCVM weights are checked per pull request by
+# test_ehcvm_unit_weights and test_published_food_weights; the audit logic by
+# TestOfflineAuditLogic.
+@pytest.mark.nightly
 class TestHeldDataGH1598TogoAndCotedIvoire:
     @pytest.fixture(scope="class")
     def results(self):

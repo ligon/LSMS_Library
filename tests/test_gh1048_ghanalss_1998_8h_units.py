@@ -469,6 +469,11 @@ def held_gh1048_audit():
 
 
 @pytest.mark.requires_s3
+# nightly: raw header facts and scenario proxies 'which are not served values' from an audit
+# module with no build closure (test_audit_module_has_zero_build_closure_and_hash_coupling).
+# Served 1998-99 units are pinned per pull request by test_ghanalss_1998_food_codes and
+# test_ghanalss_8h_farmgate.
+@pytest.mark.nightly
 class TestHeldDataGH1048:
     def test_1998_sec8h_dta_has_zero_embedded_value_labels(self, held_gh1048_audit):
         hdr = held_gh1048_audit["dta_header_8h"]

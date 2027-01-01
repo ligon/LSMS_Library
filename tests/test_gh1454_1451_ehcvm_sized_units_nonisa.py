@@ -297,6 +297,11 @@ def nonisa_food_acquired() -> dict[str, pd.DataFrame]:
 
 
 @pytest.mark.requires_s3
+# nightly: counts and a counterfactual from _ehcvm_sized_units_nonisa_audit, off the build path
+# (TestBuildClosureIsolation). The routing is tested per pull request in
+# TestSizedMetricRoutingSynthetic; the two held tests that read served labels
+# (test_bare_to_sized_ukg..., test_code_prefixed_metric_labels...) stay.
+@pytest.mark.nightly
 class TestHeldNonIsaGH1451:
     def test_metric_with_size_counts_and_unit_values(
         self, nonisa_food_acquired: dict[str, pd.DataFrame],
@@ -365,6 +370,9 @@ class TestHeldNonIsaGH1451:
 
 @pytest.mark.requires_s3
 class TestHeldNonIsaGH1454:
+    # nightly: a counterfactual no table serves; TestSenegalSizeSynonymSynthetic covers the rule
+    # per pull request.
+    @pytest.mark.nightly
     def test_senegal_size_synonym_counts_and_pooling_counterfactual(
         self, nonisa_food_acquired: dict[str, pd.DataFrame],
     ):
@@ -389,6 +397,9 @@ class TestHeldNonIsaGH1454:
         assert s["counterfactual_rows_moved"] == 2
         assert s["counterfactual_rows_moved_other"] == 0
 
+    # nightly: a counterfactual no table serves; TestCodePrefixDisambiguationSynthetic covers the
+    # rule per pull request.
+    @pytest.mark.nightly
     def test_togo_code_98_counts_nsu_label_and_counterfactual(
         self, nonisa_food_acquired: dict[str, pd.DataFrame],
     ):

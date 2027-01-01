@@ -552,6 +552,10 @@ def held_ghanalss_audit():
 
 
 @pytest.mark.requires_s3
+# nightly: one pass of _ghanalss_visit_status_audit over seven waves with shape-only assertions;
+# the module is off the build path (TestZeroCacheHashCoupling) and its rules are tested per pull
+# request by the 22 synthetic tests above.
+@pytest.mark.nightly
 class TestReleasedAggregates:
     @pytest.mark.parametrize("wave", audit.GHANALSS_WAVES)
     def test_independent_waves_are_banded_and_have_no_keyed_output(self, held_ghanalss_audit, wave):
