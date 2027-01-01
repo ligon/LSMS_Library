@@ -101,3 +101,15 @@ Mali and Malawi `CONTENTS.org`, last GH #2847 entries; pinned in
 - **Label = the crop table's.** A row whose served label is not the table's
   label for its code (crop-text relabel, raw code kept) has no sibling. The
   reviewer labelled codes from harvest rows; the table adds 4 rice households.
+
+## 9. Delta 3 (2027-01-01)
+
+- H1: `assemble_crop_production(gate_pieces=)`; 2024-25's rainy script passes every
+  Module I line to the gate rules. Malawi lower bounds 2, 0, 0, 15, 4.
+- H2: siblings are declared variety codes per wave (`malawi._SIBLING_SALE_CODES`),
+  not "same served label". Citrus out: 505 rows, no household moves. Scrum master's
+  reading; maintainer to confirm.
+- H3: every before-figure measured on development `6b8981a61` (PR text).
+- H4: cases for own line sold on a Farm-level row, a No with an amount, a relabelled
+  row keyed by its code's group, and the lower-bound inputs naming only lower-bound rules.
+  Not added: "no sold quantity or receipt on the open row" (no path builds such a row).

@@ -419,11 +419,14 @@ not serve it gets the same revenue alone or pooled with one that does.
 With `by='j'` a crop's row is marked only for an unknown sale on that crop;
 it carries no warning of the household's bound.
 
-In Malawi the sale question is asked per crop code and one label covers
-several codes. A "No" recorded under another code of the same crop, one the
-household has no harvest row for, is served on the crop's harvest rows as a
-No, with `Malawi::crop_production::no-sale-sibling-code` in the row's
-`Derivation` (507 rows). Of the 345 household-waves holding such a row, 135 that would otherwise be left out are listed at 0, 28 that held no sale information before are listed at 0, 160 have a positive revenue and do not move, and the rest stay left out for another crop.
+In Malawi the sale question is asked per crop code, and varieties of one crop
+have separate codes (maize 1 to 4, groundnut 11 to 16, rice 17 to 26). A "No"
+recorded under another variety of the same crop, one the household has no
+harvest row for, is served on the crop's harvest rows as a No, with
+`Malawi::crop_production::no-sale-sibling-code` in the row's `Derivation`
+(505 rows, 343 household-waves: 158 with a positive revenue, 181 listed at 0,
+4 left out for another crop). A label that covers different crops (Citrus:
+orange, lemon, tangerine) is not read this way.
 
 ```python
 import lsms_library as ll

@@ -286,6 +286,8 @@ def test_the_inputs_are_the_no_lines_of_the_keyed_households(served, wave):
         warnings.simplefilter('ignore')
         lines = country.derivation_inputs(KEY, wave=wave)
     assert len(lines) == LINES[wave]
+    if not LINES[wave]:
+        return
     gate = lines['ag_i01'].where(lines['module'].eq('I'), lines['ag_q01'])
     assert gate.eq(2).all()
     amounts = [c for c in ('ag_i02a', 'ag_i03', 'ag_q02a', 'ag_q03') if c in lines]

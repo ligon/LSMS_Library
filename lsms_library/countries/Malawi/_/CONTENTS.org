@@ -11031,12 +11031,43 @@ before). No revenue value moves.
   the households left out (=::gross_crop_revenue::zero-beside-unknown-sale-omitted=,
   a deletion) are 1,869 rows for 335.
 
-*Limit, 2024-25 rainy season.* That wave's script gives the assembler only
-Module I's No lines (a positive I sale is a Farm-level row built beside it,
-GH #2775), so the sibling rule cannot see a Yes there: a crop sold under its
-own code or a sibling code could take a sibling No. It does so on 0 rows
-today (the wave's 2 keyed rows are Module P citrus; pinned in
-=tests/test_gh2775_malawi_2024_no_sales.py=). Open.
+*Corrections after the review (Delta 3, 2027-01-01). They supersede the figures above where they differ.*
+- /What a sibling code is./ Varieties of ONE crop asked under separate codes,
+  declared per wave in =malawi._SIBLING_SALE_CODES= with Module I's value labels
+  as evidence: maize 1-4 (LOCAL, COMPOSITE/OPV, HYBRID, HYBRID RECYCLED),
+  groundnut 11-16 (CHALIMBANA, CG7, MANI-PINTAR, MAWANGA, JL24, OTHER GROUNDNUT),
+  rice 17-26 (LOCAL, FAYA, PUSA, TCG10, IET4094, WAMBONE, KILOMBERO, ITA,
+  MTUPATUPA, OTHER RICE); the same codes in all five waves. A label that merely
+  covers several codes is NOT a sibling group: Citrus is orange (5), lemon (10)
+  and tangerine (11), different fruits, so the 2 citrus rows of 2024-25 (lemon
+  from a tangerine No, =cs-24-308016920002=; tangerine from an orange No,
+  =cs-24-104201930010=) no longer take a No. Both households have a positive
+  revenue; no household moves. This is the scrum master's reading of the ruling,
+  to be confirmed by the maintainer. Tobacco (5-10) is not declared: not ruled
+  on, and no such No exists. A test fails if the crop table gains a many-code
+  label that is in neither list.
+- Rows under the key: 121, 57, 300, 27, 0 (505: Maize 426, Groundnut 64, Rice
+  15) in 102, 51, 165, 25, 0 households (343). Of those, 158 have a positive
+  revenue; 153 were listed at 0 by development and still are (135 of them would
+  be left out without the answer); 28 that development did not list are listed
+  at 0; 4 are left out for another crop.
+- /2024-25 rainy season./ The wave's script gave the assembler only Module I's
+  No lines (a positive I sale is a Farm-level row, GH #2775), so 25 lines with
+  no gate and 2 with a Yes and no amount were never marked, and a sibling Yes
+  was invisible. The gate rules now get every I line (=gate_pieces=): 32 harvest
+  rows are =blank=, 2 =gate-yes-blank=, and three households with a positive
+  revenue are marked as lower bounds (=1266-001= 84,000; =cs-24-305076380005=
+  180,000; =cs-24-307136890003= 215,000). Lower bounds: 2, 0, 0, 15, 4 (21;
+  543,000 MWK in 2024-25). Missing households are unchanged (62, 23, 112, 98,
+  40); of 2024-25's 40, one is now missing under the unanswered gate rather
+  than as a harvest with no record. Rows with no sale record: 209, 88, 343, 315,
+  228. Lower-bound inputs: 167 rows, 21 households.
+- Against development =6b8981a61= (cold): 333 households it lists at 0 are left
+  out (62, 23, 110, 98, 40) and 28 it does not list are listed at 0 (17, 5, 4,
+  2, 0); 505 =crop_production= rows go from NA to 0 sold; no revenue moves.
+- Open: 6 Module Q lines of 2024-25 hold no gate and no amount (cassava, masau,
+  mango, masuku, OTHER twice); the tree pieces still drop them before the gate
+  rules.
 
 *Held, open until the questionnaire is read: the tree module's OTHER line.*
 Module P lists fodder, fertiliser and fuel-wood trees (1800, 1900, 2000) that
