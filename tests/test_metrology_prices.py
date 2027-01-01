@@ -171,7 +171,7 @@ def test_validation_uses_common_support_and_robust_to_floating_point_ties():
 
 def test_erhs_converts_grams_and_predicts_an_unobserved_district():
     geo = pd.DataFrame(dict(t="I", v=[1, 2, 3], Region="North",
-                            Woreda=["a", "b", "c"])).set_index(["t", "v"])
+                            District=["a", "b", "c"])).set_index(["t", "v"])
     food = pd.DataFrame(dict(t="I", i=range(6), v=[1, 1, 1, 2, 2, 2], j="Salt",
                              s="purchased", u=["g", "Kg", "cup"] * 2,
                              Quantity=[500., 2., 1.] * 2, Expenditure=[1., 4., 5., 4., 16., 20.]))
@@ -189,7 +189,7 @@ def test_erhs_converts_grams_and_predicts_an_unobserved_district():
 
 
 def test_within_scores_compare_geography_even_with_a_wrong_country_level():
-    idx = pd.MultiIndex.from_product([["A", "B"], ["I"], range(3)], names=["j", "t", "Woreda"])
+    idx = pd.MultiIndex.from_product([["A", "B"], ["I"], range(3)], names=["j", "t", "District"])
     # For each good the second method gets all spatial differences
     # right, despite a large level error. Compare on identical districts.
     e = pd.DataFrame({"flat": [-2., 0., 2., 1., 2., 3.],
@@ -213,7 +213,7 @@ def _erhs_panel():
                 price = 10 + k + v ** 2 + h * (4 if unit == "Scoop" else 1)
                 purchases.append((f"hh{v}{h}", wave, village, "Barley", "purchased", unit,
                                   1., float(price)))
-    geo = pd.DataFrame(villages, columns=["t", "v", "Region", "Woreda"]).set_index(["t", "v"])
+    geo = pd.DataFrame(villages, columns=["t", "v", "Region", "District"]).set_index(["t", "v"])
     keys = ["i", "t", "v", "j", "s", "u"]
     food = pd.DataFrame(purchases, columns=[*keys, "Quantity", "Expenditure"]).set_index(keys)
     return food.join(geo, on=["t", "v"]), geo
@@ -225,7 +225,7 @@ def test_full_unit_hierarchy_reproduces_public_prices_and_borrows_for_new_locati
     time = [1., 2., 4., 8.]
     fit = trial.ll.Metrology.hierarchical_capeau_dercon(
         food, country="EthiopiaRHS", currency="ETB", market="v", unit="kg",
-        hierarchy=["Region", "Woreda"], penalties=[(space, time)])
+        hierarchy=["Region", "District"], penalties=[(space, time)])
     reference = fit.prices().rename(columns={"good": "j", "market": "v"})
     reference = reference.set_index(trial.race.CELL).price
     specs = {"Barley": dict(space=space, time=time)}

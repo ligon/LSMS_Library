@@ -297,9 +297,9 @@ def erhs():
     _, single, _, _ = _predict(last, "EthiopiaRHS", pool.xs(year, level="t", drop_level=False))
     errors = race._district_errors(panel, quotes, geo)
     hold = errors.xs(year, level="t", drop_level=False)
-    _show("EthiopiaRHS 1997", hold.drop(columns="wide"), by="Woreda")
+    _show("EthiopiaRHS 1997", hold.drop(columns="wide"), by="District")
     _show("EthiopiaRHS 1997 full pool", hold[["wide", "hcd", "spatial", "hybrid"]],
-          by="Woreda")
+          by="District")
     _show("EthiopiaRHS early", errors[errors.index.get_level_values("t") != year])
     same = race._district_errors(matched, quotes, geo)
     _show("EthiopiaRHS 1997 identical buyers", same.xs(year, level="t"))

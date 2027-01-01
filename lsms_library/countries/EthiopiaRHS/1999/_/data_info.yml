@@ -14,12 +14,12 @@
 # blocks below key on q1c, and v is joined onto the roster from sample() at API
 # time by _join_v_from_sample().  Under the label-path q1c is the village NAME
 # ('Haresaw', ...) -- which (a) cannot key the numeric erhs_village_* Code
-# tables (Region/Woreda would be all-NaN) and (b) mismatches the numeric q1c
+# tables (Region/District would be all-NaN) and (b) mismatches the numeric q1c
 # the other waves use, so the roster<->sample i would not join (roster v all
 # NaN).  Code-path q1c (numeric) fixes both: the 1999 roster i = [q1c, hh] and
 # the 1999 sample i = [q1c, hh] share one encoding, the v join lands, and
-# Region/Woreda resolve.  (Verified: 1999 roster v non-NaN and 1999
-# cluster_features Region/Woreda non-NaN after this change.)
+# Region/District resolve.  (Verified: 1999 roster v non-NaN and 1999
+# cluster_features Region/District non-NaN after this change.)
 #
 # All 1,475 (q1c, q1d) pairs and all eight demographic fields on 10,788
 # people match the 1997 file age_sex_r4.dta. Here the library keys on
@@ -73,7 +73,7 @@ cluster_features:
         Region:
             - q1c
             - mappings: ['erhs_village_region', 'Code', 'Region']
-        Woreda:
+        District:
             - q1c
             - mappings: ['erhs_village_woreda', 'Code', 'Woreda']
 

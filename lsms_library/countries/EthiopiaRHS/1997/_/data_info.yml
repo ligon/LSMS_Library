@@ -102,7 +102,7 @@ cluster_features:
         Region:
             - q1c
             - mappings: ['erhs_village_region', 'Code', 'Region']
-        Woreda:
+        District:
             - q1c
             - mappings: ['erhs_village_woreda', 'Code', 'Woreda']
 

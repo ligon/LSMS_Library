@@ -75,8 +75,8 @@ sample:
 # Woreda and no authoritative named region (the 1989 site->village
 # key would come from Dercon-Hoddinott; cross-era named-geography
 # reconciliation is a documented follow-up).  1989 keeps `sample`
-# (cluster v = site) for the v-join; market='Region'/'Woreda' rows
-# for 1989 are NaN and drop, as documented in CONTENTS.
+# (cluster v = site) for the v-join; market='Region'/'District' rows
+# for 1989 are kept with a missing market (`m`), as documented in CONTENTS.
 
 # assets (#277): HH-level asset-VALUE aggregates from the 1989/R1 asset
 # module (fieldwork 1989-1990), one .tab per peasant association.  This

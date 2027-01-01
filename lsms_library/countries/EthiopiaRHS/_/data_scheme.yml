@@ -246,7 +246,7 @@ Data Scheme:
   cluster_features:
     index: (t, v)
     Region: str
-    Woreda: str
+    District: str
     Rural: str
 
   # community_prices (#438 / #275): PA-level SURVEYED food prices (an

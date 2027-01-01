@@ -515,26 +515,26 @@ def sample(df):
 def cluster_features(df):
     """Dedup the per-person/per-HH extract to one row per village (v).
 
-    Region (named, via erhs_village_region) and Woreda (real in-data
-    name, via erhs_village_woreda) are applied in the wave data_info.
-    1989 supplies neither (demog89_1 has no q1b/q1a) -- keep whichever
-    of Region/Woreda the wave provided so the country-level concat
+    Region (named, via erhs_village_region) and District (the woreda's
+    in-data name, via erhs_village_woreda) are applied in the wave
+    data_info.  1989 supplies neither (demog89_1 has no q1b/q1a) -- keep
+    whichever of the two the wave provided so the country-level concat
     fills the rest with NaN.  Collapse to one row per v; Rural='Rural'.
 
     For 2004/2009 the source is the HH-level aggregate file (one row per
     HH); v = paid/pa (the same numeric peasant-association code 1..20 as
     q1c), so the dedup-to-village + erhs_village_* Code-table mapping
-    yields the SAME canonical Region/Woreda spellings as every other wave
+    yields the SAME canonical Region/District spellings as every other wave
     (geography is consistent across all 8 waves; 2009's slightly-variant
     in-data woreda spellings -- 'Tsibi Wonberat' vs 'Atsbi' -- are NOT
-    used, to avoid splitting a village's Woreda label across waves).
+    used, to avoid splitting a village's woreda label across waves).
     """
     flat = df.reset_index()
     flat = flat[flat['v'].notna() & (flat['v'].astype('string').str.strip()
                                      != '')]
     flat = flat.drop_duplicates(subset='v', keep='first')
     flat['Rural'] = 'Rural'
-    keep = [c for c in ('Region', 'Woreda') if c in flat.columns] + ['Rural']
+    keep = [c for c in ('Region', 'District') if c in flat.columns] + ['Rural']
     return flat.set_index(['v'])[keep]
 
 

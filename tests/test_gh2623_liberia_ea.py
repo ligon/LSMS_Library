@@ -33,7 +33,7 @@ def cover():
     source = source.set_index(source.hhid.map(format_id), verify_integrity=True)
     source["v"] = source.ea_unique.map(format_id)
     source["Rural"] = source.locality.astype("string").str.title()
-    return source.rename(columns={"region": "Region", "county_code": "County"})
+    return source.rename(columns={"region": "Region", "county_code": "District"})
 
 
 def _same(a, b):
@@ -51,7 +51,7 @@ def test_preserve_households_for_the_grain_audit(cover):
     areas = raw.groupby("v", observed=True, dropna=False)
     assert areas.ngroups == 250
     assert areas.size().between(10, 13).all()
-    assert areas[["Region", "County", "Rural"]].nunique(dropna=False).eq(1).all().all()
+    assert areas[["Region", "District", "Rural"]].nunique(dropna=False).eq(1).all().all()
 
 
 @pytest.mark.requires_s3
@@ -64,8 +64,8 @@ def test_sample_and_legacy_locality_include_every_ea(cover):
     assert _same(sample.v, answers.v)
     assert sample.v.notna().all() and sample.v.isin(clusters.index).all()
     assert sample.v.nunique() == len(clusters) == 250
-    assert (clusters.Region.nunique(), clusters.County.nunique()) == (5, 15)
-    for field in ["Region", "County", "Rural"]:
+    assert (clusters.Region.nunique(), clusters.District.nunique()) == (5, 15)
+    for field in ["Region", "District", "Rural"]:
         assert _same(sample.v.map(clusters[field]), answers[field])
     assert np.allclose(sample.weight, answers.hhweight / answers.hhweight.astype(float).mean())
     assert "strata" not in sample or sample.strata.isna().all()
@@ -86,7 +86,7 @@ def test_markets_match_each_household_cover(cover, table, rows):
     expected = original.set_index(identity).index.sort_values()
     assert len(expected) == rows
     assert _same(original.v, original.i.map(cover.v))
-    for field in ["Region", "County", "Rural"]:
+    for field in ["Region", "District", "Rural"]:
         local = getattr(country, table)(market=field)
         pooled = Feature(table)(["Liberia"], market=field).xs("Liberia", level="country")
         for served in [local, pooled]:
