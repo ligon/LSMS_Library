@@ -165,9 +165,10 @@ def _quantities_from_acquired(fa, *, no_kg=(), unit_kg=None):
     Drops ``NON_PHYSICAL_UNITS`` before calling
     :func:`food_quantities_from_acquired` with ``no_kg=no_kg`` and
     ``unit_kg=unit_kg``, keeps ``u == 'kg'`` rows, and sums to ``(i, t, j)``.
-    ``unit_kg`` is the country's declared unit weights (GH #2793: a
-    ``Gallon`` is a stated volume); without it this script would keep the
-    inferred factor that ``Country.food_quantities()`` no longer serves.
+    ``unit_kg`` is the country's declared unit weights (GH #2793; today only
+    the global ``Quintal``), so this script and ``Country.food_quantities()``
+    read the same declarations.  A liquid's gallon states its volume in the
+    ``u`` label and needs neither.
     """
     from lsms_library.transformations import food_quantities_from_acquired
 

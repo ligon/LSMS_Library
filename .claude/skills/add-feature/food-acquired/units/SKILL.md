@@ -150,7 +150,8 @@ Uganda's `nutrition` builds from the Country food API and incorporates
 the exclusion. A country script that calls `food_quantities_from_acquired`
 directly must pass `no_kg=` itself, and `unit_kg=` if the country declares
 unit weights in a `u_kg` table. GhanaLSS `nutrition.py` passes both
-(GH #1072, #2793: its `Gallon` is a declared volume).
+(GH #1072, #2793; its only declared weight today is the global `Quintal`.
+A liquid's gallon states its volume in the `u` label, not in `u_kg`).
 
 **`_U_SENTINELS` is a closed vocabulary.** A *new* spelling of "no unit"
 (`'None'`, `'N/A'`, `''`, `'---'`) is NOT recognised: it is treated as a

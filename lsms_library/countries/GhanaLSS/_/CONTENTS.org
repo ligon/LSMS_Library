@@ -2201,6 +2201,8 @@ unchanged, off-axis labels 9/9/30/41 -> 0.  *The one label that remains
 outside the Preferred-Label set is =Kg=, in every wave including 2016-17*:
 the parquet holds =Kilogram= and the global =categorical_mapping/u.org=
 relabels it at API time (its only scope).
+(Since GH #2793 there is a second: =Gallon (4.54609 litres)=, written by
+the wave scripts on a liquid's gallon rows; see the last section.)
 
 /Historical, and describing a deleted script -- kept for the record:/
 
@@ -6990,7 +6992,7 @@ ten items measured by the gallon, five are liquid: Other Alcoholic Beverages
 (753 rows), Oil (palm) (203), Milk (fresh) (61), Other Beverages (27), Other
 Oils (6): 1,050 rows.  Five are not: Shea Butter (29), Egg (10), Coconut
 (fresh) (10), Palm Nut (6), Other Oil Seeds (2): 57 rows.  Those keep
-=u = 'Gallon'= and get no stated size.
+=u = 'Gallon'=, get no stated size and no kilograms ("The solids", below).
 
 *Which gallon.*  No GSS questionnaire, manual or code list gives the size
 (GLSS3 Part B =GALLON *15=, GLSS4 Part B pp. 8.15 and 8.17, GLSS5 Part B
@@ -7041,7 +7043,8 @@ not measures.  4.54609 is kept as PROVISIONAL.  Every figure below scales
 with it: a US gallon is 16.7% less, a 4.5-litre can 1.0% less, a 5-litre can
 10.0% more, on 9,182 kg.
 
-*What moves.*  Measured cold, =3f7dcd355= against this change.  In
+*What moves.*  Measured cold, =3f7dcd355= against the relabel (the solids'
+declaration, below, then takes 3.30 kg off the totals in this table).  In
 =food_acquired= 1,050 rows change =u= and nothing else; no value moves.  All
 1,050 go to the =metric= rung (847 from =unit_nonpurchase=, 203 from
 =item_unit_nonpurchase=).
@@ -7073,12 +7076,47 @@ with it: a US gallon is 16.7% less, a 4.5-litre can 1.0% less, a 5-litre can
   0.20 share) and =seed_kg= are identical.  The crop and input tables still
   carry a bare =Gallon= (7 sales, 140 input lines, 1987-89) with no weight.
 
-*The solids are not as they were.*  The 57 rows left on =Gallon= are still
-served by =unit_nonpurchase=, but the pooled estimate no longer has the
-alcohol rows in it: 0.676 kg per gallon becomes 0.040 (55.78 kg to 3.30 kg in
-all; the egg household's 42 gallons, 28.40 to 1.68 kg).  Neither figure
-means anything.  Not decided here: declare these five cells in
-=no_kg_factor.yml= (no kilograms), or leave them.
+*The solids.*  The 57 rows left on =Gallon= (1991-92 and 1998-99, all own
+production) are declared in =_/no_kg_factor.yml=, one entry per item, and are
+served in their native unit with no kilograms (=KgFactorSource == 'none'=).
+Before this change they had 55.78 kg at the pooled 0.676 kg per gallon.  With
+the liquids gone from the label the only inferred factor left was 0.040 kg:
+50 / 1,250, from one row of one household (1998-99, household 485911: one
+gallon of shea butter valued at 50 cedis, over that household's own poultry
+at 1,250 cedis per kilogram), which would have given the 57 rows 3.30 kg.
+Neither is a weight.  Measured cold against the relabel alone (=7a292813d=):
+=food_quantities()= 10,208,770.42 to 10,208,767.12 kg (12 served rows go
+from =kg= to =Gallon=); =unit_nonpurchase= 28,321 to 28,264 and =none=
+3,709,992 to 3,710,049; =food_prices()= loses 10 rows and =units='kgprice'=
+12 (1998-99 Shea Butter 90 to 82 priced rows, its median per kg 34,546 to
+250,000 cedis, because the eight gone were priced at 0.04 kg a gallon);
+=nutrition= energy 15,460,446,575 to 15,460,431,989 kcal in 12 households;
+=kg_factor_declared_none= 16,633 to 16,690 rows.  Nothing else moves.  This
+is the scrum master's default (2026-12-31) pending the maintainer, and it is
+reversible: delete the five entries.
+
+*Disclosure.*  4.54609 is the library's number, so it is registered:
+=GhanaLSS::food_acquired::gallon-stated-litres= in =_/derivations.yml=, and
+the 1,050 relabelled rows carry the key in =Derivation= (890 of them joined
+to =8h-farmgate= with =+=; the 160 of 1991-92 carry it alone, and that wave's
+=food_acquired= parquet gains the column).  =Country.derivation_inputs(key)=
+returns the rows with =u= put back to =Gallon=.  The entry gives three
+assumptions: the fuel label "4.5 litres" (=derived-from-data=: read in the
+released price file, not in a questionnaire), reading it as the imperial
+gallon (=modelling-choice=), and applying it to household food containers in
+every wave (=modelling-choice=).  The last is the weak one: palm oil's own
+price per gallon over its price per litre is 3.67 in 1998-99, 10.0 in
+2005-06 and 7.5 in 2012-13, so the food data do not show one container, and
+the size is provisional.
+
+/A departure to know about./  The guide says a derivation visible in an
+index value (=u = 'Value'=) is exempt from =Derivation=, and that two
+carriers should not fire on one row.  Here both do.  An entry with no stamp
+would be listed at =rows: 0= in =attrs['derivations']=, which reads as "no
+row is derived this way", so the rows are stamped.  A reader that tests
+=Derivation == '...8h-farmgate'= by equality misses the 890 joined rows;
+split on =+= (=_ghanalss_8h_screener_audit._fa_metrics= does).  Open for the
+maintainer.
 
 *Caches.*  =ghanalss.py= and the wave scripts are build inputs: all 22
 GhanaLSS tables rebuild once.  No other country's hash moves (0 of 618).
