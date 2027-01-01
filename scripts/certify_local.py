@@ -449,7 +449,7 @@ def complete(result, receipt, repo):
     if any(type(receipt[key]) is not int or receipt[key] < 0 for key in numbers):
         raise Refused('the receipt is malformed')
     nightly = receipt.get('nightly_deselected')
-    if nightly is not None and (type(nightly) is not int or nightly < 0):
+    if 'nightly_deselected' in receipt and (type(nightly) is not int or nightly < 0):
         raise Refused('the receipt is malformed')
     if nightly is not None and nightly > MAX_NIGHTLY:
         raise Refused(f'{nightly} tests marked nightly were left out of the run; at most {MAX_NIGHTLY} '

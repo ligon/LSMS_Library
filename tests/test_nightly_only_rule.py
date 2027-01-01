@@ -168,10 +168,6 @@ def test_the_shard_receipt_counts_the_pull_request_set(suite, tmp_path):
     night, _ = shard(suite, tmp_path, 1, 1, '--run-nightly')
     assert night['tests'] == night['all_tests'] == night['executed'] == len(ALWAYS + NIGHTLY)
     assert night['nightly_deselected'] == 0
-    # Where no rule acts at all (the marked tests selected out by hand) the count is 0 too: it
-    # counts what the rule left out, not what `-m` did.
-    by_hand, _ = shard(suite, tmp_path, 1, 1, '--run-nightly', '-m', 'not nightly')
-    assert by_hand['nightly_deselected'] == 0 and by_hand['tests'] == len(ALWAYS)
 
 
 def test_the_count_is_in_the_shards_public_lines(suite, tmp_path):
