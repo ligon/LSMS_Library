@@ -362,7 +362,7 @@ GhanaLSS::labor::5eg-hours-per-week-from-days-and-hours:
 
 GhanaLSS::food_acquired::gallon-stated-litres:
   waves: ['1991-92', '1998-99', '2005-06', '2012-13']
-  columns: []
+  columns: [u]
   rows: {u: 'Gallon (4.54609 litres)'}
   rule: >-
     On a row whose recorded unit is Gallon and whose item is a liquid

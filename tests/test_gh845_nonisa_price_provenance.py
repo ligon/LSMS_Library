@@ -504,12 +504,12 @@ class TestHeldPriceProvenanceGH845:
             assert int(prod.loc[w, "n_comparable"]) == n_exp
             assert int(prod.loc[w, "n_diff_1e4"]) == 0
             assert int(prod.loc[w, "n_comparable_derived"]) == n_exp
-            # GH #2793: a liquid by the gallon carries a second key, joined with '+'.
+            # GH #2793: a liquid by the gallon carries a second key, joined with
+            # '+' on the row; the audit counts each key.
             n_gallon = {"1998-99": 354, "2005-06": 81, "2012-13": 455}.get(w, 0)
-            want = {"GhanaLSS::food_acquired::8h-farmgate": n_exp - n_gallon}
+            want = {"GhanaLSS::food_acquired::8h-farmgate": n_exp}
             if n_gallon:
-                want["GhanaLSS::food_acquired::8h-farmgate+"
-                     "GhanaLSS::food_acquired::gallon-stated-litres"] = n_gallon
+                want["GhanaLSS::food_acquired::gallon-stated-litres"] = n_gallon
             assert prod.loc[w, "derivations"] == want
 
         # 2016-17 also has 890 price-only produced rows with missing Quantity (unvalued by 8h-farmgate).

@@ -142,7 +142,7 @@ def test_the_registry_entry_says_what_is_evidence_and_what_is_choice(gh):
     assert gh.GALLON_DERIVATION == KEY
     assert rec.waves == list(gh.GALLON_WAVES)
     assert rec.rows == {'u': LABEL}
-    assert 'Expenditure' not in rec.columns
+    assert rec.columns == ['u']          # an index level; never Expenditure
     assert rec.resolve('function') is not None and rec.resolve('inputs') is not None
     bases = [a['basis'] for a in rec.assumptions]
     assert bases == ['derived-from-data', 'modelling-choice', 'modelling-choice']
@@ -174,6 +174,80 @@ def test_a_solid_by_the_gallon_is_declared_no_kg(gh):
     assert set(kgf[solid]['KgFactorSource'].astype(str)) == {'none'}
     assert kgf[solid]['kg_per_unit'].isna().all()
     assert kgf[_u(fa) == LABEL]['KgFactorSource'].astype(str).eq('metric').all()
+
+
+def _union_before_2793(values, levels, out_index):
+    """``union_keys_by_group`` as the build path has it (unchanged)."""
+    return DERIVATIONS.union_keys_by_group(values, levels, out_index)
+
+
+@pytest.mark.parametrize('composites', [False, True])
+def test_the_read_path_union_equals_the_build_path_union(composites):
+    """Joined keys must not cost a Python call per group in ``Feature``.
+
+    ``union_keys_by_group_read`` gives what ``union_keys_by_group`` gives,
+    value for value, on frames with and without a joined key, a missing
+    index key, repeated keys, either string dtype and any level order.
+    """
+    rng = np.random.default_rng(2793)
+    keys = ['C::t::a', 'C::t::b', 'C::t::c', 'C::t::d']
+    for trial in range(120):
+        n = int(rng.integers(1, 60))
+        idx = pd.MultiIndex.from_arrays(
+            [rng.integers(0, 4, n).astype(str), rng.integers(0, 5, n).astype(str),
+             rng.integers(0, 3, n)], names=['t', 'i', 'visit'])
+        vals = []
+        for _ in range(n):
+            r = rng.random()
+            if r < 0.4:
+                vals.append(None)
+            elif r < 0.8 or not composites:
+                vals.append(keys[int(rng.integers(0, len(keys)))])
+            else:
+                vals.append('+'.join(rng.choice(keys, int(rng.integers(2, 4)))))
+        s = pd.Series(vals, index=idx, dtype=['object', 'string'][trial % 2])
+        if trial % 5 == 0:
+            frame = idx.to_frame(index=False)
+            frame.loc[frame.index[:2], 'i'] = None
+            s.index = pd.MultiIndex.from_frame(frame)
+        levels = [['t', 'i'], ['i', 't'], ['t']][trial % 3]
+        out_index = s.index.droplevel(
+            [lvl for lvl in s.index.names if lvl not in levels]).unique()
+        if levels == ['i', 't']:
+            out_index = out_index.reorder_levels(levels)
+        if len(levels) == 1:
+            out_index = pd.Index(out_index, name=levels[0])
+        want = _union_before_2793(s, levels, out_index)
+        got = DERIVATIONS.union_keys_by_group_read(s, levels, out_index)
+        assert got.index.equals(want.index)
+        assert got.dtype == want.dtype == object
+        for a, b in zip(got.to_numpy(), want.to_numpy()):
+            assert (a is pd.NA and b is pd.NA) or (type(a) is type(b) and a == b), (trial, a, b)
+
+
+def test_a_joined_key_does_not_slow_the_feature_collapse():
+    """100,000 groups, one joined value: well under the per-group Python path."""
+    import time
+    from lsms_library import feature
+
+    n = 100_000
+    idx = pd.MultiIndex.from_arrays(
+        [np.repeat(np.arange(n), 2).astype(str), np.tile([1, 2], n)], names=['i', 'visit'])
+    s = pd.Series('C::t::a', index=idx, dtype='string')
+    s.iloc[0] = 'C::t::a+C::t::b'
+    out_index = pd.Index(np.arange(n).astype(str), name='i')
+    start = time.perf_counter()
+    got = DERIVATIONS.union_keys_by_group_read(s, ['i'], out_index)
+    fast = time.perf_counter() - start
+    assert got.iloc[0] == 'C::t::a+C::t::b' and (got.iloc[1:] == 'C::t::a').all()
+    start = time.perf_counter()
+    want = DERIVATIONS.union_keys_by_group(s, ['i'], out_index)
+    slow = time.perf_counter() - start
+    assert got.equals(want)
+    assert fast < slow / 3, (fast, slow)
+    # Feature's collapse is the caller; the build-time collapse keeps its own.
+    import inspect
+    assert 'union_keys_by_group_read' in inspect.getsource(feature._collapse_duplicate_index)
 
 
 def test_relabel_refuses_a_collision(gh):

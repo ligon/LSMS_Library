@@ -7137,9 +7137,10 @@ kilogram, which would have given the rows 3.30 kg.  Measured cold against
 the relabel alone (=7a292813d=): =food_quantities()= 10,208,770.42 to
 10,208,767.12 kg (12 served rows go from =kg= to =Gallon=);
 =unit_nonpurchase= 28,321 to 28,264 and =none= 3,709,992 to 3,710,049;
-=food_prices()= loses 10 rows and =units='kgprice'= 12 (1998-99 Shea Butter
-90 to 82 priced rows, its median per kg 34,546 to 250,000 cedis, because the
-eight gone were priced at 0.04 kg a gallon); =nutrition= energy
+=food_prices()= loses 10 rows, all 1998-99 (Shea Butter 8, Palm Nut 1, Other
+Oil Seeds 1), and =units='kgprice'= 12 (the same ten, and 1991-92 Egg 1 and
+Coconut 1); Shea Butter's median per kg goes from 34,546 to 250,000 cedis,
+because the eight gone were priced at 0.04 kg a gallon; =nutrition= energy
 15,460,446,575 to 15,460,431,989 kcal in 12 households;
 =kg_factor_declared_none= 16,633 to 16,690 rows.  Nothing else moves.
 
@@ -7161,10 +7162,31 @@ the size is provisional.
 index value (=u = 'Value'=) is exempt from =Derivation=, and that two
 carriers should not fire on one row.  Here both do.  An entry with no stamp
 would be listed at =rows: 0= in =attrs['derivations']=, which reads as "no
-row is derived this way", so the rows are stamped.  A reader that tests
-=Derivation == '...8h-farmgate'= by equality misses the 890 joined rows;
-split on =+= (=_ghanalss_8h_screener_audit._fa_metrics= does).  Open for the
-maintainer.
+row is derived this way", so the rows are stamped.  Open for the maintainer.
+
+/Reading a joined key./  =fa['Derivation'].eq(key)= undercounts once keys
+are joined: for =8h-farmgate= it gives 605,650 where
+=fa.attrs['derivations']= says 606,540.  Split first:
+
+#+begin_src python
+keys = fa['Derivation'].astype('string').str.split('+', regex=False)
+has = keys.map(lambda ks: isinstance(ks, list) and key in ks)
+#+end_src
+
+The library's own readers that compared by equality were changed to split
+(=_ghanalss_8h_screener_audit=, =_nonisa_price_provenance_audit=).
+
+/Cost in =Feature=./  The default =Feature('food_acquired')= view drops
+=visit= and unions =Derivation= over 1.1 million groups.
+=derivations.union_keys_by_group= falls back to a Python call per group as
+soon as one value holds a =+=, so the 890 joined rows made that one step
+take 88 s where 0.7 s did before (red team, on the served frame).
+=Feature= now calls =derivations.union_keys_by_group_read=, which gives the
+same values (2.4 s on the served frame).  The build-path function is
+unchanged: editing it moves every build fingerprint and cache hash in the
+corpus (measured: 59 of 59 and 640 of 640), and the read-path function moves
+none.  A country whose BUILD collapses rows carrying joined keys would still
+pay the slow path; GhanaLSS does not (its wave frames are unique).
 
 *Caches.*  =ghanalss.py= and the wave scripts are build inputs: all 22
 GhanaLSS tables rebuild once.  No other country's hash moves (0 of 618).
