@@ -786,17 +786,23 @@ def test_uganda_warm_crop_production_revenue_and_diversity():
 def test_malawi_warm_crop_revenue_by_crop_sums_back_to_the_household():
     cp = _warm('Malawi', 'crop_production')
     rev = gross_crop_revenue(cp)
-    assert list(rev.columns) == ['Gross_crop_revenue']
+    # GH #2847: the frame carries Sale_response, so the result marks its lower bounds.
+    assert list(rev.columns) == ['Gross_crop_revenue', 'Derivation']
     assert (rev['Gross_crop_revenue'] > 0).any()
     # Malawi names its crop level ``crop``; by='j' must still resolve it and
     # the per-crop frame must sum back to the household total.
     by_crop = gross_crop_revenue(cp, by='j')
     assert list(by_crop.index.names) == ['t', 'i', 'crop']
     regrouped = by_crop.groupby(['t', 'i'])['Gross_crop_revenue'].sum()
-    # GH #2847 (D3): a household whose crops sum to 0 beside a sale of unknown size
-    # is missing at household grain; every household listed is its crops' sum.
+    # GH #2847: a household whose crops sum to 0 beside a sale of unknown size is
+    # missing at household grain; every household listed is its crops' sum.  The
+    # second rulings of 2026-12-31 (a harvested crop with no sale record, a sold
+    # quantity with no receipt) make 468 households missing (12 before): 102, 31, 188,
+    # 107, 40.  Of those, 459 are still listed by crop, at 0 on their other crops; the
+    # other 9 (4 of 2010-11, 5 of 2016-17) hold the unknown sale on their only crop label.
     omitted = regrouped.index.difference(rev.index)
-    assert regrouped.loc[omitted].eq(0).all() and len(omitted) < 20
+    assert regrouped.loc[omitted].eq(0).all()
+    assert omitted.get_level_values('t').value_counts().sort_index().tolist() == [98, 31, 183, 107, 40]
     assert rev.index.difference(regrouped.index).empty
     assert regrouped.reindex(rev.index).round(4).equals(rev['Gross_crop_revenue'].round(4))
 
