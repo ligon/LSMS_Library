@@ -16,6 +16,7 @@ the served rows.
 """
 from __future__ import annotations
 
+import importlib
 import importlib.util
 
 import numpy as np
@@ -33,6 +34,8 @@ from lsms_library.transformations import (
 
 IMPERIAL_GALLON_L = 4.54609
 LABEL = 'Gallon (4.54609 litres)'
+KEY = 'GhanaLSS::food_acquired::gallon-stated-litres'
+DERIVATIONS = importlib.import_module('lsms_library.derivations')
 LIQUIDS_SERVED = ('Other Alcoholic Beverages', 'Oil (palm)', 'Milk (fresh)',
                   'Other Beverages', 'Other Oils')
 SOLIDS_SERVED = ('Egg', 'Coconut (fresh)', 'Palm Nut', 'Other Oil Seeds',
@@ -103,7 +106,8 @@ def test_relabel_is_pure_and_only_for_liquids(gh):
     out = gh.gallon_of_liquid_states_litres(fa, '2012-13')
     assert len(out) == len(fa)
     assert out.index.is_unique
-    assert np.array_equal(out.to_numpy(dtype=float), fa.to_numpy(dtype=float), equal_nan=True)
+    assert np.array_equal(out[list(fa.columns)].to_numpy(dtype=float),
+                          fa.to_numpy(dtype=float), equal_nan=True)
     moved = _u(out) != _u(fa)
     assert int(moved.sum()) == 24
     assert set(_u(out)[moved]) == {LABEL}
@@ -111,6 +115,65 @@ def test_relabel_is_pure_and_only_for_liquids(gh):
     egg = out[_j(out) == 'Egg']
     assert list(_u(egg)) == ['Gallon']
     assert list(_u(fa[_u(fa) == 'Liter'])) == list(_u(out[_u(out) == 'Liter']))
+
+
+def test_the_relabelled_rows_carry_the_registry_key(gh):
+    """The size is the library's, not the survey's: it is disclosed per row."""
+    fa = _frame()
+    plain = gh.gallon_of_liquid_states_litres(fa, '2012-13')
+    liquid = _u(plain) == LABEL
+    assert list(plain.columns) == list(fa.columns) + ['Derivation']
+    assert plain['Derivation'].dtype == 'string'
+    assert set(plain.loc[liquid, 'Derivation']) == {KEY}
+    assert plain.loc[~liquid, 'Derivation'].isna().all()
+    farmgate = 'GhanaLSS::food_acquired::8h-farmgate'
+    fa['Derivation'] = pd.Series(farmgate, index=fa.index, dtype='string')
+    fa.loc[_j(fa) == 'Egg', 'Derivation'] = pd.NA
+    joined = gh.gallon_of_liquid_states_litres(fa, '2012-13')
+    assert set(joined.loc[liquid, 'Derivation']) == {f'{farmgate}+{KEY}'}
+    assert joined.loc[~liquid, 'Derivation'].equals(fa.loc[~liquid, 'Derivation'])
+    summary = DERIVATIONS.summary_for_frame(joined, 'GhanaLSS', 'food_acquired')
+    assert summary[KEY]['rows'] == 24
+    assert summary[farmgate]['rows'] == int(fa['Derivation'].notna().sum())
+
+
+def test_the_registry_entry_says_what_is_evidence_and_what_is_choice(gh):
+    rec = DERIVATIONS.derivation_records('GhanaLSS')[KEY]
+    assert gh.GALLON_DERIVATION == KEY
+    assert rec.waves == list(gh.GALLON_WAVES)
+    assert rec.rows == {'u': LABEL}
+    assert 'Expenditure' not in rec.columns
+    assert rec.resolve('function') is not None and rec.resolve('inputs') is not None
+    bases = [a['basis'] for a in rec.assumptions]
+    assert bases == ['derived-from-data', 'modelling-choice', 'modelling-choice']
+    assert '4.5 litres' in rec.assumptions[0]['text']
+    assert '4.54609' not in rec.assumptions[0]['text']
+    assert all(x in rec.assumptions[2]['evidence'] for x in ('3.67', '10.0', '7.5'))
+
+
+def test_a_solid_by_the_gallon_is_declared_no_kg(gh):
+    """The 57 solid rows: native unit, no weight (scrum master's default)."""
+    cells = ll.Country('GhanaLSS')._no_kg_factor_cells()
+    assert {(j, 'Gallon') for j in SOLIDS_SERVED} <= set(cells)
+    assert not {j for j, u in cells if u == 'Gallon'} & set(gh.LIQUID_ITEMS)
+    assert not any(u == LABEL for _, u in cells)
+    fa = gh.gallon_of_liquid_states_litres(_frame(), '2012-13')
+    # A household whose only gallon price is shea butter over its own
+    # poultry: without the declaration the ladder mints a gallon from it.
+    extra = []
+    for k in range(1, 8):
+        extra.append(('2012-13', f'S{k}', 'Shea Butter', 'Gallon', 'produced', 1, 1.0, 50.0, 50.0))
+        extra.append(('2012-13', f'S{k}', 'Shea Butter', 'Kilogram', 'produced', 1, 1.0, 1250.0, 1250.0))
+    extra = pd.DataFrame(extra, columns=fa.index.names + ['Quantity', 'Expenditure', 'Price']
+                         ).set_index(fa.index.names)
+    fa = pd.concat([fa.drop(columns='Derivation'), extra])
+    solid = (_u(fa) == 'Gallon')
+    free = food_kg_factors(fa)[solid]
+    assert free['kg_per_unit'].notna().any()
+    kgf = food_kg_factors(fa, no_kg=cells)
+    assert set(kgf[solid]['KgFactorSource'].astype(str)) == {'none'}
+    assert kgf[solid]['kg_per_unit'].isna().all()
+    assert kgf[_u(fa) == LABEL]['KgFactorSource'].astype(str).eq('metric').all()
 
 
 def test_relabel_refuses_a_collision(gh):
@@ -279,14 +342,39 @@ def test_held_liquid_gallons_are_litres(served):
 
 @pytest.mark.requires_s3
 @pytest.mark.slow
-def test_held_solid_gallons_have_no_stated_weight(served):
-    _, fa, kgf = served
+def test_held_solid_gallons_are_served_native_with_no_weight(served):
+    ghana, fa, kgf = served
     solid = _u(fa) == 'Gallon'
-    assert not kgf[solid]['KgFactorSource'].astype(str).eq('metric').any()
-    # Not "as before": without the alcohol rows the pooled own-production
-    # estimate for the bare label is 0.040 kg (was 0.676).  Neither is a weight.
-    assert set(kgf[solid]['KgFactorSource'].astype(str)) == {'unit_nonpurchase'}
-    assert np.allclose(kgf[solid]['kg_per_unit'], 0.04)
+    # Every bare Gallon row sits in a declared cell, so a new solid item
+    # cannot quietly get the 0.040 kg one household's row would give it.
+    cells = set(ghana._no_kg_factor_cells())
+    assert {(j, 'Gallon') for j in set(_j(fa)[solid])} <= cells
+    assert set(kgf[solid]['KgFactorSource'].astype(str)) == {'none'}
+    assert kgf[solid]['kg_per_unit'].isna().all()
+    fq = ghana.food_quantities(units='kgs')
+    native = fq[_u(fq) == 'Gallon']
+    assert float(native['Quantity'].sum()) == pytest.approx(82.5, abs=0.01)
+
+
+@pytest.mark.requires_s3
+@pytest.mark.slow
+def test_held_rows_carry_the_key_and_the_inputs_join(served):
+    ghana, fa, _ = served
+    liquid = _u(fa) == LABEL
+    keys = fa['Derivation'].astype('string').str.split('+', regex=False)
+    has = keys.map(lambda ks: isinstance(ks, list) and KEY in ks).to_numpy()
+    assert np.array_equal(has, liquid)
+    farmgate = keys.map(lambda ks: isinstance(ks, list)
+                        and 'GhanaLSS::food_acquired::8h-farmgate' in ks).to_numpy()
+    assert int((has & farmgate).sum()) == 890 and int((has & ~farmgate).sum()) == 160
+    assert fa.attrs['derivations']['GhanaLSS'][KEY]['rows'] == 1050
+    raw = ghana.derivation_inputs(KEY)
+    assert len(raw) == 1050 and set(_u(raw)) == {'Gallon'}
+    back = raw.rename(index={'Gallon': LABEL}, level='u')
+    got = fa[liquid].reindex(back.index)
+    for col in ('Quantity', 'Expenditure', 'Price'):
+        assert np.allclose(got[col].astype(float), back[col].astype(float), equal_nan=True)
+    assert not raw['Derivation'].astype('string').str.contains('gallon', na=False).any()
 
 
 @pytest.mark.requires_s3

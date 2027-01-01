@@ -85,6 +85,7 @@ UNRECORDED_UNIT_IS_COUNT: Mapping[str, tuple[str, ...]] = MappingProxyType({
 # ``tests/test_gh2793_ghanalss_gallon_volume.py``.
 GALLON: str = "Gallon"
 GALLON_OF_LIQUID: str = "Gallon (4.54609 litres)"
+GALLON_DERIVATION: str = "GhanaLSS::food_acquired::gallon-stated-litres"
 LIQUID_ITEMS: tuple[str, ...] = (
     "Other Alcoholic Beverages", "Oil (palm)", "Milk (fresh)",
     "Other Beverages", "Other Oils",
@@ -886,9 +887,12 @@ def _stamp_8h_farmgate(fa: pd.DataFrame) -> pd.DataFrame:
     )
     qp = q.to_numpy(dtype=float) * p.to_numpy(dtype=float)
     out["Expenditure"] = pd.array(np.where(both, qp, kept), dtype="Float64")
-    out["Derivation"] = pd.Series(
-        np.where(both, DERIVATION_8H, None), index=out.index, dtype="string"
-    )
+    deriv = np.where(both, DERIVATION_8H, None).astype(object)
+    # GH #2793: the wave scripts add the gallon key to the relabelled rows.
+    gallon = (out.index.get_level_values("u") == GALLON_OF_LIQUID)
+    deriv[gallon & both] = "+".join(sorted((DERIVATION_8H, GALLON_DERIVATION)))
+    deriv[gallon & ~both] = GALLON_DERIVATION
+    out["Derivation"] = pd.Series(deriv, index=out.index, dtype="string")
     return out[["Quantity", "Expenditure", "Price", "Derivation"]]
 
 
@@ -1202,7 +1206,9 @@ def _fa_metrics(fa: pd.DataFrame) -> dict[str, Any]:
     e = pd.to_numeric(fa["Expenditure"], errors="coerce")
     prod = s_vals == "produced"
     stamped = (
-        fa["Derivation"].eq(DERIVATION_8H).fillna(False).to_numpy(dtype=bool)
+        fa["Derivation"].astype("string").str.split("+", regex=False)
+        .map(lambda ks: isinstance(ks, list) and DERIVATION_8H in ks)
+        .to_numpy(dtype=bool)
         if "Derivation" in fa.columns
         else np.zeros(len(fa), dtype=bool)
     )
