@@ -239,6 +239,7 @@ def test_every_released_no_and_every_blank(harvest, sale):
     assert zero[['Unit_sold', 'Condition_sold', 'Quantity_sold_kg']].isna().all(axis=None)
     # No row whose crop was asked and not answered holds anything.
     blank = raw[raw.gate.isna() | (raw.gate.eq(1) & raw.q.isna() & raw.v.isna())]
-    held = set(zip(out.i[out.Sale_gate.notna()], out.production_obs[out.Sale_gate.notna()]))
+    answered = out.Sale_gate.notna() & ~sibling    # a sibling-code No has no line of its own
+    held = set(zip(out.i[answered], out.production_obs[answered]))
     assert len(blank) and not held & set(zip(
         blank.i.map(lambda x: ids.get(x, x)), 'reported:' + harvest.upper() + ':' + blank.native))
