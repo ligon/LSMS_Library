@@ -319,27 +319,24 @@ Data Scheme:
     materialize: make
 
   plot_labor:
-    # Item-level plot labor (GAP 3), cloned from the Niger EHCVM template.
-    # One row per REPORTED labor SOURCE on a plot, from the EHCVM s16a parcel
-    # module (s16a_me_sen2018.dta — the same file plot_features reads).
-    # EHCVM records family vs non-family (hired) only (NO free/exchange
-    # 'other').  The WB .do collapses these to total_labor_days /
-    # total_family_labor_days / total_hired_labor_days / hired_labor_value —
-    # all TRANSFORMATIONS over these rows, never columns here.  EHCVM 2018-19
-    # only.
+    # Item-level plot labor, both waves (GH #2774), from the EHCVM s16a parcel
+    # module, the file plot_features reads.  One row per labor SOURCE with
+    # days or pay recorded on a plot; a plot with neither has no row.
     #
     # GRAIN (t, i, plot_id, source):
-    #   plot   -- "{field_no}_{parcel_no}", aligned with crop_production's
-    #             plot key and plot_features' plot_id.
-    #   source -- 'family' / 'hired' (EHCVM s16a has no 'other' source).
-    #             Small fixed vocabulary assigned in code (no categorical
-    #             table).
-    # COLUMNS (reported): PersonDays -- reported person-days of that source on
-    #   the plot (family = Σ member-day cells across the three phase grids;
-    #   hired = Σ(#workers × days) over the non-family grids — a within-source
-    #   sum of strata, NOT a cross-source rollup).  Wage -- cash PAID to hired
-    #   labor (CFA francs); NaN for family.  v auto-joins from sample().
-    #   units: PersonDays in days; Wage in CFA francs.
+    #   plot_id -- "{field_no}_{parcel_no}", as in crop_production and
+    #              plot_features.
+    #   source  -- 'family' / 'hired', assigned in code.  'hired' is all
+    #              non-family labor: the form has one non-family question and
+    #              does not separate paid labor from mutual aid.
+    # COLUMNS: PersonDays -- family = the members' days summed over the three
+    #   phases; hired = workers x days, summed over worker categories
+    #   and phases (the form asks for category totals; see CONTENTS.org).
+    #   Wage -- the worker categories' pay totals summed (CFA francs), NA for
+    #   family.  A 2021-22 answer of 9,999, pay or family days, is missing and
+    #   so is its total (missing_codes.yml, derivations.yml).
+    #   v auto-joins from sample().  Counts: CONTENTS.org, 2026-12-31
+    #   plot_labor entry.
     index: (t, i, plot_id, source)
     PersonDays: float
     Wage: float

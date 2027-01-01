@@ -1594,14 +1594,63 @@ row, keyed =hh-crop-sale-single-row= (7,675 before #2161; =derivation_inputs= al
 
 ** =plot_inputs=
 
-This wave reads the purchase (=s16bq08=, =s16bq09a=, =s16bq09b=) and the gift (=s16bq05=, =s16bq07a=, =s16bq07b=), each with its own
-unit, as Burkina (#1188).  WAITING: 2018-19's script serves =s16bq05= and =s16bq07a= under =Purchased= and =Quantity_purchased=, the
-same defect, recorded and not changed here, so those two columns mean different things across this country's waves until it is
-corrected.  =350= is not the modal quantity here (82 of 14,704 rows, against 39.5% in 2018-19, see the #1123 entry).
-*38 households have lost their input codes.*  Each has 24 rows carrying 2 distinct =s16bq01= codes, mostly 20, where the other 7,531
-have 24 distinct ones.  Their applied rows collide on the key, 88 rows on 32 keys, and differ in value.  The script writes them as filed and
-core's audited collapse keeps the most complete row of each: 14,704 applied, 14,648 served, a =GrainCollapseWarning= on each read.  The warning covers the collision, not the
-label: those households' 66 served rows are all =Seed=, 53 of them =Autre tubercule=, on input codes the file has lost.
+Both waves read the purchase (=s16bq08=, =s16bq09a=, =s16bq09b=) and the gift
+(=s16bq05=, =s16bq07a=, =s16bq07b=), each with its own unit (#1188).  The 2026-11-13
+entry below resolves the earlier WAITING note on 2018-19.  A quantity of =350=
+occurs on 82 of 14,704 rows here, against 39.5% in 2018-19 (see #1123).
+
+*38 households have lost their input codes.*  In 2021-22 each has only two distinct
+=s16bq01= codes on a 24-line grid.  Another 7,531 have 24 distinct codes.  A further
+5,396 have a single blank line.  Of the 14,704 applied lines, 122 belong to the
+affected households.  On those grids 88 applied lines share 32 keys and 34 are
+singletons.  Core keeps 66 rows for those households plus all 14,582 unaffected rows.
+Core drops 56 rows, including 55 in 31 groups with
+conflicting records and one in a group of identical records. Across
+these groups 51 distinct key-and-payload records disappear and five
+drops remove repeated copies.  The #2214 payment rule below still applies.
+
+The 66 labels all say =Seed=, including 53 =Autre tubercule=.  The archive is
+documented above as v01.  The [[https://microdata.worldbank.org/index.php/catalog/6273][World Bank catalogue]] now lists v02.
+The [[https://microdata.worldbank.org/catalog/6273/variable/F30/V996?name=s16bq01][public 16B.01 frequencies]] agree with the archive across all 28 codes and missing
+answers.  That agreement cannot establish that the files are identical or recover
+the missing identities.  No producer correction assigning codes to these lines was
+found in the World Bank or UEMOA material reviewed.
+
+Under GH #2782, =Input_code_compromised= is a nullable boolean.  The check
+runs on each complete 2021-22 grid before selecting applied lines.  It is
+true on every line of a two-code grid, including all 34 singletons, and
+false on a 24-distinct grid.  Both require 24 positions with valid codes
+and a known household.  Other grids get no verdict.  The field is missing
+on every 2018-19 row: that file lists applied inputs only, so the check cannot be made.
+=Feature()= drops a column that is missing throughout, so it is absent from a =Feature=
+call for 2018-19 alone.
+
+Of these 38 grids, 35 hold an "other, specify" text (=s16bq01_autre=), always on an unused
+line, and in all 35 the code on the other 23 lines is the category of that text (=IGNAME=: 20,
+=riz=: 14).  Hypothesis, not established: the recode of one "other" line was written over the rest.
+
+Keep the labels, quantities and payments as served, and leave these rows out of
+crop-specific prices (maintainer, 2026-12-31).  A false flag clears only this
+test.  No row position, payment or missing flag establishes what crop was
+used.  Côte d'Ivoire has no registered =crop_expenditures= provider.
+
+Without that provider the only route to a price is =crop_expenditures.build= with
+explicit =rules=.  There a row with a True flag gets no =Price= or =Value=
+(=Price_note= says why) and its purchase prices no other row (=pair= is
+=input_code_compromised=).  Expenditure and quantities stay.  A row with no verdict is
+priced like any other; 2021-22 has none.  A Metrology fit made with a flagged household
+is refused when that household is among the rows.  It is not caught when the rows leave
+the household out, when the fit is wrapped in the caller's own function, or when it is
+labelled with another country's name.  So fit on the =complete= lines of
+=view='purchases'=.
+
+=seed_kg= and =nitrogen_kg= price nothing and still go by the served label: 33 of the
+2,109 households with =Seed_kg= are flagged, 10,575 of 2,279,123 kg.
+
+Of the 9,077 returned payments (CFA 600,158,765), the affected grids account
+for 39 (CFA 1,324,000).  The previous row choice already discarded 16
+payments (CFA 490,500) on the affected grids.  Reporting the flag changes
+neither the selected row nor the amount.
 
 ** =plot_features=
 

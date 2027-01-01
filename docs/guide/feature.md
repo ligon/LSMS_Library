@@ -721,14 +721,20 @@ areas = x.groupby(
 
 `nunique()` counts distinct nonmissing labels. `dropna=False` keeps
 rows with missing area fields in `areas`. For a selection without a
-`District` column, leave it out of the grouping. Some surveys supply
-a separate local field. For example, two of Azerbaijan’s recorded
-`Rayon` labels occur in multiple economic zones.
+`District` column, leave it out of the grouping.
+
+`District` is the first level below `Region` that is served. Its
+administrative rank differs by country. It is a county in Liberia, a
+woreda in EthiopiaRHS, a rayon in Azerbaijan, a state in Nigeria and a
+province in Burkina Faso. When pooling countries, group it with `Region`. For
+example, Azerbaijan's district codes 20 and 57 each occur in two economic
+zones.
 
 ```python
-rayons = x.xs("Azerbaijan", level="country").groupby(
-    ["t", "Region", "Rayon"], observed=True, dropna=False
+districts = x.xs("Azerbaijan", level="country").groupby(
+    ["t", "Region", "District"], observed=True, dropna=False
 ).size()
+assert len(districts) == 70   # 68 codes, two of them in two zones
 ```
 
 | Country and wave | Source for `cluster_features.Region` | What the groups mean |
@@ -738,7 +744,7 @@ rayons = x.xs("Azerbaijan", level="country").groupby(
 | Albania, 2002 and 2003 | `m0_q1a` in 2002, roster `STRATUM` in 2003 | 36 district codes in 2002. All 16 stratum codes in 2003 also occur as district codes in 2002. |
 | Albania, 2004 and 2005 | The original 2002 sampling unit in 2004, `m0_stratum` in 2005 | 36 district names in 2004, even for households that moved. Four survey strata in 2005. |
 | Timor-Leste, 2001 and 2007–08 | `region` in `WEIGHT.DTA` and `basicvars.dta`, respectively | C, E and W in 2001. R1 through R5 in 2007–08. The 300 cluster rows in each wave do not establish a link between the two regional classifications. |
-| Azerbaijan, 1995 | `PP.dta`, `zone` | Eight economic zones and 68 `Rayon` labels from `raion`. Keep both fields. |
+| Azerbaijan, 1995 | `PP.dta`, `zone` | Eight economic zones. `District` holds 68 rayon codes from `raion`. Keep both fields. |
 | India, 1997–98 | `PSULIST.DTA`, `state` | Two states. The cluster table supplies no urban or rural indicator. |
 
 Counting nonmissing `Rural` values within each region and then counting
@@ -963,13 +969,13 @@ info = rows.attrs["sampling"]["Albania"]["2003"]["geography"]
 assert info["cluster_features"]["Region"] == region
 assert info["cluster_features"]["District"]["coverage"] == "absent"
 
-areas = [field for field in ("Region", "District", "Rayon") if field in rows]
+areas = ["Region", "District"]
 counts = rows.groupby(["country", "t", *areas], observed=True, dropna=False).size()
 assert counts.sum() == len(rows)
 ```
 
-These are counts of rows by reported label. In Azerbaijan, some
-`Rayon` codes occur in more than one economic zone. The record gives
+These are counts of rows by reported label. In Azerbaijan, two
+`District` codes occur in more than one economic zone. The record gives
 `parents: [Region]` so that you can keep those zones separate. An empty
 list means the label needs no additional grouping field within that
 country and wave. If a required parent is unavailable, record
@@ -1005,8 +1011,10 @@ continuity.
 
 To add an entry, put `geography` under the existing wave in
 `_/sampling.yml`. Record both `Region` and `District` under
-`cluster_features`, including absent columns. Keep `Rayon`, `Woreda`,
-`County` and `Ecological_zone` under their own names where served.
+`cluster_features`, including absent columns. A survey's own name for
+the level, such as county, woreda or rayon, goes in `level` and `meaning`.
+The column itself is `District`. GhanaLSS also has a record for its
+`Ecological_zone`.
 Each field needs its own
 `source_type`, `confidence` and `locator`. Give populated fields a
 `level`, `meaning`, `source`, `parents` and `comparability`. Name the file
@@ -1249,3 +1257,39 @@ days.xs('Malawi', level='country')         # Malawi's own totals
   Do the same to use a refused function on one country.
 
 `tests/test_pooled_country_transforms.py` classifies every public function of these modules.
+
+### Where Guinea-Bissau's food conversions come from
+
+The 2021–22 release rounds food quantities. Reports carrying
+`Guinea-Bissau::food_acquired::s07b-quantities-rounded-to-even` keep their
+released answers. The food ladder excludes them when estimating weights
+from prices. A reported weight or stated conversion still takes priority.
+For the remaining reports, the ladder can use 2018–19 prices.
+
+```python
+import lsms_library as ll
+
+gb = ll.Country("Guinea-Bissau")
+amounts = gb.food_quantities(units="kgs", waves=["2021-22"])
+rounded = amounts.attrs["kg_factor_evidence"]["rounded"]
+print(rounded["positive_reports"], rounded["direct"], rounded["borrowed_from"])
+# 129384 11856 {'2018-19': 87904}
+```
+
+The counts describe input reports before grouping. `rows_excluded` and
+`priced_rows_excluded` cover the full fit. `eligible_price_waves` lists
+waves with eligible prices, including those that could fail a support
+test. `direct`, `inferred` and `without_factor` partition the positive
+rounded reports in the requested waves. `borrowed_from` counts inferred
+conversions only when the prices could have come from just one other
+wave in the same country. Such a conversion is an estimate. The remaining
+29,624 positive reports keep their original units in `amounts`. To sum
+kilograms, select `amounts.xs("kg", level="u")` first.
+
+The same record accompanies `food_prices(units="kgvalue")` and the
+single-country `Feature` results. A multi-country `Feature` of these
+derived tables can lose `kg_factor_evidence` during concatenation. To
+inspect each country's fit, call `Country` separately. For row-level
+`KgFactorSource`, use `ll.transformations.food_kg_factors` on all waves
+of `food_acquired` with the original `Derivation` column. The direct
+transform uses only the declarations and waves you supply.

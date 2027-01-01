@@ -530,6 +530,14 @@ MINTED_UNIT_SPELLINGS = {
         'and visit. The original Kg code remains in derivation_inputs. '
         'Niger/_/categorical_mapping.org maps CS07 gramme and Gramme to '
         'Gramme (0.001 kg). See Niger/_/CONTENTS.org, GH #2335.'),
+    ('Niger/_/niger.py', 'Kg'): (
+        'derive_cs07_tiya_weights, GH #2636: the 2014-15 visit-2 cereal quotes '
+        'other than maize, whose printed number is read as kilograms. Replaces '
+        "the file's own Gramme label, kept in u_native, with a registered "
+        'Derivation key. A reading of a recorded answer, not a missing unit.'),
+    ('Niger/_/niger.py', 'Tiya'): (
+        'The same GH #2636 function, for the visit-2 maize quotes: the printed '
+        'number is a whole bowl. u_native keeps the Gramme label.'),
     ('Nigeria/2012-13/_/individual_unit_values.py', 'None'): (
         'Orphan script: individual_unit_values is in no data_scheme.yml or '
         'Makefile, so nothing served reads it.'),

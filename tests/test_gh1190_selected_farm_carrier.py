@@ -472,12 +472,13 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         'inputs_partial_sum_hours': 'wave',
         # #2775. The raw gate and pair counts and the common price test.
         '_sale_amount': 'column',
-        '_crop_2024_positive_sales': 'frame, qty, value, flag, error',
+        '_crop_2024_reported_sales': 'frame, qty, value, flag, error',
         '_sale_line_counts': 'quantity, value, gate',
         '_sale_labels': 'out',
         '_group_sales': 'frame',
         '_sale_pieces': 'sale',
         '_sale_log_price': 'frame',
+        '_serve_no_sales': 'harv, sale_pieces',
     }
     error, = [node for node in new.body if isinstance(node, ast.ClassDef)
               and node.name == 'RefreshCoverGenerationError']

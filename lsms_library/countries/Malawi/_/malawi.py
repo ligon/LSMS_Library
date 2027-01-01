@@ -3174,6 +3174,39 @@ def _sold_answers(frame):
             | pd.to_numeric(frame['Value_sold'], errors='coerce').astype('float64').gt(0))
 
 
+def _serve_no_sales(harv, sale_pieces):
+    """Show an unambiguous No on every harvest row of its household, crop and season.
+
+    Ruling of 2026-12-31 (GH #2775). A household that sold none of a crop sold
+    none from any plot and in any unit, so the zero needs neither the unit match
+    of GH #824, which exists to keep ``Value_sold / Quantity_sold`` a price in
+    the row's own unit, nor an allocation between plots. Module I answers for
+    the rainy harvest (G) and Module Q for the tree crops (P), told apart by
+    ``perennial``. All lines of the household, crop code and module must say No
+    and record no amount. A Yes, a missing answer or an amount on any of them
+    leaves the rows as the ladder left them.
+
+    Runs after the ladder, so no real sale's placement can move, and fills only
+    rows on which the ladder put no report. The row claims no unit, state or
+    derivation key. ``Sale_gate = no`` with ``Sale_coverage = blank`` marks it.
+    """
+    lines = _sale_pieces(list(sale_pieces))
+    lines = lines[lines['i'].notna() & lines['_crop_code'].notna()]
+    key = ['i', '_crop_code', 'perennial']
+    lines = lines.assign(perennial=lines['_from_module_q'].astype(bool))
+    n = lines.groupby(key, as_index=False)[_SALE_COUNTS].sum()
+    silent = ~n[[c for c in _SALE_COUNTS if c not in ('_sale_no', '_sale_blank')]].gt(0).any(axis=1)
+    no = n.loc[silent & n['_sale_no'].gt(0), key]
+    types = {'i': 'string', '_crop_code': 'Int64', 'perennial': 'boolean'}
+    said_no = harv[key].astype(types).merge(
+        no.astype(types), on=key, how='left', indicator=True, validate='m:1')['_merge'].eq('both')
+    at = said_no.to_numpy() & harv['Sale_gate'].isna().to_numpy()
+    harv = harv.copy()
+    harv.loc[at, ['Quantity_sold', 'Value_sold']] = 0.
+    harv.loc[at, 'Sale_gate'], harv.loc[at, 'Sale_coverage'] = 'no', 'blank'
+    return harv
+
+
 def _production_obs_of_sale(sale):
     """``reported:<I|Q>:<code>`` of a sale's own record; a repeat is told apart.
 
@@ -3460,6 +3493,9 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     sale. The #1457 sole-row placement can use a different ``Unit_sold``
     from the harvest's ``u``. Only an affirmative report with complete
     coverage and positive totals supports a unit price.
+
+    A crop the household says it did not sell shows zero sold on every harvest
+    row, whatever the unit and the number of plots (:func:`_serve_no_sales`).
     """
     # GH #856: how many OTHER (SPECIFY) unit rows each block recovered to a
     # coded unit from its own specify text, summed over the wave's pieces.
@@ -3545,6 +3581,8 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
         harv.loc[retain, 'crop'] = harv.loc[retain, '_crop_code'].astype('string')
         harv.loc[retain, ['Quantity_sold', 'Value_sold', 'Unit_sold',
                           'Condition_sold', 'Sale_gate', 'Sale_coverage', '_branch']] = pd.NA
+    if sale_pieces:
+        harv = _serve_no_sales(harv, sale_pieces)
 
     # GH #637 defect A: keep each native crop coordinate instead of final
     # sum/first across codes sharing a preferred label. Same-code/unit/state
@@ -3808,29 +3846,39 @@ def _crop_2024_perennial_harvest(frame, cropcol, half, condition_labels=None):
     return harvest
 
 
-def _crop_2024_positive_sales(frame, qty, value, flag, error):
-    """Both modern modules require an affirmative gate on each positive report."""
+def _crop_2024_reported_sales(frame, qty, value, flag, error):
+    """Module I / Q lines that report a sale or say explicitly that there was none.
+
+    A positive amount needs an affirmative gate. An explicit No is kept
+    for :func:`_serve_no_sales`, as in the four earlier waves (GH #2775). A line
+    with neither (a blank gate, or Yes with no positive amount) is not served.
+    """
     from lsms_library._sale_evidence import _amount
 
-    positive = (_sale_amount(frame[qty]).gt(0) | _sale_amount(frame[value]).gt(0))
-    frame = frame.loc[positive.fillna(False)]
-    if not (_amount(frame[flag]) == 1).all():
+    positive = (_sale_amount(frame[qty]).gt(0) | _sale_amount(frame[value]).gt(0)).fillna(False)
+    gate = _amount(frame[flag])
+    if not (gate[positive.to_numpy(dtype=bool)] == 1).all():
         raise ValueError(error)
-    return frame
+    return frame.loc[positive.to_numpy(dtype=bool) | (gate == 2)]
 
 
 def _crop_2024_perennial_sales(frame, id_field, half):
-    """Return Q sale groups and the same admitted lines at their native grain."""
+    """Return Q sale groups and the same admitted lines at their native grain.
+
+    An explicit No without a crop code names no crop (117 cross-section lines),
+    so it is left out, as ``_sale_block`` leaves it out in the earlier waves.
+    """
     source = f'Malawi 2024-25 Module Q ({half})'
     flag, qty, unit, cond, value = _SALE_RAW_VARS['Q']
     text = 'ag_q02b_oth'
     names = [*_SALE_RAW_VARS['Q'], text]
     _crop_2024_require_columns(frame, ('crop_code', *names), source)
-    frame = _crop_2024_positive_sales(
+    frame = _crop_2024_reported_sales(
         frame, qty, value, flag, f'{source} has a positive record without Sale Yes')
+    frame = frame.loc[frame['crop_code'].notna() | frame[flag].eq(1)]
     native = _crop_2024_ids(frame, 'crop_code')
     if native.isna().any() or frame.assign(_native_crop=native).duplicated(['hhid', '_native_crop']).any():
-        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has a missing or repeated positive sale key')
+        raise ValueError(f'Malawi 2024-25 Module Q ({half}) has a missing or repeated sale key')
     crop, code = _crop_codes(frame['crop_code'], perennial=True)
     if crop.isna().any() or frame.assign(_normalized_crop=code).duplicated(['hhid', '_normalized_crop']).any():
         raise ValueError(f'Malawi 2024-25 Module Q ({half}) has an unlabelled or nonunique normalized crop')

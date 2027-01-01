@@ -510,8 +510,8 @@ def test_genuinely_blank_perennial_units_keep_the_named_wildcard(modern_crop, pe
 @pytest.mark.parametrize(('case', 'error'), [
     ('p-code', 'harvest amount without a crop code'),
     ('p-unmapped', 'unlabelled harvest record'),
-    ('q-code', 'missing or repeated positive sale key'),
-    ('q-duplicate', 'missing or repeated positive sale key'),
+    ('q-code', 'missing or repeated sale key'),
+    ('q-duplicate', 'missing or repeated sale key'),
     ('q-alias', 'unlabelled or nonunique normalized crop'),
     ('q-route', 'positive record without Sale Yes'),
 ])

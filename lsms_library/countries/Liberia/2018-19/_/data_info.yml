@@ -34,7 +34,9 @@ cluster_features:
     myvars:
         Region: region
         Rural: locality
-        County: county_code
+        # The county, the level below Region here. The file's own
+        # district_code is a level lower and is not served (GH #2842).
+        District: county_code
 
 sample:
     file:

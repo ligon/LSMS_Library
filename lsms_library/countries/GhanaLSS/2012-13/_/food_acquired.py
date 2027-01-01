@@ -7,7 +7,7 @@ Emits index (t, i, j, u, s, visit) with columns [Quantity, Expenditure, Price].
   2012-13 purchases are VALUE-ONLY (no quantity, no unit): per the food-acquired
   skill's LCU convention we emit u='Value', Expenditure=value, Quantity=Expenditure.
   No physical quantity is fabricated (Phase-3 price-imputation is out of scope).
-- s='produced' from sec8h (food label = foodcd, decoded via harmonize_food Label_8h).
+- s='produced' from sec8h (food code = foodcd, decoded via harmonize_food Code_8h).
   Produced rows carry a real Quantity (s8hq3..s8hq8 = the 2nd..7th visits), a
   real unit u (s8hq9), and a farmgate Price (s8hq10).  Expenditure is
   DERIVED as Quantity * Price (key 8h-farmgate) -- no total is recorded.
@@ -34,8 +34,8 @@ sys.path.append('../../_')
 # first hit, local_tools.py:1556).  `countries/_/` does not exist today, so the
 # rung currently resolves to nothing; it is reserved, not dead.
 sys.path.append('../../../_/')
-from ghanalss import (derive_produced_farmgate_value, to_country_food_labels,
-                      unrecorded_unit_to_count)
+from ghanalss import (decode_food_codes, derive_produced_farmgate_value,
+                      to_country_food_labels, unrecorded_unit_to_count)
 from lsms_library.local_tools import (get_categorical_mapping, df_data_grabber,
                                        format_id, _to_numeric, to_parquet,
                                        get_dataframe, df_from_orgfile)
@@ -45,13 +45,21 @@ w = '2012-13'
 
 # Food-item harmonization.
 # Purchases (sec9b) carry NUMERIC food codes (freqcd) -> map via Code_9b.
-# Produced (sec8h) carries TEXT food labels (foodcd) -> map via Label_8h.
 purchase_food = get_categorical_mapping(tablename='harmonize_food',
                                         idxvars={'Code': ('Code_9b', format_id)},
                                         **{'Label': 'Preferred Label'})
-produced_food = get_categorical_mapping(tablename='harmonize_food',
-                                        idxvars={'Code': 'Label_8h'},
-                                        **{'Label': 'Preferred Label'})
+# Section 8H foodcd is numeric. Some Stata spellings differ from Label_8h
+# even on the same key (GH #2793, CONTENTS.org Trap 8). The table also
+# contains purchase-only rows with a blank Code_8h.
+food_8h = df_from_orgfile('./categorical_mapping.org', name='harmonize_food')
+food_8h = food_8h.dropna(subset=['Code_8h'])
+codes = pd.to_numeric(food_8h['Code_8h'], errors='coerce')
+labels = food_8h['Preferred Label']
+if (codes.empty or codes.isna().any() or not codes.mod(1).eq(0).all()
+        or not codes.is_unique
+        or labels.astype('string').fillna('').str.strip().eq('').any()):
+    raise ValueError('GLSS6 requires unique integer Code_8h keys with preferred labels')
+produced_food = dict(zip(codes, labels))
 
 ############################################################
 # Purchases  (s = 'purchased')  -- value only, u = 'Value'
@@ -89,12 +97,15 @@ purch['Price'] = np.nan
 ############################################################
 # Home produced  (s = 'produced')  -- real Quantity, u, Price
 ############################################################
-prod = get_dataframe('../Data/PARTB/sec8h.dta', convert_categoricals=True)
-# keep only households that consumed own-produced food in the past 12 months
-prod = prod[prod['s8hq1'] == 'yes'].copy()
-
-prod['j'] = prod['foodcd'].map(produced_food)
-prod = prod[(prod['j'] != '') & prod['j'].notna()]
+# Keep foodcd numeric. Decode the same labelled screener and unit as before
+# from the Stata dictionaries, including the label on unit code zero.
+prod = get_dataframe('../Data/PARTB/sec8h.dta', convert_categoricals=False)
+cats = get_dataframe('../Data/PARTB/sec8h.dta', categories_only=True)
+if 'yes' not in cats['s8hq1'].values():
+    raise ValueError('GLSS6 s8hq1 dictionary lacks the affirmative label')
+prod = prod[prod['s8hq1'].map(cats['s8hq1']) == 'yes'].copy()
+prod['s8hq9'] = prod['s8hq9'].replace(cats['s8hq9'])
+prod['j'] = decode_food_codes(prod['foodcd'], produced_food, '2012-13 Code_8h')
 
 prod = prod.rename(columns={'hid': 'i', 's8hq9': 'u', 's8hq10': 'Price'})
 # Source question numbers are NOT visit numbers.  This wave's own Stata

@@ -62,11 +62,13 @@ def _linked_ids():
 
 
 def sample(df):
-    """Stamp the stratum and any roster link. Only native links keep the proxy.
+    """Stamp the stratum and any roster link. Every linked household has a panel_weight.
 
-    The survey supplies a cross-sectional poids, with different weights for
-    Panel and Non panel in mixed clusters. The 2026-12-31 ruling leaves
-    panel_weight missing on the Non panel continuations (GH #1738).
+    The survey ships no longitudinal weight, so panel_weight is the cross-sectional
+    poids of each household linked to 2018-19, flagged Panel or not, as in Senegal,
+    Niger, Mali and Togo (ruling 2026-12-31, GH #1738, replacing that day's NA for the
+    45 Non panel continuations). In a cluster with both, the Non panel poids has a
+    median of 2.18 times the Panel one.
     """
     out = _stamp_region_milieu_stratum(df, 'Benin')
     ids = pd.Index(out.index.get_level_values('i') if 'i' in out.index.names else out['i'])
@@ -79,7 +81,7 @@ def sample(df):
     derived = linked & flag.eq('Non panel')
     out.loc[derived, 'Derivation'] = out.loc[derived, 'Derivation'].map(
         lambda key: _union_keys([key, GROUP_A_KEY]))
-    out['panel_weight'] = out['panel_weight'].where(linked & flag.eq('Panel'))
+    out['panel_weight'] = out['panel_weight'].where(linked)
     return out
 
 
@@ -527,6 +529,73 @@ def dispositions(records):
     if CODED_OPERAND in records.columns:
         out[CODED_OPERAND] = records[CODED_OPERAND].to_numpy(dtype=bool)
     return out
+
+
+def crop_rows(path, extra=None):
+    '''The served crop rows before kilograms, and the number of s16c lines behind them.
+
+    s16c's harvest lines, each s16d sale on one row, and the harvest from the dispositions
+    (the docstring of crop_production.py says why).  `path` is s16c's, and
+    `extra(labels, codes)` returns further columns of its lines, read by label and by code.
+    '''
+    from lsms_library.ehcvm import (derive_hh_crop_harvest_total, derive_hh_crop_sale_attachment,
+                                    is_crop_sale, stamp_harvest_to_date)
+    labels = tools.get_dataframe(path, convert_categoricals=True)
+    codes = tools.get_dataframe(path, convert_categoricals=False)
+    keep = codes['s16cq04'].notna().values
+    labels, codes = labels[keep], codes[keep]
+    assert not codes[['s16cq02', 's16cq03']].isna().any(axis=None), 'a crop row with no plot'
+    harvest = pd.DataFrame({
+        'i': household_ids(codes).astype('string').values,
+        'plot_id': plot_ids(codes, 's16cq02', 's16cq03').values,
+        'crop': crop_labels(codes['s16cq04']).values,
+        'u': unit_labels(labels['s16cq16b']).values,
+        'Quantity': pd.to_numeric(codes['s16cq16a'], errors='coerce').values,
+        'intercropped': labels['s16cq07'].astype('string').str.strip().map(
+            {'Association de cultures': True, 'Pure': False}).astype('boolean').values,
+        'finished': labels['s16cq11'].astype('string').values,
+        **(extra(labels, codes) if extra else {}),
+    })
+
+    records = sale_records('2021-22')
+    sold = records[is_crop_sale(records['s16dq05a'], records['s16dq06'])]
+    sales = pd.DataFrame({
+        'i': sold['i'].values,
+        'crop': sold['crop'].values,
+        'Quantity_sold': pd.to_numeric(sold['s16dq05a'], errors='coerce').values,
+        'Unit_sold': unit_labels(sold['s16dq05b']).values,
+        'Value_sold': pd.to_numeric(sold['s16dq06'], errors='coerce').values,
+    })
+
+    df = derive_hh_crop_sale_attachment(harvest, sales, KEY_HH_CROP_SALE)
+    recorded = pd.to_numeric(df['Quantity'], errors='coerce').astype('float64').sum()
+    df = stamp_harvest_to_date(df, KEY_HARVEST_TO_DATE)
+    df = derive_hh_crop_harvest_total(df, dispositions(records), KEY_HARVEST_DISPOSITIONS)
+    df = df.drop(columns='finished')
+
+    # Conservation: every sale is on exactly one served row, unchanged, and no harvest moved.
+    on_a_row = df[df['Quantity_sold'].notna() | df['Value_sold'].notna()]
+    assert len(on_a_row) == len(sales), 'crop_production 2021-22: a sale moved or doubled'
+    assert on_a_row['Value_sold'].sum() == sales['Value_sold'].sum()
+    assert on_a_row['Quantity_sold'].sum() == sales['Quantity_sold'].sum()
+    derived = df['Derivation'].astype('string').str.contains(
+        'harvest-from-dispositions', regex=False).fillna(False)
+    assert df.loc[~derived, 'Quantity'].sum() == recorded, (
+        'crop_production 2021-22: a recorded harvest moved')
+    return df, len(harvest)
+
+
+def harvest_unit_rows(data):
+    '''`crop_rows` with the answers GH #2767's rule reads, for `benin.inputs_*`;
+    `data` is the wave's Data directory.'''
+    from lsms_library.ehcvm import DISPOSITIONS
+    of_line = ['s16cq02', 's16cq03', 's16cq04', 's16cq16a', 's16cq16b']
+    of_crop = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab'] + ['s16dq05c', 's16dq06']
+    rows, _ = crop_rows(f'{data}/s16c_me_ben2021.dta',
+                        lambda labels, codes: {name: labels[name].values for name in of_line})
+    records = sale_records('2021-22')[['i', 'crop'] + of_crop]
+    rows = rows.merge(records, on=['i', 'crop'], how='left', validate='many_to_one')
+    return rows, of_line + of_crop
 
 
 def inputs_hh_crop_sale(wave):

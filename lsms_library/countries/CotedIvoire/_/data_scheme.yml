@@ -303,10 +303,8 @@ Data Scheme:
     Unit_purchased:
       type: str
       optional: true
-    # GH #2214: s16bq09c, the CFA paid for the quantity bought; monetary
-    # (`currency._DEFAULT_MONETARY`).  Served as recorded except on 16 pinned
-    # lines (maintainer, 2026-12-24), registered derivations that stamp
-    # `Derivation`: _/derivations.yml, _/cotedivoire.py.
+    # GH #2214. The CFA paid for the quantity bought (s16bq09c).
+    # Reviewed payment corrections carry keys in Derivation. See _/derivations.yml.
     Value_purchased:
       type: float
       optional: true
@@ -318,6 +316,10 @@ Data Scheme:
       optional: true
     Unit_received_as_gift:
       type: str
+      optional: true
+    # GH #2782. Household grid check before the 2021-22 application gate.
+    Input_code_compromised:
+      type: bool
       optional: true
     materialize: make
 

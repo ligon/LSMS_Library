@@ -147,3 +147,79 @@ decisions:
         locator: "Senegal 2021-22 s16dq05c has 32 answers of 9999, plus one 999999 accounting for a quarter of the raw kg sum. Three sales report 9999 on quantity, value and kg together."
       - kind: documentation
         locator: "Senegal/_/CONTENTS.org, 2021-22 crop production (GH #2747)"
+
+  # GH #2774 (maintainer ruling 2026-12-31): a pay total of exactly 9,999 for
+  # non-family plot labour is missing in 2021-22.  CONTENTS.org, plot_labor entry.
+  # So is the one family answer of 9,999 days.
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq37b_1
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 2021-22 family answer of 9,999 days (household 70006, plot 1_3) is missing, with the original kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 1 cell of s16aq37b_1; every other 2021-22 family day answer in 16A.33 / 35 / 37 is 90 or less"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq39c_1
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 9 of the 35 cells (s16aq39c_1); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq41c_1
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 10 of the 35 cells (s16aq41c_1); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq43c_1
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 13 of the 35 cells (s16aq43c_1); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq43c_2
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 1 of the 35 cells (s16aq43c_2); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq43c_3
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 2 of the 35 cells (s16aq43c_3); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"

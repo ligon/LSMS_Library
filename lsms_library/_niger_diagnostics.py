@@ -6,8 +6,7 @@ codes, quantities, prices, parcel assignments, or shares.
 Part A (GH #2636) — ECVMA 2014–15 CS07 full-tiya cereal sub-100g review:
   - ``screen_full_tiya_cereal_grams`` / ``flag_sub_100g_full_tiya_cereals``
   - ``full_tiya_cereal_lookup`` (median within variety, then across varieties
-    at each ``(t, v, food, visit)``; ``min_quantity_g=None`` preserves all
-    native served readings; passing ``min_quantity_g=100.0`` is review-only)
+    at each ``(t, v, food, visit)``, using the reviewed metric evidence)
   - ``compare_full_tiya_withholding`` (quantifies removed/changed cells and
     largest absolute log price-per-kg shift when withholding sub-100g slots)
   - ``inspect_cs07_neighbor_slots`` (examines all three shared-unit slots on
@@ -32,6 +31,9 @@ import numpy as np
 import pandas as pd
 
 from lsms_library import ehcvm_plantings
+from lsms_library.countries.Niger._.niger import (
+    CS07_TIYA_BOWL, CS07_TIYA_CEREALS, CS07_TIYA_KG, CS07_TIYA_WITHHELD,
+)
 from lsms_library.local_tools import format_id, get_dataframe
 from lsms_library.paths import countries_root
 
@@ -41,13 +43,7 @@ from lsms_library.paths import countries_root
 
 #: Five CS07 full-tiya varieties of maize, millet, and sorghum, mapped to their
 #: canonical Preferred Label food name (``harmonize_food``).
-FULL_TIYA_CEREAL_VARIETIES: dict[str, str] = {
-    '7013': 'Maïs en grain',
-    '7014': 'Maïs en grain',
-    '7022': 'Mil',
-    '7053': 'Sorgho',
-    '7054': 'Sorgho',
-}
+FULL_TIYA_CEREAL_VARIETIES: dict[str, str] = CS07_TIYA_CEREALS.copy()
 
 #: Review-only gram screen threshold from GH #2636 (never mutates served data).
 DEFAULT_SUB_GRAM_THRESHOLD: float = 100.0
@@ -81,8 +77,10 @@ _CS07_RAW_SOURCES = {
 
 
 def _normalize_community_prices(frame: pd.DataFrame, *, waves=None) -> pd.DataFrame:
-    """Return a reset copy with standard string/numeric columns for screening."""
+    """Normalize Niger alone. A bare wave string names one wave."""
     df = frame.reset_index().copy()
+    if 'country' in df and not df['country'].eq('Niger').fillna(False).all():
+        raise ValueError('Pass Niger community prices alone to the CS07 diagnostics.')
     required = {'v', 'u', 'variety', 'visit', 'Price', 'Quantity'}
     missing = required - set(df.columns)
     if missing:
@@ -92,7 +90,7 @@ def _normalize_community_prices(frame: pd.DataFrame, *, waves=None) -> pd.DataFr
     if 'obs' not in df.columns:
         df['obs'] = pd.Series(range(1, len(df) + 1), index=df.index, dtype='Int64')
     if waves is not None:
-        wave_set = {str(w) for w in waves}
+        wave_set = {waves} if isinstance(waves, str) else {str(w) for w in waves}
         df = df[df['t'].astype(str).isin(wave_set)].copy()
     df['t'] = df['t'].astype('string')
     df['v'] = df['v'].astype('string')
@@ -101,7 +99,56 @@ def _normalize_community_prices(frame: pd.DataFrame, *, waves=None) -> pd.DataFr
     df['visit'] = pd.to_numeric(df['visit'], errors='coerce').astype('Int64')
     df['Price'] = pd.to_numeric(df['Price'], errors='coerce').astype('Float64')
     df['Quantity'] = pd.to_numeric(df['Quantity'], errors='coerce').astype('Float64')
+    _validate_tiya_basis(df.loc[df['t'].eq('2014-15')])
     return df
+
+
+def _tiya_review(df, *keys):
+    """A small reading alone is never evidence of review."""
+    if 'Derivation' not in df:
+        return pd.Series(False, index=df.index)
+    return (df['t'].eq('2014-15') & df['Derivation'].isin(keys)).fillna(False)
+
+
+def _validate_tiya_basis(df):
+    """Accept historical data and complete reviewed rows, including native replays.
+
+    Losing the tag on a restored bowl or withheld quantity would turn it
+    back into grams. Losing the recorded basis would hide it on the screen.
+    The #2335 corrections use a different key and carry no #2636 evidence.
+    """
+    kg = _tiya_review(df, CS07_TIYA_KG)
+    bowl = _tiya_review(df, CS07_TIYA_BOWL)
+    withheld = _tiya_review(df, CS07_TIYA_WITHHELD)
+    unit = kg | bowl
+    message = 'Keep the #2636 Derivation and its matching u_native or Quantity_native.'
+    for column, expected in (('u_native', unit), ('Quantity_native', withheld)):
+        if column not in df:
+            if expected.any():
+                raise ValueError(message)
+        elif not df[column].notna().eq(expected).all():
+            raise ValueError(message)
+    if not (unit | withheld).any():
+        return
+    # The screen restores Gramme and the recorded quantity. Both it and
+    # the served table must retain the original evidence on the same rows.
+    food = df['variety'].map(FULL_TIYA_CEREAL_VARIETIES)
+    if unit.any():
+        valid = (df['u_native'].eq('Gramme') & df['visit'].eq(2) & (
+            (kg & df['u'].isin(['Kg', 'Gramme']) & df['Quantity'].eq(3)
+             & food.isin(['Mil', 'Sorgho']))
+            | (bowl & df['u'].isin(['Tiya', 'Gramme']) & df['Quantity'].eq(1)
+               & food.eq('Maïs en grain'))
+        ))
+        if not valid.loc[unit].fillna(False).all():
+            raise ValueError(message)
+    if withheld.any():
+        recorded = pd.to_numeric(df['Quantity_native'], errors='coerce')
+        valid = (df['visit'].eq(1) & food.eq('Mil') & df['u'].eq('Gramme')
+                 & recorded.gt(0) & recorded.lt(DEFAULT_SUB_GRAM_THRESHOLD)
+                 & (df['Quantity'].isna() | df['Quantity'].eq(recorded)))
+        if not valid.loc[withheld].fillna(False).all():
+            raise ValueError(message)
 
 
 def screen_full_tiya_cereal_grams(
@@ -110,7 +157,12 @@ def screen_full_tiya_cereal_grams(
     threshold_g: float = DEFAULT_SUB_GRAM_THRESHOLD,
     waves=('2014-15',),
 ) -> pd.DataFrame:
-    """Screen positive gram-coded full-tiya cereal quotes without mutating data.
+    """Screen the original positive gram-coded quotes without mutating data.
+
+    Restore the recorded basis for #2636. These readings and their implied
+    prices reproduce the native diagnostic only. Use ``full_tiya_cereal_lookup``
+    for prices based on reviewed weights. Pass Niger alone and retain
+    ``Derivation``, ``u_native`` and ``Quantity_native`` where populated.
 
     Returns one row per positive ``(Price > 0, Quantity > 0)`` ``Gramme``
     observation among the five full-tiya maize/millet/sorghum varieties
@@ -121,13 +173,25 @@ def screen_full_tiya_cereal_grams(
     - ``sub_threshold_gram``: ``True`` when ``Quantity < threshold_g`` (review
       flag only);
     - ``sibling_slots_n`` / ``sibling_max_g``: count and max gram weight across
-      all positive gram slots of the same ``(t, v, variety, visit)`` record;
+      all positive gram slots at ``(t, v, variety, visit)``. This historical
+      comparison pools questionnaires where #2335 retained two forms.
+      Use ``inspect_cs07_neighbor_slots`` for the other slots on one row.
     - ``same_site_cereal_median_g``: median gram weight across full-tiya cereal
       slots with ``Quantity >= threshold_g`` in the same ``(t, v, visit)``.
     """
-    if threshold_g <= 0:
-        raise ValueError('threshold_g must be positive')
+    if not np.isfinite(threshold_g) or threshold_g <= 0:
+        raise ValueError('threshold_g must be finite and positive')
     df = _normalize_community_prices(community_prices, waves=waves)
+    unit = _tiya_review(df, CS07_TIYA_KG, CS07_TIYA_BOWL)
+    withheld = _tiya_review(df, CS07_TIYA_WITHHELD)
+    if unit.any():
+        df.loc[unit, 'u'] = df.loc[unit, 'u_native']
+    if withheld.any():
+        df.loc[withheld, 'Quantity'] = df.loc[withheld, 'Quantity_native']
+    return _screen_tiya_grams(df, threshold_g)
+
+
+def _screen_tiya_grams(df, threshold_g):
     keep = (
         df['v'].notna()
         & df['v'].astype('string').str.strip().ne('')
@@ -190,24 +254,39 @@ def full_tiya_cereal_lookup(
 ) -> pd.DataFrame:
     """Rebuild full-tiya cereal medians within variety, then across varieties.
 
-    By default (``min_quantity_g=None``), every positive gram-coded reading is
-    preserved as served. Passing ``min_quantity_g=100.0`` applies the opt-in
-    review screen from GH #2636 (optionally limited to specific visits when
-    called from ``compare_full_tiya_withholding``).
+    Include ordinary positive gram readings and the reviewed kilograms.
+    A bowl without a weight and a quote with an unresolved weight cannot
+    contribute a price per kg. The optional threshold applies to the
+    effective mass in grams. Use ``compare_full_tiya_withholding`` to
+    reproduce the comparison on the original readings. Pass Niger alone.
+    Keep the review keys and original basis on served or screened rows.
+    A frame stripped of all review evidence looks like historical data.
 
     Returns a DataFrame indexed by ``(t, v, food, visit)`` with columns
     ``mass_kg``, ``Price``, ``price_per_kg``, ``log_price_per_kg``,
     ``n_varieties``, and ``n_slots``.
     """
-    screened = screen_full_tiya_cereal_grams(community_prices, waves=waves)
+    df = _normalize_community_prices(community_prices, waves=waves)
+    # Normalize only kilograms authorized by the decision. Ordinary Kg
+    # quotes were never in this gram-based lookup, even for the same cereal.
+    # The native diagnostic also carries these keys. Never reintroduce
+    # an unweighed bowl when passing that frame to the lookup.
+    df = df.loc[~_tiya_review(df, CS07_TIYA_BOWL, CS07_TIYA_WITHHELD)].copy()
+    kg = _tiya_review(df, CS07_TIYA_KG)
+    df.loc[kg, 'Quantity'] *= 1000
+    df.loc[kg, 'u'] = 'Gramme'
+    screened = _screen_tiya_grams(df, DEFAULT_SUB_GRAM_THRESHOLD)
     if min_quantity_g is not None:
-        if min_quantity_g <= 0:
-            raise ValueError('min_quantity_g must be positive when supplied')
+        if not np.isfinite(min_quantity_g) or min_quantity_g <= 0:
+            raise ValueError('min_quantity_g must be finite and positive when supplied')
         low = screened['Quantity'].lt(min_quantity_g)
         if exclude_visits is not None:
             low = low & screened['visit'].isin(exclude_visits)
         screened = screened.loc[~low].copy()
+    return _tiya_medians(screened)
 
+
+def _tiya_medians(screened):
     index_cols = ['t', 'v', 'food', 'visit']
     if screened.empty:
         empty = pd.DataFrame(
@@ -260,13 +339,8 @@ def compare_full_tiya_withholding(
     if visits is not None:
         flagged_mask = flagged_mask & screened['visit'].isin(visits)
 
-    baseline = full_tiya_cereal_lookup(
-        community_prices, min_quantity_g=None, waves=waves
-    )
-    withheld = full_tiya_cereal_lookup(
-        community_prices, min_quantity_g=threshold_g, waves=waves,
-        exclude_visits=visits,
-    )
+    baseline = _tiya_medians(screened)
+    withheld = _tiya_medians(screened.loc[~flagged_mask])
     removed_idx = baseline.index.difference(withheld.index)
     common_idx = baseline.index.intersection(withheld.index)
 
@@ -311,6 +385,8 @@ def inspect_cs07_neighbor_slots(
     pairs ``(slot1_price, slot1_qty, ..., slot3_qty)`` and whether any sibling
     slot on the same row carries a gram-scale reading ``>= threshold_g``.
     """
+    if not np.isfinite(threshold_g) or threshold_g <= 0:
+        raise ValueError('threshold_g must be finite and positive')
     if wave not in _CS07_RAW_SOURCES:
         raise ValueError(f'Unsupported CS07 wave {wave!r}; choose from {sorted(_CS07_RAW_SOURCES)}')
     base = countries_root() / 'Niger' / wave / 'Data'

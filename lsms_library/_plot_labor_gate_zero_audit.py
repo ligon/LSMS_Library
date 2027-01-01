@@ -195,16 +195,16 @@ PLOT_LABOR_CONVENTIONS: tuple[ConventionRow, ...] = (
         "Drops all-NA rows; stamps workers-times-days. Mixed convention vs Niger ECVMA.",
     ),
     ConventionRow(
-        "Senegal", "2018-19", "EHCVM", "family",
+        "Senegal", "2018-19, 2021-22", "EHCVM", "family",
         OMITS_ALL_NO_PARCELS, "3 phase gates s16aq32/34/36 (unused for zeros)",
-        "Senegal/2018-19/_/plot_labor.py",
-        "2021-22 plot_labor not yet wired; 2018-19 drops all-NA rows, stamps member-day-sum.",
+        "Senegal/{2018-19,2021-22}/_/plot_labor.py; Senegal/_/senegal.py:plot_labor_for_wave",
+        "Drops all-NA rows; stamps member-day-sum.",
     ),
     ConventionRow(
-        "Senegal", "2018-19", "EHCVM", "hired",
+        "Senegal", "2018-19, 2021-22", "EHCVM", "hired",
         OMITS_ALL_NO_PARCELS, "3 phase gates s16aq38/40/42 (unused for zeros)",
-        "Senegal/2018-19/_/plot_labor.py",
-        "2021-22 plot_labor not yet wired; 2018-19 drops all-NA rows (keeps 2 wage-only rows).",
+        "Senegal/{2018-19,2021-22}/_/plot_labor.py; Senegal/_/senegal.py:plot_labor_for_wave",
+        "Drops all-NA rows (keeps 2 wage-only rows in 2018-19 and 1 in 2021-22).",
     ),
     ConventionRow(
         "Togo", "2018, 2021-22", "EHCVM", "family",
@@ -335,7 +335,7 @@ HELD_EHCVM_S16A_SPECS: tuple[tuple[str, str, bool, str, str], ...] = (
     ("Burkina_Faso", "2021-22", False, "Panel", "Burkina_Faso/2021-22/Data/Panel/s16a_me_bfa2021.dta"),
     ("Burkina_Faso", "2021-22", False, "Cross_Section", "Burkina_Faso/2021-22/Data/Cross_Section/s16a_me_bfa2021.dta"),
     ("Senegal", "2018-19", True, "", "Senegal/2018-19/Data/s16a_me_sen2018.dta"),
-    ("Senegal", "2021-22", False, "", "Senegal/2021-22/Data/s16a_me_sen2021.dta"),
+    ("Senegal", "2021-22", True, "", "Senegal/2021-22/Data/s16a_me_sen2021.dta"),
     ("Benin", "2018-19", True, "", "Benin/2018-19/Data/s16a_me_ben2018.dta"),
     ("Benin", "2021-22", True, "", "Benin/2021-22/Data/s16a_me_ben2021.dta"),
     ("CotedIvoire", "2018-19", True, "", "CotedIvoire/2018-19/Data/Menage/s16a_me_CIV2018.dta"),
@@ -651,6 +651,8 @@ def audit_niger_ecvma_wave(wave: str) -> list[dict]:
 
     from .countries.Niger._.niger import i as niger_i
     from .country import Country
+    from .derivations import MULTI_SEP
+    from .labor_days import GATE_ZERO
 
     root = Path(countries_root())
     if wave == "2011-12":
@@ -757,7 +759,8 @@ def audit_niger_ecvma_wave(wave: str) -> list[dict]:
         sub_served = served.xs(source, level="source")
         pd_s = pd.to_numeric(sub_served["PersonDays"], errors="coerce")
         deriv = sub_served["Derivation"].astype("string")
-        is_gz = deriv.eq("::plot_labor::gate-zero").fillna(False)
+        # A repeated Niger gate zero also carries the #2249 parcel mean.
+        is_gz = deriv.fillna("").map(lambda keys: GATE_ZERO in keys.split(MULTI_SEP))
         is_rec = pd_s.notna() & (~is_gz)
         n_gz = int(is_gz.sum())
         n_rec = int(is_rec.sum())

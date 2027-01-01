@@ -3024,6 +3024,102 @@ classifier's digest is unchanged.
 
 *Tests.*  =tests/test_gh2485_senegal_input_sacks.py=.
 
+* 2026-12-31 -- =plot_labor=: 2021-22 is served (GH #2774)
+
+Both waves now come from =senegal.plot_labor_for_wave=, one row per plot and
+labour source.  2021-22 reads =s16a_me_sen2021.dta=, whose plot ids are those of
+=plot_features=.  A plot with no days and no pay answer has no row.  Whether a No
+at the gate question should be a 0 is GH #2256.
+
+| | 2018-19 | 2021-22 |
+|---|---|---|
+| rows, family / hired | 7,420 / 3,027 | 5,875 / 2,086 |
+| family days | 1,127,774 | 1,060,416 |
+| hired pay, CFA francs | 83,112,235 | 79,149,615 |
+
+** Hired days are workers times days, against the form's wording
+
+Section 16A asks about non-family labour once per phase (16A.39, 41 and 43), for
+men and women of 15 or more and boys and girls under 15.  In both waves and both
+visits it reads: "donnez le nombre de personnes de chaque categorie, le nombre de
+jours total effectue par chaque categorie et le salaire total verse a chaque
+categorie de personne".  Read literally, the days answer (=b=) is the category's
+total.  The maintainer ruled on 2026-12-31 (GH #2774) that both waves serve
+workers times days, =a= x =b=, as the other EHCVM countries do under ruling G9 Q1
+(2026-12-20).  The rule covers every non-family category, mutual aid included.
+
+| | 2018-19 | 2021-22 |
+|---|---|---|
+| hired days served, workers x days | 229,737 on 3,025 plots | 156,305 on 2,085 |
+| the same answers as category totals | 56,183 | 41,663 |
+| cells with =b= below =a=, of those with both | 2,503 of 6,555 | 1,576 of 4,633 |
+| elasticity of pay with workers, across households | 0.37 (s.e. 0.05) | 0.11 (0.06) |
+| elasticity of pay with days, across households | 0.55 (0.04) | 0.47 (0.04) |
+| elasticity of pay with workers, within households | 0.41 (0.05) | 0.38 (0.06) |
+| elasticity of pay with days, within households | 0.44 (0.05) | 0.36 (0.05) |
+| paid cells (households) in those regressions | 2,791 (900) | 1,828 (649) |
+
+- *Days below workers.*  A category's total in whole days cannot be below its
+  number of workers, so on those cells =b= is not a total of whole days.
+- *Pay.*  If =b= were the category's total, the number of workers should add
+  little to pay once =b= is given.  In 2018-19 pay rises with both.  The figures
+  are an unweighted regression of log pay on log workers and log days, with an
+  effect for each question and category, on cells with all three positive and pay
+  other than 9,999.  The within-household rows add an effect for each household.
+  Standard errors are clustered by household.
+- *2021-22 is the least certain round.*  Its pay points both ways.
+  - For workers x days: within a household, pay rises with workers about as much
+    as in 2018-19 (0.38 and 0.41).
+  - Against: across households the elasticity is 0.11, not distinguishable from 0
+    at 5%.  It is 0.31 to 0.84 in the other EHCVM files.  2021-22 is also the only
+    round where log days alone fit log pay better than log workers x days: its
+    residual sum of squares is 5% lower, against 5% to 85% higher in the others.
+    Each has its own slope there.  With the slope fixed at 1, days alone also fit
+    better in Benin, Mali and Togo 2021-22, Mali and Cote d'Ivoire 2018-19 and
+    Togo 2018.
+- *One answer gives 9,968 of the 2021-22 days*, 6.4% of them: 356 boys for 28 days
+  of sowing (household 166/11, plot 1_1).  It is probably a typing error: the
+  household reports 35 boys in the next phase.  It is served as recorded and the
+  quantity screen does not name it.  The plot reaches 14,343 days; the next
+  largest in the wave has 1,755.
+- *Days with no worker count* have no product and are not served: two cells in
+  2018-19 and four in 2021-22.  Where the plot has other days (one plot in 2018-19
+  and two in 2021-22) the sum leaves that work out.  =derivation_inputs= returns
+  the cells.
+- *Pay and no days.*  Three hired rows have =Wage= and no =PersonDays=.  In 436/10
+  plot 1_1 (2018-19) and 308/11 plot 4_2 (2021-22) the days have no worker count.
+  In 153/9 plot 1_1 (2018-19) there are workers, no days, and pay of 0.
+
+** Pay, mutual aid and family days
+
+- *Pay* (=c=) is a total for the category and is summed once.
+- *Pay of exactly 9,999.*  Thirty-five 2021-22 pay answers on 17 plots are
+  missing, by the maintainer's ruling of 2026-12-31 (=missing_codes.yml=).
+  2018-19 has none.  =Wage= is NA on all 17.  Four of them have other pay
+  (100,000, 50,000, 100,000 and 0 francs), which is not served: a total with a
+  missing part is missing (second ruling of 2026-12-31).  Days are kept.  The 17
+  carry =Senegal::plot_labor::pay-9999-missing=, whose =derivation_inputs= holds
+  every answer as filed.
+- *Mutual aid is inside =hired=.*  The form has one non-family question and no
+  category for mutual aid or exchange labour, so =source= has only =family= and
+  =hired=.  Work with pay of 0 may be mutual aid, but the form does not say so.
+- *A family answer of 9,999 days* (2021-22, =s16aq37b_1=, household 70006, plot
+  1_3) is missing by the same ruling, and so is the plot's family total; the other
+  answers sum to 60 days.  It is the only family answer above 90, and the same
+  household has 9,999 as pay on four other plots.  The row stays and carries
+  =Senegal::plot_labor::family-days-9999-missing=, with the answers in its inputs.
+- *Pay of 5 to 50 francs* is served as recorded: 9 answers in 2018-19 and 23 in
+  2021-22 (555 francs in all).  Nine of the 23 equal the worker or day count
+  beside them, so they may be misplaced.
+- *Family days* fill more member slots than the form prints.  All are summed.
+- *Family work with no days.*  On 107 plots in 2018-19 and 52 in 2021-22 the
+  family worked in a phase, by the gate question, and no days are filed for it.
+  On 99 and 50 of them the other phases are summed; 8 and 2 have no family row,
+  as in the other EHCVM countries.
+
+Editing =senegal.py=, =missing_codes.yml= and =data_scheme.yml= rebuilds every
+Senegal table once.  Ledger: =.coder/ledger/2774-senegal-plot-labor.md=.
+
 * 2026-12-31 -- Which S07B spellings match in 2018-19 (GH #794, #926)
 
 The 51 entries and 63,989 of 214,528 rows above use the historical =Ã=

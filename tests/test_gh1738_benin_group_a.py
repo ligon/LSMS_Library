@@ -213,7 +213,7 @@ def test_sample_refuses_a_half_update_or_a_cross_key_even_if_the_maps_agree(monk
         gen._m21._linked_ids()
 
 
-def test_proxy_and_stratum_have_independent_masks_before_a_single_walk(monkeypatch):
+def test_the_proxy_follows_the_link_and_the_key_the_flag_before_a_single_walk(monkeypatch):
     mapping = gen._m21
     links = gen.link(*_fiction())[0]
     monkeypatch.setattr(mapping, "_linked_ids", lambda: set(links))
@@ -227,8 +227,8 @@ def test_proxy_and_stratum_have_independent_masks_before_a_single_walk(monkeypat
     assert out.index.equals(frame.index) and out["weight"].equals(frame["weight"])
     assert "PanelHH" not in out and "PanelHH" in frame
     assert out["Derivation"].tolist() == [STRATUM, BOTH, STRATUM, STRATUM]
-    assert out["panel_weight"].notna().tolist() == [False, False, True, False]
-    assert out["panel_weight"].iloc[2] == 17
+    assert out["panel_weight"].notna().tolist() == [False, True, True, False]
+    assert out["panel_weight"].iloc[1:3].tolist() == [43, 17]   # linked, flagged or not
     walked = id_walk(out, {OLD: {}, NEW: links}, state="raw")
     assert list(walked.index.get_level_values("i")) == [
         "E2_98765004", "98765002", "98765001", "E2_98765005"]
@@ -331,7 +331,8 @@ class TestReviewedRelease:
         assert raw.index.get_level_values("i").str.startswith("E2_").all()
         assert set(raw[raw.Derivation.eq(BOTH)].index.get_level_values("i")) == {
             "E2_" + key for key in inferred}
-        assert raw.loc[raw.Derivation.eq(BOTH), "panel_weight"].isna().all()
+        assert raw.loc[raw.Derivation.eq(BOTH), "panel_weight"].eq(
+            raw.loc[raw.Derivation.eq(BOTH), "weight"]).all()
         sample = country.sample()
         assert len(sample) == 16044 and sample.index.is_unique and "PanelHH" not in sample
         assert summary_for_frame(sample, "Benin", "sample")[KEY]["rows"] == 45
@@ -341,7 +342,11 @@ class TestReviewedRelease:
         assert earlier.Derivation.eq(STRATUM).all()
         assert len(earlier) == 8012 and len(later) == 8032
         assert earlier.index.intersection(later.index).size == 6860
-        assert later.loc[sorted(inferred), "panel_weight"].isna().all()
+        served = later.loc[sorted(inferred), "panel_weight"].astype(float)
+        assert later["panel_weight"].notna().sum() == 6860 and served.notna().all()
+        # CONTENTS.org, "Their =panel_weight= is their =poids=": mean and share of the total.
+        assert served.mean() == pytest.approx(1.3505, abs=1e-4)
+        assert served.sum() / later["panel_weight"].sum() == pytest.approx(0.00886, abs=1e-5)
         weights = gen._read(OLD, "ehcvm_ponderations_ben2018.dta", convert_categoricals=False)
         joined = c18[HH].merge(weights[["grappe", "hhweight"]], on="grappe", validate="many_to_one")
         baseline = pd.Series(joined.hhweight.to_numpy(), index=[

@@ -313,7 +313,10 @@ Malawi::crop_production::sale-basis-unknown-wildcard:
     not an exact match.  Every Module P harvest row (P asks no S/U)
     and every 2010-11 / 2013-14 Module Q sale (Q has no ag_q02c before
     2016-17) can reach its row here.  1:1 gate as on every rung.
-    The 2024-25 rung covers only P/Q, never rainy G/I.
+    The 2024-25 rung covers only P/Q, never rainy G/I.  An explicit No
+    carries no key in any wave, whether or not this match reaches its row: it
+    is served 0/0 and shown by Sale_gate = no with Sale_coverage = blank
+    (GH #2775).
   function: lsms_library.countries.Malawi._.malawi:derive_sale_basis
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sale_basis_wildcard
   raw_variables:
