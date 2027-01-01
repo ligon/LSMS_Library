@@ -266,11 +266,55 @@ def _sac_gros_decisions(raw, parcels, crops=None):
     decisions['sack_doubt'] = decisions['sack50'] & doubt.to_numpy()[selected]
     decisions['sack50'] &= ~decisions['sack_doubt']
     if crops is not None:
-        ruled, weight = _input_sack_decisions(raw, parcels, crops, uses, positions)
+        ruled, weight, flags = _input_sack_decisions(raw, parcels, crops, uses, positions)
         for number, name in enumerate(_SACK_DECISIONS, start=1):
             decisions[name] = ruled.to_numpy()[selected] == number
         decisions['sack_kg'] = weight.to_numpy()[selected]
+        for name, flag in flags.items():
+            decisions[name] = flag.to_numpy()[selected]
+        # Guard ruling of 2027-01-01: a medium or small sack that is probably
+        # kilograms is not stated either.  Outside the digest, like the guard
+        # on large sacks.
+        carded = decisions['medium50'] | decisions['small25']
+        by_purchase, by_rate = card_sack_doubt(raw, parcels)
+        decisions['card_sack_doubt_purchase'] = carded & by_purchase[selected]
+        decisions['card_sack_doubt'] = carded & (by_purchase | by_rate)[selected]
+        decisions['medium50'] &= ~decisions['card_sack_doubt']
+        decisions['small25'] &= ~decisions['card_sack_doubt']
     return decisions
+
+
+def card_sack_doubt(raw, parcels):
+    """The guard's two rules on the filed 16B lines, for the card's sacks.
+
+    Two masks over every row of ``raw``.  The purchase rule
+    (:func:`kilogram_priced_equal_purchase`, on the applied lines as filed).
+    The rate rule: no purchase and no gift of the input, and at the stated
+    weight (50 kg on code 3, 25 on code 4; 50 elsewhere) more than the
+    classifier's ceiling of product per hectare of farm.  The
+    caller restricts them to the lines it would otherwise state.
+    """
+    from lsms_library._senegal_2021_sac_gros_audit import RATE_UPPER_KG_HA, compute_farm_area_ha
+
+    applied = raw['s16bq02'].eq(1).fillna(False).to_numpy(dtype=bool)
+    used = pd.to_numeric(raw['s16bq03a'], errors='coerce')
+    bought = pd.to_numeric(raw['s16bq09a'], errors='coerce')
+    given = pd.to_numeric(raw['s16bq07a'], errors='coerce')
+    lines = pd.DataFrame({
+        'Quantity': used, 'Quantity_purchased': bought,
+        'Value_purchased': pd.to_numeric(raw['s16bq09c'], errors='coerce'),
+        'Unit_purchased': raw['s16bq09b'].map({2: 'Kg'}).astype('string'),
+    }).loc[applied]
+    by_purchase = np.zeros(len(raw), dtype=bool)
+    by_purchase[applied] = kilogram_priced_equal_purchase(lines, raw.loc[applied, 's16bq01'])
+    farm = compute_farm_area_ha(parcels).reindex(
+        pd.MultiIndex.from_frame(raw[['grappe', 'menage']])).to_numpy(dtype=float)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        weight = np.where(raw['s16bq03b'].eq(4).fillna(False).to_numpy(dtype=bool), 25.0, 50.0)
+        rate = weight * used.to_numpy(dtype=float) / farm
+    silent = ~(bought.gt(0).fillna(False) | given.gt(0).fillna(False)).to_numpy(dtype=bool)
+    by_rate = applied & silent & (farm > 0) & (rate > RATE_UPPER_KG_HA['mineral_fertilizer'])
+    return by_purchase, by_rate
 
 
 def sack_rate_doubt(uses):
@@ -472,7 +516,16 @@ def derive_sac_gros(frame, raw, parcels, crops=None):
 #      weight and stays unweighed, under a key of its own.
 #   4. The 16 groundnut seed lines the classifier calls likely sacks: kilograms
 #      bought per sack say 100 kg, the price estimate 56 kg.  The mean, 78 kg,
-#      is served.
+#      is served (since ruling b below: on the one line 16C does not cover).
+#
+# Rulings of 2027-01-01 (#2485) on the questions the first build left open:
+#   a. The guard covers medium and small sacks: a line that is probably
+#      kilograms by the guard's own rules is left unstated and flagged.
+#   b. Groundnut: where 16C records the household's seed kilograms, rule 2
+#      serves them; the 78 kg mean is for a line 16C does not cover.
+#   c. Rule 2 also weighs seed in medium and small sacks (round 2).  A line
+#      read as kilograms keeps serving the 16B number.  16C kilograms outside
+#      both bands decide nothing: the line stays unweighed, and flagged.
 #
 # Every path has its own registry key.  Quantity is never changed; u_native
 # keeps the card's label.
@@ -482,6 +535,11 @@ SMALL_SACK_25KG_KEY = 'Senegal::plot_inputs::fertiliser-small-sack-stated-25kg'
 SACK_25KG_UNIT = 'Sac (25 kg)'
 SEED_16C_KG_KEY = 'Senegal::plot_inputs::seed-read-as-kilogram-by-16c'
 SEED_16C_SACK_KEY = 'Senegal::plot_inputs::seed-sack-weighed-by-16c'
+# Flags only (the registry is the point): a 16C kilogram line whose kilograms
+# exceed the classifier's seed ceiling on the farm area (unit settled, size
+# not), and a line whose 16C kilograms fit neither reading.
+SEED_16C_OVERSIZE_KEY = 'Senegal::plot_inputs::seed-16c-kilograms-above-rate-ceiling'
+SEED_16C_NEITHER_KEY = 'Senegal::plot_inputs::seed-16c-fits-neither-reading'
 SEED_AREA_KG_KEY = 'Senegal::plot_inputs::seed-read-as-kilogram-by-planted-area'
 SEED_AREA_SACK_KEY = 'Senegal::plot_inputs::seed-sack-by-planted-area-unweighed'
 GROUNDNUT_SACK_KEY = 'Senegal::plot_inputs::groundnut-seed-sack-mean-78kg'
@@ -493,12 +551,13 @@ GROUNDNUT_SACK_SOURCES_KG = (100.0, 56.0)
 # The visit round whose screen showed the ten-unit card's codes 3 to 10.
 SACK_CARD_VAGUE = 2
 # Section 16B seed code -> Section 16C crop codes (s16cq04) of the same crop.
-# One crop each.  15 (other cereals), 20 (tubers), 21, 29 and 36 (other seed)
-# name no single 16C crop and have no 16C evidence here.
+# One crop each, matched by name on the two value-label tables.  15 (other
+# cereals), 20 (tuber cuttings, not kilograms of seed), 21 and 36 (other
+# seed) name no single 16C crop and have no 16C evidence here.
 SEED_CROPS_16C = {
     11: (1,), 12: (2,), 13: (4,), 14: (3,), 16: (43,), 17: (13,), 18: (8,), 19: (10,),
     22: (33,), 23: (30,), 24: (32,), 25: (11,), 26: (24,),
-    27: (26,), 28: (17,), 30: (7,), 31: (12,), 32: (29,), 33: (28,), 34: (34,), 35: (27,),
+    27: (26,), 28: (17,), 29: (35,), 30: (7,), 31: (12,), 32: (29,), 33: (28,), 34: (34,), 35: (27,),
 }
 # 16C kilograms over the 16B number: this band reads the number as kilograms,
 SEED_16C_KG_RATIO = (0.5, 2.0)
@@ -515,12 +574,16 @@ SEED_RATE_BAND_KG_HA = {
 SEED_SACK_SIZES_KG = (50.0, 100.0)
 # Membership of the seven decisions below, by source position, native key and
 # served weight.  A release with other members needs review.
-_SACK_DECISION_DIGEST = 'c9e1e3068497d0ad09570bde43ab2ef174a0e2f5e540691e4d1290d629b10a87'
+_SACK_DECISION_DIGEST = 'f8715f7271dd3767437512106308fd3cb142df6c48d3e85847b2bf43d5b83e27'
 _UNIT_DECISION_KEYS = (
     SACK_50KG_KEY, SACK_PROBABLE_KG_KEY, MEDIUM_SACK_50KG_KEY, SMALL_SACK_25KG_KEY,
     SEED_16C_KG_KEY, SEED_16C_SACK_KEY, SEED_AREA_KG_KEY, SEED_AREA_SACK_KEY, GROUNDNUT_SACK_KEY)
 _SACK_DECISIONS = ('medium50', 'small25', 'seed16c_kg', 'seed16c_sack',
-                   'seedarea_kg', 'seedarea_sack', 'groundnut78')
+                   'seedarea_kg', 'seedarea_sack', 'groundnut78',
+                   'seed16c_sack_medium', 'seed16c_sack_small')
+# The card label each 16C-weighed sack decision starts from.
+_SEED_16C_SACK_UNITS = {'seed16c_sack': 'Sac Gros', 'seed16c_sack_medium': 'Sac moyen',
+                        'seed16c_sack_small': 'Sac Petit'}
 
 
 def sack_unit(kilograms):
@@ -585,22 +648,31 @@ def classify_seed_sack_lines(uses, evidence):
     ``decision`` (one of the seed names in ``_SACK_DECISIONS``, or NA) and
     ``sack_kg`` (the weight of a sack on a ``seed16c_sack`` line).
 
-    Order.  A groundnut likely sack takes the ruled mean.  Otherwise 16C
-    decides a likely sack or an ambiguous line where its kilograms are in one
-    of the two ratio bands (a sack needs every parcel of the crop answered).
-    The planted-area test runs only on ambiguous lines 16C leaves undecided:
-    kilograms where the number per hectare is inside the crop's band and no
-    sack size is, a sack where the reverse holds.
+    Order.  16C decides a likely sack or an ambiguous line where its
+    kilograms are in one of the two ratio bands (a sack needs every parcel of
+    the crop answered).  A groundnut likely sack for which 16C records no
+    kilograms takes the ruled mean.  The planted-area test runs only on
+    ambiguous lines for which 16C records no kilograms: kilograms where the number per
+    hectare is inside the crop's band and no sack size is, a sack where the
+    reverse holds.
+
+    Two flags, which change nothing served: ``oversize`` marks a line 16C
+    reads as kilograms whose kilograms per hectare of farm exceed the
+    classifier's own seed ceiling, and ``neither`` a likely sack or ambiguous
+    line whose 16C kilograms are in neither band (or in the sack band with a
+    parcel of the crop unanswered).
     """
+    from lsms_library._senegal_2021_sac_gros_audit import _seed_rate_ceiling
+
     out = pd.DataFrame({'decision': pd.Series(pd.NA, index=uses.index, dtype='string'),
-                        'sack_kg': np.nan}, index=uses.index)
+                        'sack_kg': np.nan, 'oversize': False, 'neither': False},
+                       index=uses.index)
     if uses.empty:
         return out
     codes = uses['s16bq01'].astype('int64')
     seed = uses['input_group'].eq('seed').to_numpy()
     sacks = uses['classification'].eq('likely_sacks').to_numpy() & seed
     ambiguous = uses['classification'].eq('open_ambiguous').to_numpy() & seed
-    groundnut = sacks & codes.eq(GROUNDNUT_SEED_CODE).to_numpy()
     keys = pd.MultiIndex.from_arrays([uses['grappe'], uses['menage'], codes])
     found = evidence.reindex(keys)
     amount = pd.to_numeric(uses['s16bq03a'], errors='coerce').to_numpy(dtype=float)
@@ -608,15 +680,19 @@ def classify_seed_sack_lines(uses, evidence):
     with np.errstate(divide='ignore', invalid='ignore'):
         ratio = kg16c / amount
         rate = amount / found['planted_ha'].to_numpy(dtype=float)
-    open_ = (sacks | ambiguous) & ~groundnut
+    open_ = sacks | ambiguous
     answered = np.isfinite(ratio) & (kg16c > 0)
+    groundnut = sacks & codes.eq(GROUNDNUT_SEED_CODE).to_numpy() & ~answered
     is_kg = open_ & answered & (ratio >= SEED_16C_KG_RATIO[0]) & (ratio <= SEED_16C_KG_RATIO[1])
     is_sack = (open_ & answered & (ratio >= SEED_16C_SACK_RATIO[0])
                & (ratio <= SEED_16C_SACK_RATIO[1])
                & (found['rows_without_kg'].to_numpy(dtype=float) == 0))
     low = codes.map(lambda code: SEED_RATE_BAND_KG_HA.get(code, (np.nan, np.nan))[0]).to_numpy()
     high = codes.map(lambda code: SEED_RATE_BAND_KG_HA.get(code, (np.nan, np.nan))[1]).to_numpy()
-    tested = ambiguous & ~is_kg & ~is_sack & np.isfinite(rate) & np.isfinite(low)
+    # Ruling of 2027-01-01: 16C kilograms outside both bands decide nothing and
+    # the line stays unweighed, so the planted area is asked only where 16C
+    # records no kilograms for the crop.
+    tested = ambiguous & ~answered & np.isfinite(rate) & np.isfinite(low)
 
     def inside(weight):
         return (weight * rate >= low) & (weight * rate <= high)
@@ -631,11 +707,43 @@ def classify_seed_sack_lines(uses, evidence):
                        ('seedarea_sack', area_sack)):
         out.loc[mask, 'decision'] = name
     out.loc[is_sack, 'sack_kg'] = np.round(ratio[is_sack], 2)
+    ceiling = codes.map(_seed_rate_ceiling).to_numpy(dtype=float)
+    farm = pd.to_numeric(uses['farm_area_ha'], errors='coerce').to_numpy(dtype=float)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        per_ha = amount / farm              # a farm of no area is above any ceiling
+    out['oversize'] = is_kg & (per_ha > ceiling)
+    out['neither'] = open_ & answered & ~is_kg & ~is_sack
     return out
 
 
+def classify_seed_card_sacks(raw, evidence):
+    """Seed in the card's medium and small sacks that Section 16C weighs.
+
+    Over every row of ``raw``: the weight of a sack, ``kg16c`` over the 16B
+    number, where the line is an applied seed use of round 2 on code 3 or 4
+    with a positive number, every parcel of the crop answers 16C, and the
+    ratio is in the sack band.  NaN elsewhere.  The kilogram band is not
+    read here: in round 2 the screen said sack.
+    """
+    amount = pd.to_numeric(raw['s16bq03a'], errors='coerce')
+    code = pd.to_numeric(raw['s16bq01'], errors='coerce')
+    scope = (raw['s16bq02'].eq(1) & raw['vague'].eq(SACK_CARD_VAGUE) & amount.gt(0)
+             & raw['s16bq03b'].isin([3, 4]) & code.isin(list(SEED_CROPS_16C))
+             ).fillna(False).to_numpy(dtype=bool)
+    keys = pd.MultiIndex.from_arrays([raw['grappe'], raw['menage'],
+                                      code.where(scope, -1).astype('int64')])
+    found = evidence.reindex(keys)
+    kg16c = found['kg16c'].to_numpy(dtype=float)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        ratio = kg16c / amount.to_numpy(dtype=float)
+    sack = (scope & np.isfinite(ratio) & (kg16c > 0)
+            & (ratio >= SEED_16C_SACK_RATIO[0]) & (ratio <= SEED_16C_SACK_RATIO[1])
+            & (found['rows_without_kg'].to_numpy(dtype=float) == 0))
+    return pd.Series(np.where(sack, np.round(ratio, 2), np.nan), index=raw.index)
+
+
 def _input_sack_decisions(raw, parcels, crops, uses, positions):
-    """The seven decisions of the sack ruling, by source record (1-based)."""
+    """The decisions of the sack ruling, by source record (1-based), and its flags."""
     from hashlib import sha256
 
     marks = pd.Series(0, index=pd.RangeIndex(1, len(raw) + 1), dtype='uint8')
@@ -645,13 +753,23 @@ def _input_sack_decisions(raw, parcels, crops, uses, positions):
             & raw['s16bq01'].isin(MINERAL_FERTILISER_CODES)).fillna(False).to_numpy(dtype=bool)
     marks.iloc[card & raw['s16bq03b'].eq(3).fillna(False).to_numpy(dtype=bool)] = 1
     marks.iloc[card & raw['s16bq03b'].eq(4).fillna(False).to_numpy(dtype=bool)] = 2
+    evidence = seed_evidence_16c(crops, parcels)
+    carded = classify_seed_card_sacks(raw, evidence).to_numpy(dtype=float)
+    for code, name in ((3, 'seed16c_sack_medium'), (4, 'seed16c_sack_small')):
+        rows = np.isfinite(carded) & raw['s16bq03b'].eq(code).fillna(False).to_numpy(dtype=bool)
+        marks.iloc[rows] = _SACK_DECISIONS.index(name) + 1
+        weight.iloc[rows] = carded[rows]
+    flags = {name: pd.Series(False, index=marks.index)
+             for name in ('seed16c_oversize', 'seed16c_neither')}
     if not uses.empty:
-        seed = classify_seed_sack_lines(uses, seed_evidence_16c(crops, parcels))
+        seed = classify_seed_sack_lines(uses, evidence)
         decided = seed['decision'].notna().to_numpy()
         records = positions(uses)[decided]
         marks.loc[records] = seed.loc[decided, 'decision'].map(
             {name: n + 1 for n, name in enumerate(_SACK_DECISIONS)}).to_numpy(dtype='uint8')
         weight.loc[records] = seed.loc[decided, 'sack_kg'].to_numpy()
+        flags['seed16c_oversize'].loc[positions(uses)] = seed['oversize'].to_numpy()
+        flags['seed16c_neither'].loc[positions(uses)] = seed['neither'].to_numpy()
     digest = sha256(marks.to_numpy().tobytes())
     chosen = marks.to_numpy() != 0
     digest.update(raw.loc[chosen, _NATIVE].to_numpy(dtype='<i8').tobytes())
@@ -659,7 +777,7 @@ def _input_sack_decisions(raw, parcels, crops, uses, positions):
     if digest.hexdigest() != _SACK_DECISION_DIGEST:
         raise S16b2021Error('Senegal 2021-22: review the changed 16B sack decisions under #2485 '
                             f'(digest {digest.hexdigest()})')
-    return marks, weight
+    return marks, weight, flags
 
 
 def _serve_unit(frame, selected, *, recorded_unit, unit, key, what):
@@ -703,7 +821,14 @@ def derive_fertiliser_medium_sack_50kg(frame, selected):
 
 def derive_fertiliser_small_sack_25kg(frame, selected):
     """State 25 kg for mineral fertiliser in the ten-unit card's ``Sac Petit``."""
-    return _serve_unit(frame, selected, recorded_unit='Sac Petit', unit=SACK_25KG_UNIT,
+    selected = pd.Series(selected).to_numpy(dtype=bool)
+    if len(selected) != len(frame):
+        raise S16b2021Error('small sack selection does not match the input lines')
+    # Written as a unit-column write so that the unit-sentinel sweep
+    # (tests/test_962_unit_sentinel.py) sees the minted label.
+    units = frame.index.get_level_values('u')
+    units = units.where(~selected, SACK_25KG_UNIT)
+    return _serve_unit(frame, selected, recorded_unit='Sac Petit', unit=units[selected],
                        key=SMALL_SACK_25KG_KEY, what='small sack')
 
 
@@ -713,16 +838,20 @@ def derive_seed_16c_kilograms(frame, selected):
                        key=SEED_16C_KG_KEY, what='16C seed kilogram')
 
 
-def derive_seed_sack_weighed_by_16c(frame, selected, sack_kg):
+def derive_seed_sack_weighed_by_16c(frame, selected, sack_kg, *, recorded_unit='Sac Gros'):
     """Weigh a seed sack by the line's own Section 16C kilograms per sack.
 
     ``sack_kg`` holds one weight per selected row, in row order.
+    ``recorded_unit`` is the card label the rows serve: ``Sac Gros``, or the
+    ten-unit card's ``Sac moyen`` or ``Sac Petit``.
     """
+    if recorded_unit not in _SEED_16C_SACK_UNITS.values():
+        raise S16b2021Error('16C seed sack on a unit that is not a sack')
     selected = pd.Series(selected).to_numpy(dtype=bool)
     weights = np.asarray(sack_kg, dtype=float)
     if len(weights) != int(selected.sum()) or not (np.isfinite(weights) & (weights > 0)).all():
         raise S16b2021Error('16C seed sack selection does not match its weights')
-    return _serve_unit(frame, selected, recorded_unit='Sac Gros',
+    return _serve_unit(frame, selected, recorded_unit=recorded_unit,
                        unit=[sack_unit(weight) for weight in weights],
                        key=SEED_16C_SACK_KEY, what='16C seed sack')
 
@@ -743,20 +872,77 @@ def derive_groundnut_seed_sack_78kg(frame, selected):
     """Serve the mean of the two estimates, 78 kg, for a groundnut seed sack."""
     if sack_unit(sum(GROUNDNUT_SACK_SOURCES_KG) / 2) != GROUNDNUT_SACK_UNIT:
         raise S16b2021Error('groundnut seed sack label is not the mean of its two sources')
-    return _serve_unit(frame, selected, recorded_unit='Sac Gros', unit=GROUNDNUT_SACK_UNIT,
+    selected = pd.Series(selected).to_numpy(dtype=bool)
+    if len(selected) != len(frame):
+        raise S16b2021Error('groundnut seed sack selection does not match the input lines')
+    # A unit-column write, for the unit-sentinel sweep.
+    units = frame.index.get_level_values('u')
+    units = units.where(~selected, GROUNDNUT_SACK_UNIT)
+    return _serve_unit(frame, selected, recorded_unit='Sac Gros', unit=units[selected],
                        key=GROUNDNUT_SACK_KEY, what='groundnut seed sack')
 
 
+def _flag(frame, selected, key, *, needs, what):
+    """Add ``key`` to the selected rows, each of which must carry ``needs`` (or none)."""
+    selected = pd.Series(selected).to_numpy(dtype=bool)
+    if len(selected) != len(frame):
+        raise S16b2021Error(f'{what} selection does not match the input lines')
+    out = frame.copy()
+    derivation = out['Derivation'].astype('string')
+    chosen = derivation.iloc[selected]
+    if chosen.str.contains(key, regex=False).fillna(False).any() or (
+            needs is not None and not chosen.str.contains(needs, regex=False).fillna(False).all()):
+        raise S16b2021Error(f'{what} flag conflicts with the served use')
+    out['Derivation'] = _with_key(derivation, selected, key).array
+    return out
+
+
+def derive_seed_16c_kilograms_above_ceiling(frame, selected):
+    """Flag a 16C kilogram line above the seed ceiling.  Nothing served changes."""
+    return _flag(frame, selected, SEED_16C_OVERSIZE_KEY, needs=SEED_16C_KG_KEY,
+                 what='oversize 16C kilogram')
+
+
+def derive_seed_16c_fits_neither(frame, selected):
+    """Flag a seed line whose 16C kilograms fit neither reading.  Nothing served changes.
+
+    The unit stays the card's and the line has no weight.
+    """
+    if not frame['u_native'].iloc[pd.Series(selected).to_numpy(dtype=bool)].eq(
+            'Sac Gros').fillna(False).all():
+        raise S16b2021Error('16C neither-reading flag off use code 2')
+    chosen = pd.Series(selected).to_numpy(dtype=bool)
+    if len(chosen) == len(frame) and (
+            frame.index.get_level_values('u')[chosen] != 'Sac Gros').any():
+        raise S16b2021Error('16C neither-reading line was given a weight')
+    return _flag(frame, selected, SEED_16C_NEITHER_KEY, needs=None,
+                 what='16C neither-reading')
+
+
 def _apply_sack_ruling(out, aligned):
-    """Apply the seven decisions of the sack ruling to the served 2021-22 lines."""
+    """Apply the decisions of the sack ruling to the served 2021-22 lines."""
     def pick(name):
         return aligned[name].to_numpy(dtype=bool)
 
+    # The guard on medium and small sacks.  The filed answers decided it;
+    # the served lines (after #2214) must give the same lines.
+    doubt = pick('card_sack_doubt')
+    carded = doubt | pick('medium50') | pick('small25')
+    if not np.array_equal(kilogram_priced_equal_purchase(out, out['s16bq01']) & carded,
+                          pick('card_sack_doubt_purchase')):
+        raise S16b2021Error('16B sack guard differs between filed and served purchases')
+    medium = out['u_native'].eq('Sac moyen').fillna(False).to_numpy(dtype=bool)
+    out = derive_sack_probable_kilograms(out, doubt & medium, recorded_unit='Sac moyen')
+    out = derive_sack_probable_kilograms(out, doubt & ~medium, recorded_unit='Sac Petit')
     out = derive_fertiliser_medium_sack_50kg(out, pick('medium50'))
     out = derive_fertiliser_small_sack_25kg(out, pick('small25'))
     out = derive_groundnut_seed_sack_78kg(out, pick('groundnut78'))
     out = derive_seed_16c_kilograms(out, pick('seed16c_kg'))
-    weighed = pick('seed16c_sack')
-    out = derive_seed_sack_weighed_by_16c(out, weighed, aligned['sack_kg'].to_numpy()[weighed])
+    out = derive_seed_16c_kilograms_above_ceiling(out, pick('seed16c_oversize'))
+    for name, recorded in _SEED_16C_SACK_UNITS.items():
+        weighed = pick(name)
+        out = derive_seed_sack_weighed_by_16c(
+            out, weighed, aligned['sack_kg'].to_numpy()[weighed], recorded_unit=recorded)
     out = derive_seed_planted_area_kilograms(out, pick('seedarea_kg'))
-    return derive_seed_planted_area_sacks(out, pick('seedarea_sack'))
+    out = derive_seed_planted_area_sacks(out, pick('seedarea_sack'))
+    return derive_seed_16c_fits_neither(out, pick('seed16c_neither'))

@@ -153,7 +153,7 @@ rebuilt: the classifier's sack-price screen (`SACK_PRICE_MEDIAN_MULTIPLE`,
 2018-19, and its `vote_acq`, `rate_50kg_ha` and `RATE_UPPER_KG_HA` for the
 rate rule in 2021-22. The guard sits after the class digest, which is
 unchanged. The two rules select exactly the three ruled lines; no threshold
-was fitted. The rate rule is not applied to 2018-19 (6 further lines there,
+was fitted. The rate rule is not applied to 2018-19 (5 further lines there,
 727.5 kg N, are not ruled). Nitrogen: 122,740.49 -> 121,590.49 kg (2018-19),
 63,464.84 -> 61,464.84 kg (2021-22).
 
@@ -176,10 +176,28 @@ Definitions in force that this sits against, stated: the classifier does not
 use `vague`; the medium and small sack rules do, because codes 3 and 4 are
 sacks only on the ten-unit card of round 2. The study's 16B-to-16C crop map
 matched by name fragments; the map here is one code to one crop, which
-confirms the study's counts (356 kg, 39 sacks of the ambiguous lines) with
-different members.
+confirms the study's counts (356 kg, 39 sacks of the ambiguous lines); the
+verdicts differ on two lines (335003, 511011).
 
 2021-22 totals: nitrogen 61,464.84 -> 88,040.34 kg; seed 300,673.39 ->
 322,069.90 kg. Measurements: `Senegal/_/CONTENTS.org`, "The other input
 sacks of 2021-22".
 
+### Rulings of 2027-01-01 (after the review)
+
+(1) The guard covers the card's medium and small sacks: `card_sack_doubt`
+reuses `kilogram_priced_equal_purchase` and the classifier's
+`RATE_UPPER_KG_HA` / `compute_farm_area_ha`; 188001 and 192011 are unstated.
+(2) Groundnut: 16C first; 78 kg only where 16C has no kilograms (1 line).
+(3) `classify_seed_card_sacks` weighs round-2 seed on `Sac moyen` /
+`Sac Petit` by 16C (sack band only). A kilogram line keeps the 16B number.
+16C kilograms outside both bands decide nothing, and the planted-area test
+is then not asked (a reading of the ruling, stated in CONTENTS with the
+one-line alternative). Two flag keys, which change nothing served:
+`seed-16c-kilograms-above-rate-ceiling` (reuses the classifier's
+`_seed_rate_ceiling`) and `seed-16c-fits-neither-reading`. Ten #2485 sack
+keys in all. Site Q's report on 404014 is gone and is not restored: that
+would need a change to the shared screen; the neither flag marks the line.
+
+2021-22 totals: nitrogen 87,140.34 kg; seed 331,869.97 kg. Measurements:
+`Senegal/_/CONTENTS.org`, "Input sacks: the rulings of 2027-01-01".

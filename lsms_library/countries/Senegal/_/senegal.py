@@ -426,6 +426,8 @@ def inputs_family_days_9999(wave=None):
 # The served label and input codes of _/s16b_2021.py (SACK_50KG_UNIT,
 # MINERAL_FERTILISER_CODES); the adapter loader returns callables only.
 _SACK_50KG_UNIT = 'Sac (50 kg)'
+_SACK_25KG_UNIT = 'Sac (25 kg)'
+_GROUNDNUT_SACK_UNIT = 'Sac (78 kg)'
 _MINERAL_FERTILISER_CODES = (3, 4, 5, 6)
 
 
@@ -453,6 +455,9 @@ def _sac_gros_inputs(wave, decision):
     adapter = tools.get_formatting_functions(base / '_' / 's16b_2021.py', 's16b_2021')
     decisions = adapter['_sac_gros_decisions'](decoded, evidence, crop_evidence)
     native_keys = list(decisions.index.names)
+    # Every sack 16C weighs, whatever the card called it.
+    decisions['seed16c_sack_any'] = decisions[
+        list(adapter['sack_unit'].__globals__['_SEED_16C_SACK_UNITS'])].any(axis=1)
     chosen = decisions.loc[decisions[decision]]
     selected = decoded['s16bq02'].eq(1) & pd.MultiIndex.from_frame(
         decoded[native_keys]).isin(chosen.index)
@@ -474,19 +479,22 @@ def _sac_gros_inputs(wave, decision):
     # The sack ruling: the unit each decision serves.  A planted-area sack
     # keeps the card's unit.
     constants = adapter['sack_unit'].__globals__     # the adapter module's names
-    ruled = {'medium50': _SACK_50KG_UNIT, 'small25': constants['SACK_25KG_UNIT'],
-             'seed16c_kg': 'Kg', 'seedarea_kg': 'Kg',
-             'groundnut78': constants['GROUNDNUT_SACK_UNIT']}
-    for name, label in ruled.items():
-        levels['u'] = levels['u'].where(~chosen[name].to_numpy(), label)
-    weighed = chosen['seed16c_sack'].to_numpy()
+    if (_SACK_25KG_UNIT, _GROUNDNUT_SACK_UNIT) != (
+            constants['SACK_25KG_UNIT'], constants['GROUNDNUT_SACK_UNIT']):
+        raise ValueError('Senegal #2485 sack labels differ between the build and the replay')
+    levels['u'] = levels['u'].where(~chosen['medium50'].to_numpy(), _SACK_50KG_UNIT)
+    levels['u'] = levels['u'].where(~chosen['small25'].to_numpy(), _SACK_25KG_UNIT)
+    levels['u'] = levels['u'].where(~chosen['groundnut78'].to_numpy(), _GROUNDNUT_SACK_UNIT)
+    for name in ('seed16c_kg', 'seedarea_kg'):
+        levels['u'] = levels['u'].where(~chosen[name].to_numpy(), 'Kg')
+    weighed = chosen[list(constants['_SEED_16C_SACK_UNITS'])].any(axis=1).to_numpy()
     levels['u'] = levels['u'].where(~weighed, pd.Series(
         [adapter['sack_unit'](kg) if flag else None
          for kg, flag in zip(chosen['sack_kg'], weighed)], index=levels.index))
     columns = native_keys + ['s16bq02', 's16bq03a', 's16bq03b', 's16bq05', 's16bq07a',
                          's16bq07b', 's16bq08', 's16bq09a', 's16bq09b', 's16bq09c']
     out = raw.loc[selected, columns].copy()
-    if decision in ('kg', 'sack_doubt'):
+    if decision in ('kg', 'sack_doubt', 'card_sack_doubt'):
         # Tuples retain every plot in source order, blanks included. All
         # parcel inputs for the same household use the same positions.
         fields = ['s16aq09a', 's16aq09b', 's16aq47', 's16aq24a', 's16aq24b']
@@ -514,7 +522,7 @@ def _sac_gros_inputs(wave, decision):
         matched = found.reindex(pd.MultiIndex.from_tuples(keys))
         out['kg_16c'] = matched['kg16c'].to_numpy()
         out['planted_ha_16c'] = matched['planted_ha'].to_numpy()
-        if decision == 'seed16c_sack':
+        if decision == 'seed16c_sack_any':
             out['sack_kg_served'] = chosen['sack_kg'].to_numpy()
         if decision == 'groundnut78':
             purchased, priced = constants['GROUNDNUT_SACK_SOURCES_KG']
@@ -527,8 +535,8 @@ def _sac_gros_inputs(wave, decision):
     return out
 
 
-_SEED_SACK_DECISIONS = ('seed16c_kg', 'seed16c_sack', 'seedarea_kg', 'seedarea_sack',
-                        'groundnut78')
+_SEED_SACK_DECISIONS = ('seed16c_kg', 'seed16c_sack_any', 'seedarea_kg', 'seedarea_sack',
+                        'groundnut78', 'seed16c_oversize', 'seed16c_neither')
 
 
 def inputs_fertiliser_medium_sack_50kg(wave=None):
@@ -548,7 +556,17 @@ def inputs_seed_16c_kilograms(wave=None):
 
 def inputs_seed_sack_weighed_by_16c(wave=None):
     """Original 16B and 16C answers behind seed sacks weighed by 16C."""
-    return _sac_gros_inputs(wave, 'seed16c_sack')
+    return _sac_gros_inputs(wave, 'seed16c_sack_any')
+
+
+def inputs_seed_16c_kilograms_above_ceiling(wave=None):
+    """Original 16B and 16C answers behind the 16C kilogram lines above the seed ceiling."""
+    return _sac_gros_inputs(wave, 'seed16c_oversize')
+
+
+def inputs_seed_16c_fits_neither(wave=None):
+    """Original 16B and 16C answers behind seed lines whose 16C kilograms fit neither reading."""
+    return _sac_gros_inputs(wave, 'seed16c_neither')
 
 
 def inputs_seed_planted_area_kilograms(wave=None):
@@ -657,4 +675,6 @@ def inputs_fertiliser_sack_probable_kilograms(wave=None):
         frames.append(_sack_50kg_inputs_2018(doubt=True))
     if wave in (None, '2021-22'):
         frames.append(_sac_gros_inputs('2021-22', 'sack_doubt'))
+        # Ruling of 2027-01-01: the same guard on medium and small sacks.
+        frames.append(_sac_gros_inputs('2021-22', 'card_sack_doubt'))
     return pd.concat(frames)

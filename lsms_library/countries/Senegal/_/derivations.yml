@@ -1154,18 +1154,21 @@ Senegal::plot_inputs::fertiliser-sack-probable-kilograms:
   waves: ['2018-19', '2021-22']
   columns: [u]
   rule: >-
-    A use of mineral fertiliser recorded as Sac (2018-19) or Sac Gros
-    (2021-22) that the household's own answers read as kilograms is not
-    stated at 50 kg. u keeps the card's unit, so the line has no weight, and
-    Quantity stays the answer. Medium and small sacks are outside this rule. Two rules. Purchase (2018-19): the same input was bought in Kg, in
-    the same number as the sacks used, at a kilogram price, below the #2485
-    classifier's sack screen of 20 times the input's median price per kilogram
-    and 5,000 FCFA a unit. Rate (2021-22): the classifier calls the line a
-    likely sack with no purchase or gift vote, and at 50 kg a sack it exceeds
-    the classifier's ceiling of 600 kg of product per hectare of the
-    household's farm. The rate rule is not applied in 2018-19, where the card
-    says Sac. Three lines: 2018-19 household 486004 (urea), 2021-22 households
-    468011 (urea) and 470012 (NPK).
+    A use of mineral fertiliser recorded as Sac (2018-19), Sac Gros, Sac
+    moyen or Sac Petit (2021-22) that the household's own answers read as
+    kilograms is not given the stated weight of its sack. u keeps the card's
+    unit, so the line has no weight, and Quantity stays the answer. Two
+    rules. Purchase: the same input was bought in Kg, in the same number as
+    the sacks used, at a kilogram price, below the #2485 classifier's sack
+    screen of 20 times the input's median price per kilogram and 5,000 FCFA a
+    unit. It is applied to 2018-19 Sac and to 2021-22 medium and small sacks;
+    on 2021-22 Sac Gros it is the classifier's own kilogram vote. Rate
+    (2021-22): the line has no purchase or gift to vote, and at 50 kg a sack
+    it exceeds the classifier's ceiling of 600 kg of product per hectare of
+    the household's farm. The rate rule is not applied in 2018-19, where the
+    card says Sac. Five lines: 2018-19 household 486004 (urea, Sac); 2021-22
+    households 468011 (urea) and 470012 (NPK) on Sac Gros, and 188001 and
+    192011 (DAP) on Sac moyen.
   function: lsms_library.countries.Senegal._.s16b_2021:derive_sack_probable_kilograms
   inputs: lsms_library.countries.Senegal._.senegal:inputs_fertiliser_sack_probable_kilograms
   raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b,
@@ -1181,7 +1184,14 @@ Senegal::plot_inputs::fertiliser-sack-probable-kilograms:
         486004 used 50 Sac of urea and bought 50 Kg for 8,000 FCFA, 160 FCFA a
         kilogram against a wave median of 190. Of the 7 mineral Sac lines whose
         served purchase equals the count, the other 6 are priced per sack
-        (5,000 to 11,875 FCFA a unit). Review of 2026-12-31.
+        (5,000 to 11,875 FCFA a unit). Review of 2026-12-31. Medium sacks
+        (maintainer ruling on GH #2485, 2027-01-01): 188001 and 192011 each
+        used 50 Sac moyen of DAP and bought 50 Kg, for 30,000 and 10,000 FCFA
+        (600 and 200 FCFA a kilogram; median 240). At 50 kg a sack their
+        rates would be 1,330 and 14,706 kg per hectare. The other two medium
+        lines with an equal-count purchase are priced per sack and stay
+        stated. No medium or small sack meets the rate rule, and no small
+        sack the purchase rule.
     - text: >-
         A likely sack that rests on the parcel card or the rate alone and
         implies more than 600 kg of product per hectare is not a count of
@@ -1208,7 +1218,9 @@ Senegal::plot_inputs::fertiliser-medium-sack-stated-50kg:
     inorganic) recorded in the ten-unit card's Sac moyen (use code 3, visit
     round 2) with a positive quantity is served with u = 'Sac (50 kg)'.
     Quantity stays the number of sacks. Code 3 in visit round 1 is the
-    five-unit card's tonne and is not touched. 393 lines.
+    five-unit card's tonne and is not touched. 391 lines: two more are
+    probably kilograms and are left unstated under
+    Senegal::plot_inputs::fertiliser-sack-probable-kilograms.
   function: lsms_library.countries.Senegal._.s16b_2021:derive_fertiliser_medium_sack_50kg
   inputs: lsms_library.countries.Senegal._.senegal:inputs_fertiliser_medium_sack_50kg
   raw_variables: [grappe, menage, vague, s16bq01, s16bq02, s16bq03a, s16bq03b,
@@ -1217,7 +1229,8 @@ Senegal::plot_inputs::fertiliser-medium-sack-stated-50kg:
     - text: A medium sack of mineral fertiliser weighs 50 kg.
       basis: modelling-choice
       evidence: >-
-        Maintainer ruling on GH #2485, 2026-12-31. Of the 393 lines, 308 bought
+        Maintainer ruling on GH #2485, 2026-12-31. Of the 393 lines in scope
+        (391 served and the 2 left unstated), 308 bought
         the input in kilograms; 264 bought exactly 50 kg per sack used (13
         bought 25, 3 bought 100, 4 the same number as the sacks; median 50).
         Re-measured from s16b_me_sen2021.dta.
@@ -1268,8 +1281,7 @@ Senegal::plot_inputs::seed-read-as-kilogram-by-16c:
   columns: [u]
   rule: >-
     A seed use on use code 2 that the #2485 classifier leaves ambiguous or
-    calls a likely sack (groundnut likely sacks excepted) is served with
-    u = 'Kg' where Section 16C's seed for the household's parcels of the same
+    calls a likely sack is served with u = 'Kg' where Section 16C's seed for the household's parcels of the same
     crop, summed in kilograms, is between 0.5 and 2 times the 16B number.
     Quantity stays the 16B number; the 16C kilograms are not served. 360
     lines: 356 ambiguous and 4 likely sacks.
@@ -1290,10 +1302,23 @@ Senegal::plot_inputs::seed-read-as-kilogram-by-16c:
         9999 and any other unit are no answer.
     - text: >-
         A 16B seed code is matched to the one 16C crop code of the same crop.
-        Other cereals, tubers and other seed name no single 16C crop and have
-        no 16C evidence.
+        Other cereals, tuber cuttings and other seed name no single 16C crop
+        and have no 16C evidence.
       basis: modelling-choice
-      evidence: SEED_CROPS_16C in _/s16b_2021.py, read off both value-label cards.
+      evidence: >-
+        SEED_CROPS_16C in _/s16b_2021.py, read off both value-label cards.
+        The study of 2026-12-31 matched crops by name fragment; the two maps
+        differ on two lines. 335003: 2,000 tuber cuttings, which the study
+        read as kilograms against 2,000 in 16C, have no 16C evidence here.
+        511011: 0.25 of `Combo` seed is matched to 16C gombo (0.25 kg) here
+        and was unmatched in the study. So 356 ambiguous lines in both.
+    - text: >-
+        The served quantity is the 16B number, not the 16C kilograms.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling on GH #2485, 2027-01-01. The two differ on 47 of
+        the 360 lines, 271.7 kg gross (16C higher by 131.7 on 29, lower by
+        140.0 on 18), 8.3 kg net.
     - text: >-
         16C overrides the classifier's likely-sack call on 4 lines (3 millet,
         1 cowpea), whose 16C kilograms are about the 16B number.
@@ -1307,13 +1332,15 @@ Senegal::plot_inputs::seed-sack-weighed-by-16c:
   waves: ['2021-22']
   columns: [u]
   rule: >-
-    A seed use on use code 2 that the classifier leaves ambiguous or calls a
-    likely sack (groundnut likely sacks excepted) is a count of sacks where
-    Section 16C's seed for the household's parcels of the same crop, with
-    every such parcel answered, is 25 to 200 kilograms per 16B unit. The line
+    A seed use is a count of sacks where Section 16C's seed for the
+    household's parcels of the same crop, with every such parcel answered, is
+    25 to 200 kilograms per 16B unit. Scope: use code 2 lines that the
+    classifier leaves ambiguous or calls a likely sack, and, in visit round
+    2, the ten-unit card's Sac moyen and Sac Petit (codes 3 and 4). The line
     is served with u = 'Sac (N kg)', N being its own 16C kilograms divided by
-    the 16B number, to two decimals. Quantity stays the number of sacks. 44
-    lines: 39 ambiguous and 5 likely sacks.
+    the 16B number, to two decimals. Quantity stays the number of sacks. 137
+    lines: 59 on Sac Gros (39 ambiguous and 20 likely sacks, 15 of them
+    groundnut), 67 on Sac moyen and 11 on Sac Petit.
   function: lsms_library.countries.Senegal._.s16b_2021:derive_seed_sack_weighed_by_16c
   inputs: lsms_library.countries.Senegal._.senegal:inputs_seed_sack_weighed_by_16c
   raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq05,
@@ -1325,16 +1352,28 @@ Senegal::plot_inputs::seed-sack-weighed-by-16c:
         16B number is sacks and the household's own 16C kilograms weigh them.
       basis: modelling-choice
       evidence: >-
-        Maintainer ruling on GH #2485, 2026-12-31. 177.5 sacks, 12,456 kg in
-        16C. Weights: 50 kg on 17 lines, 100 on 14, 25 and 60 on 2 each, and
-        26, 33.33, 36, 56, 70, 75, 160, 166.67 and 200 on one each.
+        Maintainer rulings on GH #2485, 2026-12-31 and 2027-01-01 (groundnut
+        likely sacks, and seed in medium and small sacks). Sac Gros: 224.5
+        sacks, 17,041 kg in 16C (groundnut: 47 sacks, 4,585 kg). Sac moyen:
+        160.2 sacks, 7,622 kg. Sac Petit: 32 sacks, 1,310 kg. Weights: 50 kg
+        on 63 lines, 100 on 25, 25 on 15, 60 on 4, 30 on 3.
+    - text: >-
+        A medium or small sack is never read as kilograms: in round 2 the
+        screen said sack. 16C in the kilogram band, or outside both bands,
+        leaves such a line unweighed.
+      basis: modelling-choice
+      evidence: >-
+        Of the 105 positive seed lines on codes 3 and 4 in round 2, 16C
+        weighs 78; 5 medium lines have 16C about equal to the number (62.5
+        units, 63 kg), 11 are outside both bands and 11 have no 16C
+        kilograms.
     - text: >-
         The weight is written to two decimals in the unit label, which is
         where the transforms read it.
       basis: modelling-choice
       evidence: >-
-        Two lines do not divide evenly: 500 kg over 3 sacks (166.67) and over
-        15 (33.33). Served kilograms are 12,455.96, 0.04 below 16C.
+        Served kilograms on Sac Gros are 17,040.96, 0.04 below 16C (500 kg
+        over 3 sacks, 166.67, and over 15, 33.33); on Sac moyen 7,622.07.
   validated_against: tests/test_gh2485_senegal_input_sacks.py
   contents: 'Senegal/_/CONTENTS.org, 2026-12-31, "The other input sacks of 2021-22"'
   since: '2026-12-31'
@@ -1343,12 +1382,12 @@ Senegal::plot_inputs::seed-read-as-kilogram-by-planted-area:
   waves: ['2021-22']
   columns: [u]
   rule: >-
-    An ambiguous seed use on use code 2 that Section 16C does not settle is
-    served with u = 'Kg' where the 16B number per hectare of the crop's
+    An ambiguous seed use on use code 2 for which Section 16C records no
+    kilograms is served with u = 'Kg' where the 16B number per hectare of the crop's
     planted area is inside the crop's seed-rate band and neither 50 nor 100
     times it is. Planted area is the parcel area (GPS, else the farmer's
     estimate) times the crop's share of the parcel, summed over the
-    household's parcels of the crop. Quantity stays the 16B number. 24 lines.
+    household's parcels of the crop. Quantity stays the 16B number. 11 lines.
   function: lsms_library.countries.Senegal._.s16b_2021:derive_seed_planted_area_kilograms
   inputs: lsms_library.countries.Senegal._.senegal:inputs_seed_planted_area_kilograms
   raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq05,
@@ -1370,9 +1409,19 @@ Senegal::plot_inputs::seed-read-as-kilogram-by-planted-area:
     - text: The bands are a choice, and the result is sensitive to it.
       basis: modelling-choice
       evidence: >-
-        On the 96 lines 16C leaves open the test calls 24 kilograms and 8
+        On the 96 lines 16C does not settle the test calls 24 kilograms and 8
         sacks. With the bands halved: 33 and 6. Doubled: 7 and 21. Widened on
-        both sides: 30 and 16. 64 lines stay undetermined and unweighed.
+        both sides: 30 and 16.
+    - text: >-
+        The test is asked only where 16C records no kilograms for the crop.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling on GH #2485, 2027-01-01: 16C kilograms outside both
+        bands decide nothing and the line stays unweighed. 32 of the 96
+        lines have such 16C kilograms; on them the test would have called 13
+        kilograms (51 units) and 5 sacks. On the 64 without 16C kilograms it
+        calls 11 kilograms (181 kg) and 3 sacks (14 sacks); 50 stay
+        undetermined.
   validated_against: tests/test_gh2485_senegal_input_sacks.py
   contents: 'Senegal/_/CONTENTS.org, 2026-12-31, "The other input sacks of 2021-22"'
   since: '2026-12-31'
@@ -1381,11 +1430,11 @@ Senegal::plot_inputs::seed-sack-by-planted-area-unweighed:
   waves: ['2021-22']
   columns: [u]
   rule: >-
-    An ambiguous seed use on use code 2 that Section 16C does not settle, and
-    whose 16B number fits the crop's seed-rate band only as 50 or 100 kg
+    An ambiguous seed use on use code 2 for which Section 16C records no
+    kilograms, and whose 16B number fits the crop's seed-rate band only as 50 or 100 kg
     sacks, is flagged as a count of sacks. u stays 'Sac Gros', so the line
     has no weight: the ruling gives no weight for such a sack. Quantity stays
-    the 16B number. 8 lines.
+    the 16B number. 3 lines.
   function: lsms_library.countries.Senegal._.s16b_2021:derive_seed_planted_area_sacks
   inputs: lsms_library.countries.Senegal._.senegal:inputs_seed_planted_area_sacks
   raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq05,
@@ -1399,8 +1448,8 @@ Senegal::plot_inputs::seed-sack-by-planted-area-unweighed:
       basis: modelling-choice
       evidence: >-
         Maintainer ruling on GH #2485, 2026-12-31 (planted area as a further
-        classifier). Same bands and sensitivity as the kilogram branch. 37.5
-        sacks: groundnut 4 lines, rice 2, maize 1, cotton 1.
+        classifier). Same bands, sensitivity and scope as the kilogram
+        branch. 14 sacks on 3 lines.
   validated_against: tests/test_gh2485_senegal_input_sacks.py
   contents: 'Senegal/_/CONTENTS.org, 2026-12-31, "The other input sacks of 2021-22"'
   since: '2026-12-31'
@@ -1409,11 +1458,13 @@ Senegal::plot_inputs::groundnut-seed-sack-mean-78kg:
   waves: ['2021-22']
   columns: [u]
   rule: >-
-    The 16 groundnut seed uses on use code 2 that the classifier calls likely
-    sacks are served with u = 'Sac (78 kg)': the mean of two estimates of the
-    sack, 100 kg from the kilograms bought per sack used and 56 kg from the
-    price estimate. Quantity stays the number of sacks (50.5 in all). The
-    line's own Section 16C kilograms are not used.
+    A groundnut seed use on use code 2 that the classifier calls a likely
+    sack, and for which Section 16C records no seed kilograms, is served with
+    u = 'Sac (78 kg)': the mean of two estimates of the sack, 100 kg from the
+    kilograms bought per sack used and 56 kg from the price estimate.
+    Quantity stays the number of sacks. One line (household 509006, 3.5
+    sacks). The other 15 groundnut likely sacks are weighed by their own 16C
+    kilograms under Senegal::plot_inputs::seed-sack-weighed-by-16c.
   function: lsms_library.countries.Senegal._.s16b_2021:derive_groundnut_seed_sack_78kg
   inputs: lsms_library.countries.Senegal._.senegal:inputs_groundnut_seed_sack_78kg
   raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq05,
@@ -1428,15 +1479,79 @@ Senegal::plot_inputs::groundnut-seed-sack-mean-78kg:
         Maintainer ruling on GH #2485, 2026-12-31. Kilograms bought per sack
         used: exactly 100 on 10 of the 16 lines (re-measured). Price estimate:
         55.9 kg, 95% interval 39.7 to 78.7, n = 16 (study of 2026-12-31; not
-        re-run here). At 78 kg the 16 lines are 3,939 kg; at 100, 5,050; at
-        56, 2,828.
-    - text: The line's own Section 16C seed kilograms are set aside.
+        re-run here). The line bought 350 kg for its 3.5 sacks and is served
+        273 kg.
+    - text: >-
+        Where 16C records the household's groundnut seed kilograms they are
+        served instead of the mean.
       basis: modelling-choice
       evidence: >-
-        15 of the 16 households record groundnut seed in 16C: 4,585 kg for
-        their 47 sacks, 97.6 kg a sack, against 3,666 kg served.
+        Maintainer ruling on GH #2485, 2027-01-01. 15 of the 16 households
+        record groundnut seed in 16C, each 25 to 200 kg a sack: 4,585 kg for
+        their 47 sacks. At 78 kg on all 16 lines the total was 3,939 kg; it
+        is now 4,858 kg.
   validated_against: tests/test_gh2485_senegal_input_sacks.py
   contents: 'Senegal/_/CONTENTS.org, 2026-12-31, "The other input sacks of 2021-22"'
+Senegal::plot_inputs::seed-16c-kilograms-above-rate-ceiling:
+  waves: ['2021-22']
+  columns: [Derivation]
+  rule: >-
+    A flag. A seed use that Section 16C reads as kilograms
+    (Senegal::plot_inputs::seed-read-as-kilogram-by-16c) whose kilograms per
+    hectare of the household's farm exceed the #2485 classifier's seed
+    ceiling for the crop (50, 100 or 350 kg per hectare) also carries this
+    key. Nothing served changes: the unit is settled, the size is not. A farm
+    with no recorded area counts as above the ceiling. 28 lines, 2,089 kg.
+  function: lsms_library.countries.Senegal._.s16b_2021:derive_seed_16c_kilograms_above_ceiling
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_seed_16c_kilograms_above_ceiling
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq05,
+                  s16bq07a, s16bq07b, s16bq08, s16bq09a, s16bq09b, s16bq09c,
+                  s16cq02, s16cq03, s16cq04, s16cq07, s16cq08, s16cq10a, s16cq10b,
+                  s16aq09a, s16aq09b, s16aq47]
+  assumptions:
+    - text: >-
+        Two sections agreeing on the kilograms do not make the kilograms
+        plausible for the farm; the line is served and marked.
+      basis: modelling-choice
+      evidence: >-
+        Review of 2027-01-01 (finding F4) and the study of 2026-12-31
+        ("kilograms, flagged"). 28 of the 360 lines, 2,089 of their 4,769.55
+        kg. Household 563008: 100 kg of groundnut seed and 100 kg of maize
+        seed on 0.02 ha. The ceilings are the classifier's RATE_UPPER_KG_HA;
+        farm area is its compute_farm_area_ha.
+  validated_against: tests/test_gh2485_senegal_input_sacks.py
+  contents: 'Senegal/_/CONTENTS.org, 2027-01-01, "Input sacks: the rulings of 2027-01-01"'
+  since: '2027-01-01'
+
+Senegal::plot_inputs::seed-16c-fits-neither-reading:
+  waves: ['2021-22']
+  columns: [Derivation]
+  rule: >-
+    A flag. A seed use on use code 2 that the classifier leaves ambiguous or
+    calls a likely sack, and for which Section 16C records seed kilograms
+    that are neither 0.5 to 2 times the 16B number nor 25 to 200 times it,
+    carries this key. u stays 'Sac Gros' and the line has no weight; the
+    planted-area test is not asked. 32 lines, all ambiguous.
+  function: lsms_library.countries.Senegal._.s16b_2021:derive_seed_16c_fits_neither
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_seed_16c_fits_neither
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq05,
+                  s16bq07a, s16bq07b, s16bq08, s16bq09a, s16bq09b, s16bq09c,
+                  s16cq02, s16cq03, s16cq04, s16cq07, s16cq08, s16cq10a, s16cq10b]
+  assumptions:
+    - text: >-
+        16C kilograms that fit neither reading of the 16B number decide
+        nothing, and the line stays unweighed.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling on GH #2485, 2027-01-01. 3,397.5 units in 16B
+        against 1,384.5 kg in 16C. Household 404014 is one: 2,000 Sac Gros of
+        maize seed, 20 kg in 16C and 20 kg bought. Site Q named that line
+        until the other maize seed lines left its unit; it no longer does,
+        and this key is where the line is now marked.
+  validated_against: tests/test_gh2485_senegal_input_sacks.py
+  contents: 'Senegal/_/CONTENTS.org, 2027-01-01, "Input sacks: the rulings of 2027-01-01"'
+  since: '2027-01-01'
+
 Senegal::plot_labor::pay-9999-missing:
   waves: ['2021-22']
   columns: [Wage]

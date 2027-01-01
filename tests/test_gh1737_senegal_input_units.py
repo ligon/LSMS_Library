@@ -41,10 +41,12 @@ def _build(monkeypatch, raw):
     sources = {
         '../Data/s16b_me_sen2021.dta': raw,
         '../Data/s16a_me_sen2021.dta': pd.DataFrame(
-            {'grappe': [9000], 'menage': [1], 's16aq24a': [98.]}),
+            {'grappe': [9000], 'menage': [1], 's16aq02': [1], 's16aq03': [1], 's16aq09a': [1.],
+             's16aq09b': [1], 's16aq47': [float('nan')], 's16aq24a': [98.]}),
         # Section 16C, which the #2485 sack ruling reads for seed.
         '../Data/s16c_me_sen2021.dta': pd.DataFrame(
-            {'grappe': [9000], 'menage': [1], 's16cq10a': [4.]}),
+            {'grappe': [9000], 'menage': [1], 's16cq02': [1], 's16cq03': [1], 's16cq04': [1],
+             's16cq07': [1], 's16cq08': [float('nan')], 's16cq10a': [4.], 's16cq10b': [2]}),
     }
     output = []
 

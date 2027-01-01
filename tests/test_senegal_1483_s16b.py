@@ -106,12 +106,17 @@ def adapter():
                 ('hashlib', ['sha256']),
                 ('lsms_library._senegal_2021_sac_gros_audit',
                  ['classify_sac_gros_lines', 'find_sack_priced_mineral_purchases']),
-                # The #2485 guard reads the classifier's own ceiling and price screen.
+                # The #2485 guard reads the classifier's own ceiling, farm area
+                # and price screen.
+                ('lsms_library._senegal_2021_sac_gros_audit',
+                 ['RATE_UPPER_KG_HA', 'compute_farm_area_ha']),
                 ('lsms_library._senegal_2021_sac_gros_audit', ['RATE_UPPER_KG_HA']),
                 ('lsms_library._senegal_2021_sac_gros_audit',
                  ['MIN_PER_INPUT_PRICE_OBS', 'SACK_PRICE_MEDIAN_MULTIPLE',
                   'SACK_PRICE_MIN_FCFA']),
                 ('lsms_library.derivations', ['union_keys']),
+                # The flag on 16C kilograms reads the classifier's seed ceiling.
+                ('lsms_library._senegal_2021_sac_gros_audit', ['_seed_rate_ceiling']),
                 ('hashlib', ['sha256'])]       # the sack ruling's own digest
     spec = importlib.util.spec_from_file_location('senegal1483_pure', ADAPTER)
     module = importlib.util.module_from_spec(spec)

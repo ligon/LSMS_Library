@@ -666,8 +666,9 @@ class TestHeldDataGH1482:
         # converted: 1,033.21 kg, still pinned as ``before_2485_units`` in
         # tests/test_gh2485_senegal_2021_sac_gros.py.
         # Then 55,094.84; the 129 mineral likely sacks at a stated 50 kg add 8,370.
-        # The guard takes 2,000 back; medium and small sacks add 26,575.50.
-        assert imp.loc[('Senegal', '2021-22', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(88040.34, abs=0.05)
+        # The guard takes 2,000 back; medium and small sacks add 26,575.50;
+        # the guard on two medium sacks (ruling of 2027-01-01) takes 900.
+        assert imp.loc[('Senegal', '2021-22', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(87140.34, abs=0.05)
 
         # Togo 2018 & 2021-22
         tgo18 = s16b.loc[('Togo', '2018')]
