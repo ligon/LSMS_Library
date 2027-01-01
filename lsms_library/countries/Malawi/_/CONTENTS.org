@@ -210,8 +210,8 @@ under either scheme, for either code.*
   (49.8 against 49.6, 53.6 against 52.7).  What the confident classifications
   say is =none=: at 0.85 the tree classifies 155 / 174 plots at 84.5 / 85.1%,
   and with abstention the area within 2x stays at 58 / 67 of 1,123 against 52
-  as labelled.  Using every prediction gives 26-31% within 2x, below the
-  enumerator baseline's 30.8% on the test plots.  The yield rule over the
+  as labelled.  Using every prediction gives 26.1% / 31.0% within 2x, no better
+  than the enumerator baseline's 30.8% on the test plots.  The yield rule over the
   label's readings is right on 27.7% of its 548 decisive plots.
 - /Applied to the plots without GPS/ (frozen best by the stated rule; neither
   passed).  Code 2, logit on all features: 26 of 109 classified (17 acres, 9
