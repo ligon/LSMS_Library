@@ -10712,7 +10712,9 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     (:func:`lsms_library.crop_sale_response.unknown_sale`: a Yes with no
     amount, or an unanswered gate beside a harvest) is omitted, as an
     all-missing group is: its revenue is not known to be 0. A group with a
-    positive sum is kept; that sum is a lower bound.
+    positive sum is kept; that sum is a lower bound. A "No" on a crop whose
+    harvest was unfinished (``gate-no-harvest-unfinished``) is a zero to date
+    and is summed as 0.
     ``attrs['gross_crop_revenue_unknown']`` counts both kinds per wave
     (``zero_omitted``, ``positive_lower_bound``). A frame without the
     column, and any ``value_col`` other than ``Value_sold``, is summed as
@@ -10747,6 +10749,7 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
                 .sum(min_count=1)
                 .dropna())
     # GH #2847, ruling D3: a zero beside a sale of unknown size is not a zero.
+    from . import crop_sale_response as _sale_response
     from .crop_sale_response import COLUMN as _SALE_RESPONSE, unknown_sale
     counts = None
     if value_col == 'Value_sold' and _SALE_RESPONSE in df.columns and len(total):
@@ -10761,7 +10764,9 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
                 'positive_lower_bound': {_k(k): int(c) for k, c in
                                          (holds & total.gt(0)).groupby(wave).sum().items() if c},
             }
-        total = total[~zero.to_numpy()]
+        # Pending a ruling (review F2): the positive totals are kept unless the switch is on.
+        omit = zero | holds if _sale_response.OMIT_POSITIVE_BESIDE_UNKNOWN else zero
+        total = total[~omit.to_numpy()]
     result = total.to_frame('Gross_crop_revenue').sort_index()
     if counts is not None:
         result.attrs['gross_crop_revenue_unknown'] = counts

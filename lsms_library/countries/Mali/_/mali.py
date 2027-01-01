@@ -1199,8 +1199,26 @@ def sale_gate(answer):
     return text.map({'Oui': True, 'Non': False}).astype('boolean')
 
 
+def sale_harvest_unfinished(keys, lines, finished):
+    """True on each gate line whose crop has a harvest line answering "harvest
+    finished?" ``Non``.
+
+    ``keys`` holds the gate lines and ``lines`` the harvest lines, in the same key
+    columns, decoded alike; ``finished`` is the harvest lines' answer.  Where the gate
+    is asked once per household and crop (2017-18, 2021-22) one unfinished plot makes
+    the crop's "Non" a no-sale-to-date.  A line with a NA key part is not matched.
+    """
+    cols = list(keys.columns)
+    lines = pd.DataFrame(lines).reset_index(drop=True).astype('string')
+    unfinished = lines.loc[_unfinished(pd.Series(np.asarray(finished, dtype=object))).to_numpy()]
+    unfinished = unfinished.dropna(subset=cols)[cols].drop_duplicates()
+    found = pd.DataFrame(keys).reset_index(drop=True).astype('string').merge(
+        unfinished.assign(_unfinished=True), on=cols, how='left', validate='many_to_one')
+    return found['_unfinished'].eq(True).fillna(False).to_numpy(dtype=bool)
+
+
 def serve_sale_answers(df, keys, gate, *, quantity, value, on, where=None, not_asked=None,
-                       sentinels=False):
+                       sentinels=False, unfinished=None):
     """``df`` with every "Non" shown as 0 sold and ``Sale_response`` on every row
     (GH #2847, rulings D1 and D2 of 2026-12-31; ``lsms_library.crop_sale_response``).
 
@@ -1210,14 +1228,27 @@ def serve_sale_answers(df, keys, gate, *, quantity, value, on, where=None, not_a
     is ``coded`` here unless the line records a value; an EHCVM 99 is a quantity.  No row is added
     and no recorded amount moves: both are asserted.  The tally rides on
     ``attrs['sale_response']``.
+
+    ``unfinished`` marks the gate lines of a crop whose harvest was not finished at
+    the interview ("Avez-vous fini la récolte?" Non).  Their "Non" is still 0 sold
+    (the forms ask what was "déjà vendue"), marked ``gate-no-harvest-unfinished``:
+    no sale to date (ruling on review of GH #2847, 2026-12-31).
+
+    This is the ONLY step that writes a zero for a "Non": ``serve`` refuses a No key
+    whose row already holds a zero.  Every "Non" must reach a served row (D2 has no
+    case in Mali); a key that matches none, a spelling mismatch included, is refused.
     """
     from lsms_library.crop_sale_response import answers, serve
     quantity = pd.to_numeric(pd.Series(np.asarray(quantity, dtype=object)), errors='coerce')
     value = pd.to_numeric(pd.Series(np.asarray(value, dtype=object)), errors='coerce')
     code = _is_quantity_sentinel(quantity).to_numpy(dtype=bool) & bool(sentinels)
     answered = answers(keys, np.asarray(gate, dtype=object), quantity=quantity.mask(code),
-                       value=value, coded=code & value.isna().to_numpy(), not_asked=not_asked)
+                       value=value, coded=code & value.isna().to_numpy(), not_asked=not_asked,
+                       unfinished=unfinished)
     out, report = serve(df, answered, on=on, where=where, clear=SALE_ZERO_CLEARS)
+    lost = {k: n for k, n in report['answers_without_row'].items() if k.startswith('gate-no')}
+    if lost:
+        raise ValueError(f'crop_production: a "Non" matches no served row: {lost}')
     for col in ('Quantity_sold', 'Value_sold'):
         before = pd.to_numeric(df[col], errors='coerce').astype('float64')
         if len(out) != len(df) or out[col].sum() != before.sum() or (

@@ -380,7 +380,7 @@ class TestServed:
         _same(w18["Quantity"], oracle["Quantity"])
         for col in ("Quantity_sold", "Value_sold"):
             _same(w18[col], oracle[col].mask(no, 0.0))
-        assert w18["Sale_response"].eq("gate-no").fillna(False).equals(no)
+        assert w18["Sale_response"].isin(["gate-no", "gate-no-harvest-unfinished"]).fillna(False).equals(no)
         for col in ("u", "Unit_sold"):
             pd.testing.assert_series_equal(
                 w18[col].astype("string"), oracle[col].astype("string"), check_names=False)
@@ -492,7 +492,7 @@ class TestServed:
         # Re-pinned for GH #2847 (rulings 2026-12-31, replacing 2026-11-04): the only
         # zeros are the "Non" answers, each marked gate-no; the file records no 0.
         rows = flat[flat.t == wave]
-        no = rows.Sale_response.eq("gate-no").fillna(False)
+        no = rows.Sale_response.isin(["gate-no", "gate-no-harvest-unfinished"]).fillna(False)
         assert int(no.sum()) == {"2018-19": 5275, "2021-22": 4604}[wave]
         assert int((rows.Quantity_sold == 0).sum()) == int(no.sum())
         assert int((rows.Value_sold == 0).sum()) == int(no.sum())

@@ -650,7 +650,8 @@ class TestServedEHCVM2:
         at = flat.loc[gate_no & sold, ["i", "crop"]].merge(cp, on=["i", "crop"])
         if "Sale_response" in cp.columns:
             assert at[["Value_sold", "Quantity_sold"]].eq(0).all().all()
-            assert at["Sale_response"].eq("gate-no").all()
+            # ... under either name: a "No" on an unfinished harvest has its own.
+            assert at["Sale_response"].isin(["gate-no", "gate-no-harvest-unfinished"]).all()
         else:
             assert at[["Value_sold", "Quantity_sold"]].isna().all().all()
         assert at[["i", "crop"]].drop_duplicates().shape[0] == int((gate_no & sold).sum())

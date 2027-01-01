@@ -130,7 +130,8 @@ from mali import (eaci17_i as mali_i, crop_production_finalize, producing_trees,
                   eaci17_crop_conditions, eaci17_crop_condition_labels,
                   stamp_hh_crop_sale, _is_quantity_sentinel,
                   eaci17_plot_ids as _plot, stamp_eaci17_harvest_to_date,
-                  _crop_labels as crop_labels, sale_gate, serve_sale_answers)
+                  _crop_labels as crop_labels, sale_gate, sale_harvest_unfinished,
+                  serve_sale_answers)
 
 WAVE = '2017-18'
 
@@ -314,11 +315,17 @@ df['Derivation'] = stamp_eaci17_harvest_to_date(
 # (a zero needs no allocation and no Farm-level row); until then it reached a crop on
 # one plot only.  A Leger 'Oui' (asked 7G.20, never 7G.21 / 7G.22) is gate-yes-blank
 # and stays NA: a sale of unknown size.  Tree rows (11F) have no gate.
+# A 'Non' on a crop with an unfinished s7f line (7F.10) is no sale to date.
+gate_keys = pd.DataFrame({'i': s7g['i'], 'crop': crop_labels(s7g['s7gq01'])})
 df = serve_sale_answers(
-    df, pd.DataFrame({'i': s7g['i'], 'crop': crop_labels(s7g['s7gq01'])}),
+    df, gate_keys,
     sale_gate(s7g['s7gq20']), quantity=s7g['s7gq21a'], value=s7g['s7gq22'],
     on=['i', 'crop'],
-    where=~df['perennial'].fillna(False).to_numpy(dtype=bool), sentinels=True)
+    where=~df['perennial'].fillna(False).to_numpy(dtype=bool), sentinels=True,
+    unfinished=sale_harvest_unfinished(
+        gate_keys, pd.DataFrame({'i': harvest_lines['i'].to_numpy(),
+                                 'crop': crop_labels(harvest_lines['crop']).to_numpy()}),
+        harvest_lines['finished']))
 
 assert len(df) > 0, "crop_production 2017-18 produced no rows"
 assert df.index.is_unique, "Non-unique (t, i, plot, crop, condition) in crop_production 2017-18"

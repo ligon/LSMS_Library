@@ -3054,13 +3054,17 @@ Columns:
         What the survey holds for the sale cells (`Quantity_sold`,
         `Value_sold`) of THIS row (GH #2847, rulings of 2026-12-31).  The one
         sale marker every country serves; the spellings are
-        `crop_disposition`'s `Response` plus `not-asked`
-        (`lsms_library/crop_sale_response.py`):
+        `crop_disposition`'s `Response` plus `not-asked` and
+        `gate-no-harvest-unfinished` (`lsms_library/crop_sale_response.py`):
           reported        -- an amount is recorded on this row, 0 included;
           gate-no         -- the "did you sell?" answer covering this row is No
                              and no amount is recorded: both cells are 0, on
                              every served row of the crop the answer covers
                              (D1).  A zero that is NOT a recorded amount;
+          gate-no-harvest-unfinished -- as gate-no (both cells are 0), on a
+                             crop whose harvest was not finished at the
+                             interview: no sale TO DATE.  The household may
+                             sell later (Mali: see `planned_crop_sales`);
           gate-yes-blank  -- Yes, and no amount recorded: a sale of unknown
                              size; the cells are NA;
           blank           -- the gate was asked and is unanswered; NA;
@@ -3075,10 +3079,13 @@ Columns:
         row (`plot_id = 'Farm-level'`).  A No on a
         crop with no served row writes nothing (D2).  No `Derivation` key is
         added for `gate-no`: this column is the per-row disclosure (one
-        carrier per row).  `gross_crop_revenue` reads it (D3).
+        carrier per row).  `gross_crop_revenue` reads it (D3).  On a zero from
+        a No the sold unit, its state, its factor and `Quantity_sold_kg` are
+        NA: a zero claims no unit, and its kilograms are not served as 0.
       spellings:
         reported: []
         gate-no: []
+        gate-no-harvest-unfinished: []
         gate-yes-blank: []
         blank: []
         coded: []

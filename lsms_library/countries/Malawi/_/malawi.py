@@ -3190,33 +3190,37 @@ def _serve_no_sales(harv, sale_pieces):
     rows on which the ladder put no report. The row claims no unit, state or
     derivation key. ``Sale_gate = no`` with ``Sale_coverage = blank`` marks it.
     """
+    from lsms_library.crop_sale_response import GATE_NO, answers, serve
     lines = _sale_pieces(list(sale_pieces))
     lines = lines[lines['i'].notna() & lines['_crop_code'].notna()]
     key = ['i', '_crop_code', 'perennial']
-    lines = lines.assign(perennial=lines['_from_module_q'].astype(bool))
-    n = lines.groupby(key, as_index=False)[_SALE_COUNTS].sum()
-    silent = ~n[[c for c in _SALE_COUNTS if c not in ('_sale_no', '_sale_blank')]].gt(0).any(axis=1)
-    no = n.loc[silent & n['_sale_no'].gt(0), key]
     types = {'i': 'string', '_crop_code': 'Int64', 'perennial': 'boolean'}
-    said_no = harv[key].astype(types).merge(
-        no.astype(types), on=key, how='left', indicator=True, validate='m:1')['_merge'].eq('both')
-    at = said_no.to_numpy() & harv['Sale_gate'].isna().to_numpy()
+    lines = lines.assign(perennial=lines['_from_module_q'].astype(bool))
+    # GH #2847: the shared rule decides (``crop_sale_response.answers`` / ``serve``).
+    # Each piece is the tally of its lines.  The tallies, not the summed amounts, say
+    # whether a line recorded an amount (a pair of recorded zeros counts as none, as
+    # before).  A piece holding a Yes reads Yes; else one with an unknown gate reads
+    # unanswered; else one with a No reads No.
+    amounts = lines[['_sale_both', '_sale_quantity_only', '_sale_value_only',
+                     '_sale_unmatched']].gt(0).any(axis=1).to_numpy(dtype=bool)
+    yes = lines['_sale_yes'].gt(0).to_numpy(dtype=bool)
+    no = lines['_sale_no'].gt(0).to_numpy(dtype=bool) & ~lines['_sale_unknown'].gt(0).to_numpy(dtype=bool)
+    gate = np.where(yes, True, np.where(no, False, None)).astype(object)
+    answered = answers(lines[key].astype(types), gate, quantity=np.where(amounts, 1., np.nan))
+    # Only the rows on which the ladder put no report; no real sale's placement moves.
+    open_rows = harv['Sale_gate'].isna().to_numpy()
+    served, _ = serve(harv.astype({k: types[k] for k in key}), answered, on=key, where=open_rows)
+    response = served['Sale_response'].to_numpy(dtype=object, na_value=None)
+    at = (response == GATE_NO) & open_rows
     harv = harv.copy()
     harv.loc[at, ['Quantity_sold', 'Value_sold']] = 0.
     harv.loc[at, 'Sale_gate'], harv.loc[at, 'Sale_coverage'] = 'no', 'blank'
-    # GH #2847: the other answers that record no amount are a sale of unknown size
-    # (a Yes) or no answer (a blank gate, alone or beside a No).  They change no
-    # value; ``with_sale_response`` shows them on the rows the ladder left empty.
-    amounts = n[['_sale_both', '_sale_quantity_only', '_sale_value_only', '_sale_unmatched']].gt(0).any(axis=1)
-    other = n.loc[~amounts & ~(silent & n['_sale_no'].gt(0)), key].assign(
-        _sale_key_response=np.where(n.loc[~amounts & ~(silent & n['_sale_no'].gt(0)), '_sale_yes'].gt(0),
-                                    'gate-yes-blank', 'blank'))
-    answer = harv[key].astype(types).merge(other.astype(types | {'_sale_key_response': 'string'}),
-                                          on=key, how='left', validate='m:1')['_sale_key_response']
+    # The other answers that record no amount are a sale of unknown size (a Yes) or
+    # no answer (a blank gate, alone or beside a No).  They change no value;
+    # ``with_sale_response`` shows them on the rows the ladder left empty.
     # Transient column, consumed by ``with_sale_response``.
-    harv['_sale_key_response'] = pd.array(
-        answer.where(harv['Sale_gate'].isna().to_numpy()).to_numpy(dtype=object, na_value=None),
-        dtype='string')
+    other = np.isin(response, ('gate-yes-blank', 'blank')) & open_rows
+    harv['_sale_key_response'] = pd.array(np.where(other, response, None), dtype='string')
     return harv
 
 
@@ -3240,6 +3244,7 @@ def with_sale_response(frame):
       else NA (no sale record, or the crop's sale is on another row).
     """
     from lsms_library import crop_sale_response as R
+    from lsms_library.crop_sale_response import classify  # by name: the cache follows an edit
     gate = frame['Sale_gate'].astype('string').to_numpy(dtype=object, na_value=None)
     blank = frame['Sale_coverage'].astype('string').eq('blank').fillna(False).to_numpy(dtype=bool)
     q = pd.to_numeric(frame['Quantity_sold'], errors='coerce').to_numpy(dtype='float64', na_value=np.nan)
@@ -3248,14 +3253,13 @@ def with_sale_response(frame):
     positive = (np.nan_to_num(q) > 0) | (np.nan_to_num(v) > 0)
     yes, no = gate == 'yes', gate == 'no'
     other = (gate == 'unknown') | (gate == 'mixed')
-    out = np.full(len(frame), None, dtype=object)
-    out[recorded] = R.REPORTED
-    out[other & ~recorded] = R.BLANK
-    out[other & blank] = R.BLANK
-    out[yes & (blank | ~recorded)] = R.GATE_YES_BLANK
-    out[yes & recorded & ~blank & ~positive] = R.CONTRADICTS_GATE
-    out[no & positive] = R.CONTRADICTS_GATE
-    out[no & blank & ~positive] = R.GATE_NO
+    # One classifier for every country.  ``blank`` coverage says the lines recorded
+    # no amount, so the zeros on such a row are the No's, not a report.
+    none = blank & ~positive
+    out = classify(np.where(yes, True, np.where(no, False, None)).astype(object),
+                   np.where(none, np.nan, q), np.where(none, np.nan, v))
+    out[~(yes | no | other) & ~recorded] = None      # no matched report, nothing on the row
+    out[no & ~blank & ~recorded] = None
     frame = frame.copy()
     if '_sale_key_response' in frame.columns:
         key = frame.pop('_sale_key_response').astype('string').to_numpy(dtype=object, na_value=None)
@@ -3666,7 +3670,7 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     harv = harv[harv['crop'].notna()]
 
     if farm is not None and len(farm):
-        harv = pd.concat([harv, farm.reindex(columns=harv.columns)], ignore_index=True)
+        harv = pd.concat([harv, farm.assign(_sale_key_response=pd.NA)[harv.columns]], ignore_index=True)
 
     harv['t'] = t
 

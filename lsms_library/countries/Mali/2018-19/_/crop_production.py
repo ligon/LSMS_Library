@@ -75,8 +75,8 @@ df = finish_ehcvm_crop_production(stamp_harvest_to_date(df), '2018-19')
 # Sale_response = gate-no.  The form sends a nil harvest, and a harvest not yet begun
 # (16C.11, "Si 100% -> culture suivante"), past the gate: an unanswered gate on such a
 # line is not-asked; on any other line it would be blank (none is).  A 'Non' on an
-# unfinished harvest is a No to date and is served 0 like any other (CONTENTS.org puts
-# the count to the maintainer).
+# unfinished harvest (16C.10) is no sale to date: 0 like any other, marked
+# gate-no-harvest-unfinished.
 finished = src['s16cq10'].astype('string').str.strip()
 skipped = (finished.eq('Recolte nulle')
            | (finished.eq('Non') & pd.to_numeric(src_codes['s16cq11'], errors='coerce').eq(100)))
@@ -85,7 +85,8 @@ df = serve_sale_answers(
                       'plot_id': ehcvm_plot_ids(src).values,
                       'crop': ehcvm_crop_labels(src['s16cq04']).values}),
     sale_gate(src['s16cq15']), quantity=src['s16cq16a'], value=src['s16cq17'],
-    on=['i', 'plot_id', 'crop'], not_asked=skipped.fillna(False).to_numpy())
+    on=['i', 'plot_id', 'crop'], not_asked=skipped.fillna(False).to_numpy(),
+    unfinished=finished.eq('Non').fillna(False).to_numpy())
 
 assert len(df) == len(src), 'crop_production 2018-19 lost a source row'
 to_parquet(df, 'crop_production.parquet')

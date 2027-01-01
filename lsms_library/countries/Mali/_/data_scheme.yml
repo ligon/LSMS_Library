@@ -291,7 +291,9 @@ Data Scheme:
     # "DID NOT SELL" IS 0, IN EVERY WAVE (GH #2847, rulings 2026-12-31, replacing
     # the 2026-11-04 ruling).  A 'Non' to the sale gate (s3aq22, s7gq20, s16cq15,
     # s16dq04) with no amount is Quantity_sold 0 and Value_sold 0 on every served
-    # row of the crop it covers, marked Sale_response = gate-no; no row is added,
+    # row of the crop it covers, marked Sale_response = gate-no, or
+    # gate-no-harvest-unfinished where the crop's harvest was not finished at the
+    # interview (no sale to date; still 0); no row is added,
     # and a 'Non' whose crop has no served row writes nothing.  Sale_response says
     # what the file holds on every other row too (reported, gate-yes-blank for a
     # 2017-18 Leger 'Oui', blank, not-asked, contradicts-gate; NA where the crop

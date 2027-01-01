@@ -61,7 +61,8 @@ from mali import (derive_hh_crop_harvest_total, derive_hh_crop_sale_attachment,
                   ehcvm_crop_sold_conditions, ehcvm_sold_kilograms,
                   ehcvm_crop_labels, ehcvm_dispositions, ehcvm_household_ids,
                   ehcvm_intercropped, ehcvm_is_sale, ehcvm_plot_ids, ehcvm_unit_labels,
-                  finish_ehcvm_crop_production, sale_gate, serve_sale_answers,
+                  finish_ehcvm_crop_production, sale_gate, sale_harvest_unfinished,
+                  serve_sale_answers,
                   stamp_harvest_to_date,
                   stamp_sold_kg_estimate, stamp_survey_kg_estimate)
 
@@ -138,11 +139,14 @@ df = finish_ehcvm_crop_production(df, '2021-22')
 # answers per household and crop (16D.04, "2=Non -> 16D.12"): a 'Non' is 0 sold on
 # EVERY served row of that crop, Sale_response = gate-no, and no row is added.  A crop
 # with no s16d record keeps NA and no marker.
+# A 'Non' on a crop with an unfinished s16c line (16C.11) is no sale to date.
+gate_keys = pd.DataFrame({'i': ehcvm_household_ids(records, wave='2021-22').astype('string').values,
+                          'crop': ehcvm_crop_labels(records['s16dq01']).values})
 df = serve_sale_answers(
-    df, pd.DataFrame({'i': ehcvm_household_ids(records, wave='2021-22').astype('string').values,
-                      'crop': ehcvm_crop_labels(records['s16dq01']).values}),
+    df, gate_keys,
     sale_gate(records['s16dq04']), quantity=records['s16dq05a'], value=records['s16dq06'],
-    on=['i', 'crop'])
+    on=['i', 'crop'],
+    unfinished=sale_harvest_unfinished(gate_keys, harvest[['i', 'crop']], src['s16cq11']))
 
 assert len(df) >= len(src), 'crop_production 2021-22 lost a source row'
 to_parquet(df, 'crop_production.parquet')

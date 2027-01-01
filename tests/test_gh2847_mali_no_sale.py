@@ -30,13 +30,22 @@ GATES = {
 #: (repeated lines of one plot and crop are one row).  2017-18: 13,012 ``Non`` records
 #: on 19,983 field rows, 8,806 of them the single-plot rows that were 0 before.
 #: 2021-22: 3,928 ``Non`` records on 4,604 rows, 181 of them a Farm-level derived harvest.
+#: A ``Non`` on a crop whose harvest was unfinished at the interview is 0 too, under
+#: its own name (``gate-no-harvest-unfinished``: no sale to date).
+UNFINISHED = "gate-no-harvest-unfinished"
+NO = ["gate-no", UNFINISHED]
 RESPONSES = {
-    "2014-15": {"gate-no": 9112, "reported": 1191, "contradicts-gate": 34, "coded": 3, "NA": 1},
-    "2017-18": {"gate-no": 19983, "gate-yes-blank": 2500, "blank": 1005, "reported": 846,
-                "NA": 586, "contradicts-gate": 1},
-    "2018-19": {"gate-no": 5275, "reported": 2111, "not-asked": 606},
-    "2021-22": {"gate-no": 4604, "NA": 1754, "reported": 1140},
+    "2014-15": {"gate-no": 8962, UNFINISHED: 150, "reported": 1191, "contradicts-gate": 34,
+                "coded": 3, "NA": 1},
+    "2017-18": {"gate-no": 19907, UNFINISHED: 76, "gate-yes-blank": 2500, "blank": 1005,
+                "reported": 846, "NA": 586, "contradicts-gate": 1},
+    "2018-19": {"gate-no": 5035, UNFINISHED: 240, "reported": 2111, "not-asked": 606},
+    "2021-22": {"gate-no": 4181, UNFINISHED: 423, "NA": 1754, "reported": 1140},
 }
+#: The unfinished-harvest rows: (rows, household-crops, households, rows also keyed
+#: ``harvest-to-date``, which needs a recorded harvest quantity).
+UNFINISHED_ROWS = {"2014-15": (150, 110, 87, 0), "2017-18": (76, 54, 46, 67),
+                   "2018-19": (240, 222, 183, 238), "2021-22": (423, 269, 237, 223)}
 #: Rows whose two sale cells went from NA to 0.  2014-15 already served its ``Non``.
 NEW_ZEROS = {"2014-15": 0, "2017-18": 11177, "2018-19": 5275, "2021-22": 4604}
 ZEROS_BEFORE = {"2014-15": (9502, 9390), "2017-18": (8864, 8806), "2018-19": (0, 0), "2021-22": (0, 0)}
@@ -86,7 +95,7 @@ def test_rows_by_response(served, t):
 @pytest.mark.parametrize("t", list(GATES))
 def test_a_gate_no_row_is_zero_and_zero_without_an_amount_is_a_gate_no(served, t):
     rows = _wave(served, t)
-    no = rows["Sale_response"].eq("gate-no").fillna(False)
+    no = rows["Sale_response"].isin(NO).fillna(False)
     assert rows.loc[no, ["Quantity_sold", "Value_sold"]].eq(0).all(axis=None)
     # A zero has no unit, factor, kilograms or state of its own.
     for column in ("Unit_sold", "KgFactor_sold", "Quantity_sold_kg", "Condition_sold"):
@@ -118,10 +127,11 @@ def test_a_household_crop_no_is_on_every_row_of_the_crop(served, t):
     field = rows[rows["perennial"].ne(True).fillna(True)]
     per_crop = field.groupby(["i", "crop"])["Sale_response"].agg(
         lambda s: frozenset(s.fillna("NA")))
-    with_no = per_crop[per_crop.map(lambda s: "gate-no" in s)]
-    assert with_no.map(lambda s: s == frozenset({"gate-no"})).all()
+    with_no = per_crop[per_crop.map(lambda s: bool(s & set(NO)))]
+    # One answer per household and crop: every row of the crop carries the same one.
+    assert with_no.map(lambda s: s in (frozenset({"gate-no"}), frozenset({UNFINISHED}))).all()
     # Rows on several plots, which no single-plot rule reached.
-    several = field[field["Sale_response"].eq("gate-no")].groupby(["i", "crop"]).size()
+    several = field[field["Sale_response"].isin(NO)].groupby(["i", "crop"]).size()
     assert int((several > 1).sum()) > 300
 
 
@@ -149,9 +159,9 @@ def test_2017_a_non_reaches_every_plot_and_a_leger_oui_stays_unknown(served):
     both = field.merge(per_crop, on=["i", "crop"], how="left")
     plain_no = both.gates.map(lambda s: s == frozenset({"Non"})) & ~both.amount.fillna(False).astype(bool)
     assert int(plain_no.sum()) == 19983
-    assert both.loc[plain_no, "Sale_response"].eq("gate-no").all()
+    assert both.loc[plain_no, "Sale_response"].isin(NO).all()
     assert both.loc[plain_no, ["Quantity_sold", "Value_sold"]].eq(0).all(axis=None)
-    assert not both.loc[~plain_no, "Sale_response"].eq("gate-no").any()
+    assert not both.loc[~plain_no, "Sale_response"].isin(NO).any()
     oui_blank = both.gates.map(lambda s: s == frozenset({"Oui"})) & ~both.amount.fillna(False).astype(bool)
     assert int(oui_blank.sum()) == 2500
     assert both.loc[oui_blank, "Sale_response"].eq("gate-yes-blank").all()
@@ -175,6 +185,30 @@ def test_2018_a_skipped_gate_is_not_asked_and_an_unfinished_non_is_a_no(served):
     assert len(rows) == len(s16c)
 
 
+@pytest.mark.parametrize("t", list(GATES))
+def test_a_non_on_an_unfinished_harvest_is_zero_under_its_own_name(served, t):
+    rows = _wave(served, t)
+    unfinished = rows[rows["Sale_response"].eq(UNFINISHED).fillna(False)]
+    keyed = unfinished["Derivation"].astype("string").str.contains("harvest-to-date", regex=False)
+    assert (len(unfinished), len(unfinished.drop_duplicates(["i", "crop"])),
+            unfinished["i"].nunique(), int(keyed.fillna(False).sum())) == UNFINISHED_ROWS[t]
+    assert unfinished[["Quantity_sold", "Value_sold"]].eq(0).all(axis=None)
+
+
+def test_the_unfinished_lines_are_the_files(served):
+    """Line-grain waves: the row's own "harvest finished?" answer (3A.05, 16C.10)."""
+    s3a = _raw("2014-15")
+    non = s3a["s3aq22"].astype("string").str.strip().eq("Non")
+    assert int((non & s3a["s3aq05"].astype("string").str.strip().eq("Non")).sum()) == 150
+    s16c = _raw("2018-19")
+    both = (s16c["s16cq15"].astype("string").str.strip().eq("Non")
+            & s16c["s16cq10"].astype("string").str.strip().eq("Non"))
+    assert int(both.sum()) == 240
+    # One served row per source line in both: the counts are the rows'.
+    for t, n in (("2014-15", 150), ("2018-19", 240)):
+        assert int(_wave(served, t)["Sale_response"].eq(UNFINISHED).sum()) == n
+
+
 def test_2021_crop_production_and_crop_disposition_agree_on_every_answer(served):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -193,7 +227,8 @@ def test_2021_crop_production_and_crop_disposition_agree_on_every_answer(served)
     silent = both[both["_merge"].eq("right_only")]
     assert silent["responses"].map(len).eq(0).all() and silent["value"].isna().all()
     no = both[both["Response"].eq("gate-no")]
-    assert no["responses"].map(lambda s: s == frozenset({"gate-no"})).all()
+    assert no["responses"].map(lambda s: s in (frozenset({"gate-no"}), frozenset({UNFINISHED}))).all()
+    assert int(no["responses"].map(lambda s: s == frozenset({UNFINISHED})).sum()) == 269
     assert no["quantity"].eq(0).all() and no["value"].eq(0).all()
     assert no["Quantity"].eq(0).all() and no["Value"].eq(0).all()
     reported = both[both["Response"].eq("reported")]

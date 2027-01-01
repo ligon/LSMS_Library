@@ -8383,8 +8383,12 @@ amounts beside it are the form's, not a refusal:
 | 2018-19 | =s16cq15=, harvest line        |         5,275 |                 5,275 |                   5,275 |
 | 2021-22 | =s16dq04=, household and crop  |         3,928 |                 4,604 |                   4,604 |
 
-- 2014-15 served these zeros already; its values do not move.  9,117 lines are 9,112 rows because
-  repeated lines of one plot and crop are one served row.
+- 2014-15 served these zeros already; its values do not move.  By line: 9,109 keys hold one
+  =Non= line; 3 keys hold two (6 lines, 3 rows); and 2 =Non= lines share a key with an =Oui=
+  line that records 0 and 0, so their rows are =contradicts-gate=.  9,109 + 6 + 2 = 9,117 lines;
+  9,109 + 3 = 9,112 rows.  No =Non= line has a missing key.  The build before this served 9,323
+  zero rows in the wave: these 9,112, 177 =reported= (a recorded 0 under =Manquant= or =Oui=)
+  and 34 =contradicts-gate=.
 - 2017-18 served 0 on the 8,806 rows of a crop on one plot and NA on the 11,177 rows of the 4,206
   =Non= records whose crop is on several plots.  All 19,983 are 0 now.  The 1,607 Leger =Oui=
   records stay NA and mark their 2,500 rows =gate-yes-blank=: a sale of unknown size.  The 773
@@ -8403,12 +8407,15 @@ amounts beside it are the form's, not a refusal:
 
 =Sale_response= by wave (served rows):
 
-| wave    | gate-no | reported | gate-yes-blank | blank | not-asked | contradicts-gate | coded |    NA |
-|---------+---------+----------+----------------+-------+-----------+------------------+-------+-------|
-| 2014-15 |   9,112 |    1,191 |              0 |     0 |         0 |               34 |     3 |     1 |
-| 2017-18 |  19,983 |      846 |          2,500 | 1,005 |         0 |                1 |     0 |   586 |
-| 2018-19 |   5,275 |    2,111 |              0 |     0 |       606 |                0 |     0 |     0 |
-| 2021-22 |   4,604 |    1,140 |              0 |     0 |         0 |                0 |     0 | 1,754 |
+| wave    | gate-no | gate-no-harvest-unfinished | reported | gate-yes-blank | blank | not-asked | contradicts-gate | coded |    NA |
+|---------+---------+----------------------------+----------+----------------+-------+-----------+------------------+-------+-------|
+| 2014-15 |   8,962 |                        150 |    1,191 |              0 |     0 |         0 |               34 |     3 |     1 |
+| 2017-18 |  19,907 |                         76 |      846 |          2,500 | 1,005 |         0 |                1 |     0 |   586 |
+| 2018-19 |   5,035 |                        240 |    2,111 |              0 |     0 |       606 |                0 |     0 |     0 |
+| 2021-22 |   4,181 |                        423 |    1,140 |              0 |     0 |         0 |                0 |     0 | 1,754 |
+
+The two =gate-no= columns together are the "served rows =gate-no=" of the table above; both
+are 0 and 0.
 
 2014-15's 34 =contradicts-gate= are =Oui= lines that record 0 only, and its =Manquant= lines
 (193, never a "no") are =reported= where they record a 0.
@@ -8426,7 +8433,7 @@ amount, or an unanswered gate beside a harvest: the ruling's two cases) is missi
 
 Of 2017-18's 830, 784 hold only Leger =Oui= rows of unknown size, 38 an unanswered gate beside a
 harvest, and 8 both.  One 2017-18 household with a positive revenue beside an unknown sale is
-kept: that sum is a lower bound.  *Not counted as unknown, and put to the maintainer*: a coded
+kept: that sum is a lower bound.  *Not counted as unknown, pending a ruling* (table below): a coded
 amount and a sold quantity whose receipt is blank.  Counting them would omit 5, 10, 0 and 1
 more households (2 of 2014-15's 5 through a coded amount).
 The EAC-I and EHCVM means are now on one denominator; EHCVM is still about five times EAC-I.
@@ -8434,12 +8441,41 @@ The EAC-I and EHCVM means are now on one denominator; EHCVM is still about five 
 *=crop_disposition=.*  The two tables now agree on every 2021-22 answer: 3,928 =gate-no= and
 1,140 =reported= household-crops on both sides (=tests/test_gh2847_mali_no_sale.py=).
 
-*Open, put to the maintainer: a =Non= during an unfinished harvest.*  3A.23, 7G.21, 16C.16 and
-16D.05 ask the quantity "déjà vendue", so a =Non= on an unfinished harvest says nothing was sold
-yet.  It is served 0 like any other =Non= (a No is a No).  The answers concerned: 2017-18, 54
-=Non= records with an unfinished s7f line (76 lines); 2018-19, 240 lines (237 with a harvest to
-date); 2021-22, 269 records with an unfinished s16c line (423 lines).  Served =gate-no= rows that
-are also keyed =harvest-to-date=: 67, 238 and 223.  If those were treated as sales of unknown
-size instead, =gross_crop_revenue= would list 4,907, 2,936 and 2,253 households (means 42,868,
-212,355 and 185,840 FCFA) in place of 4,947, 3,101 and 2,401.  2014-15 asks it too (3A.05, =s3aq05=): 150 of its =Non= lines are on an
-unfinished harvest, and they were 0 before this change.
+*A =Non= during an unfinished harvest is 0, under its own name* (ruling on the review of this
+change, 2026-12-31).  3A.23, 7G.21, 16C.16 and 16D.05 ask the quantity "déjà vendue", so every
+sale amount, zero or positive, is what had been sold by the interview.  A =Non= on a crop whose
+harvest was not finished ("Avez-vous fini la récolte?" =Non=: 3A.05 =s3aq05=, 7F.10 =s7fq10=,
+16C.10 =s16cq10=, 2021-22 =s16cq11=) is served 0 like any other and marked
+=gate-no-harvest-unfinished=: no sale to date.  Where the gate is asked once per household and
+crop (2017-18, 2021-22), one unfinished plot marks every row of the crop.
+
+| wave    | =Non= answers concerned | served rows | household-crops | households | rows also keyed =harvest-to-date= |
+|---------+-------------------------+-------------+-----------------+------------+-----------------------------------|
+| 2014-15 | 150 lines               |         150 |             110 |         87 |                                 0 |
+| 2017-18 | 54 records              |          76 |              54 |         46 |                                67 |
+| 2018-19 | 240 lines               |         240 |             222 |        183 |                               238 |
+| 2021-22 | 269 records             |         423 |             269 |        237 |                               223 |
+
+The =harvest-to-date= key needs a recorded harvest quantity, so it finds only part of these rows
+(2014-15 has no such key); the marker finds all of them.  Why a label and not a missing value:
+the reviewer's count from =planned_crop_sales= is that 57 of the 269 unfinished 2021-22 =Non=
+records plan a sale from stock (21%) against 198 of the 3,659 finished ones (5%), and in 2018-19
+10% of unfinished lines answer =Oui= against 29% of finished ones.  A user who wants finished
+harvests only drops the marked rows.  Were they treated as sales of unknown size instead,
+=gross_crop_revenue= would list 4,907, 2,936 and 2,253 households in 2017-18, 2018-19 and 2021-22
+(means 42,868, 212,355 and 185,840 FCFA) in place of 4,947, 3,101 and 2,401, counting only the
+rows also keyed =harvest-to-date=; counting every marked row of 2021-22, 2,199 (190,404; the
+reviewer's figure).
+
+*Pending a ruling* (nothing below is applied; each is one switch in
+=lsms_library/crop_sale_response.py=):
+
+| question                                                       | switch                                 | Mali households affected, by wave |
+|----------------------------------------------------------------+----------------------------------------+-----------------------------------|
+| a coded amount is a sale of unknown size                       | =UNKNOWN_CODED=                        | 2, 0, 0, 0 omitted                |
+| a sold quantity with a blank receipt is one                    | =UNKNOWN_QUANTITY_WITHOUT_RECEIPT=     | 3, 10, 0, 1 omitted               |
+| an unanswered gate is one whatever the harvest                 | =UNKNOWN_BLANK_NEEDS_HARVEST=          | 2017-18: 1,186 omitted, not 830   |
+| a positive total beside an unknown sale is omitted, not kept   | =OMIT_POSITIVE_BESIDE_UNKNOWN=         | 0, 1, 0, 0 (1,950,000 FCFA)       |
+| a harvested crop with no sale record is one                    | =UNKNOWN_HARVEST_WITHOUT_SALE_RECORD=  | 0, 4, 0, 0 omitted                |
+
+Each figure is =gross_crop_revenue= on the served frame with that one switch turned.

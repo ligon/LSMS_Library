@@ -12,7 +12,8 @@ D3. ``transformations.gross_crop_revenue`` is missing, not 0, for a household wi
     "No" on one crop and a sale of unknown size on another (:data:`UNKNOWN_SALE`).
 
 The column is ``Sale_response``.  Its spellings are ``crop_disposition.Response``'s
-(ruling 2026-12-21) plus ``not-asked``; a test pins the two modules together.  It is
+(ruling 2026-12-21) plus ``not-asked`` and ``gate-no-harvest-unfinished``; a test
+pins the two modules together.  It is
 the per-row disclosure of a zero that comes from a gate, so no ``Derivation`` key is
 added (CLAUDE.md "Derived Values", exempt by rule; ``crop_disposition`` ruling 2).
 
@@ -22,7 +23,15 @@ amount with no gate calls :func:`classify` with ``gate=None``.
 
 A NEW module on purpose (as ``crop_disposition.py`` is): only the countries that
 adopt it import it, so only their caches follow an edit here.  It imports nothing
-from the library.
+from the library.  A country's cache follows an edit only through a FUNCTION it
+imports by name (``from lsms_library.crop_sale_response import answers, serve``):
+importing the module, or its constants alone, folds nothing into the country's
+hash (``_build_registry.framework_imports_fingerprint``), and its warm parquets
+would keep an old spelling.  ``tests/test_gh2847_crop_sale_response.py`` pins that
+an edit here moves the hashes of Mali and of Malawi.
+
+What counts as a sale of unknown size beyond the ruling's two cases awaits the
+maintainer; each candidate is one switch below (``UNKNOWN_*``, ``OMIT_*``), all off.
 """
 from __future__ import annotations
 
@@ -38,6 +47,9 @@ REPORTED = 'reported'
 GATE_NO = 'gate-no'
 #: The gate says Yes and no amount is recorded: a sale of unknown size.
 GATE_YES_BLANK = 'gate-yes-blank'
+#: As ``gate-no`` (both cells are 0), on a crop whose harvest was not finished at
+#: the interview: no sale TO DATE.  The household may sell later.
+GATE_NO_UNFINISHED = 'gate-no-harvest-unfinished'
 #: The amount holds an unknown-amount code: NA, never 0.
 CODED = 'coded'
 #: The gate was asked and is unanswered.  (:func:`classify` with no gate also calls
@@ -48,11 +60,33 @@ NOT_ASKED = 'not-asked'
 #: A No beside a positive amount, or a Yes beside a recorded 0: as recorded.
 CONTRADICTS_GATE = 'contradicts-gate'
 
-RESPONSES = (REPORTED, GATE_NO, GATE_YES_BLANK, CODED, BLANK, NOT_ASKED, CONTRADICTS_GATE)
+RESPONSES = (REPORTED, GATE_NO, GATE_NO_UNFINISHED, GATE_YES_BLANK, CODED, BLANK, NOT_ASKED,
+             CONTRADICTS_GATE)
+
+#: The responses that are a zero from a "No" (both sale cells 0).
+GATE_NO_RESPONSES = (GATE_NO, GATE_NO_UNFINISHED)
 
 #: A row whose sale has an unknown size whatever else the row holds (D3).  ``blank``
 #: is one only beside a positive harvest: :func:`unknown_sale`.
 UNKNOWN_SALE = (GATE_YES_BLANK,)
+
+# --- Pending a ruling (GH #2847, review F2).  Each is one switch; none is on. -------
+#: A ``coded`` amount (an unknown-amount code) is a sale of unknown size.
+UNKNOWN_CODED = False
+#: A positive sold quantity whose receipt is blank is a sale of unknown size.
+UNKNOWN_QUANTITY_WITHOUT_RECEIPT = False
+#: ``blank`` is a sale of unknown size only beside a positive harvest ``Quantity``.
+#: False: every ``blank`` is one, whatever the harvest.
+UNKNOWN_BLANK_NEEDS_HARVEST = True
+#: A harvested crop (``Quantity`` > 0) with no sale record at all (``Sale_response``
+#: NA, no receipt) is a sale of unknown size.
+UNKNOWN_HARVEST_WITHOUT_SALE_RECORD = False
+#: ``gross_crop_revenue`` omits a POSITIVE total beside a sale of unknown size
+#: (False: kept as a lower bound and counted in ``positive_lower_bound``).
+OMIT_POSITIVE_BESIDE_UNKNOWN = False
+#: A per-row boolean column a country may serve for a sale it knows of and does not
+#: serve (Malawi's dry season).  No country writes it yet; read when present.
+UNSERVED_SALE_COLUMN = 'Sale_unserved'
 
 #: Which answer speaks for a key whose lines differ.  ``gate-no`` is absent: it
 #: needs every line (:func:`answers`).
@@ -81,13 +115,15 @@ def _mask(values, n):
             .to_numpy(dtype=bool))
 
 
-def classify(gate, quantity, value, *, coded=None, not_asked=None):
+def classify(gate, quantity, value, *, coded=None, not_asked=None, unfinished=None):
     """The response of each sale line, as an object array.
 
     ``gate`` is True for Yes, False for No and NA for unanswered, or ``None`` where
     the form asks the amount with no gate.  ``quantity`` and ``value`` are the
     recorded amounts, NA where blank.  ``coded`` marks an unknown-amount code and
-    ``not_asked`` a line the form's own skip passed over.
+    ``not_asked`` a line the form's own skip passed over.  ``unfinished`` marks a
+    line whose harvest was not finished at the interview; it changes a ``gate-no``
+    into ``gate-no-harvest-unfinished`` and nothing else.
 
     - ``coded``: ``coded``.
     - gate No: nothing recorded, ``gate-no``; only zeros recorded, ``reported``; a
@@ -115,42 +151,46 @@ def classify(gate, quantity, value, *, coded=None, not_asked=None):
     out[yes & ~recorded] = GATE_YES_BLANK
     out[yes & recorded & ~positive] = CONTRADICTS_GATE
     out[no & ~recorded] = GATE_NO
+    out[no & ~recorded & _mask(unfinished, n)] = GATE_NO_UNFINISHED
     out[no & positive] = CONTRADICTS_GATE
     out[_mask(coded, n)] = CODED
     return out
 
 
-def answers(keys, gate, *, quantity=None, value=None, coded=None, not_asked=None):
+def answers(keys, gate, *, quantity=None, value=None, coded=None, not_asked=None,
+            unfinished=None):
     """One answer per key from the gate LINES: a frame of the key columns and ``response``.
 
     ``keys`` holds one row per line, in the columns the caller will match served
     rows on, already decoded (several raw crop codes can share one served label).
     A line with a NA key is left out and counted in ``attrs['lines_without_key']``.
-    A key is ``gate-no`` only where every one of its lines is; otherwise it takes
-    the first of ``contradicts-gate``, ``reported``, ``coded``, ``gate-yes-blank``,
+    A key is a No only where every one of its lines is: ``gate-no-harvest-unfinished``
+    if any of them is (``unfinished``), else ``gate-no``.  Otherwise it takes the
+    first of ``contradicts-gate``, ``reported``, ``coded``, ``gate-yes-blank``,
     ``blank``, ``not-asked`` that any line holds.
     """
     keys = pd.DataFrame(keys).reset_index(drop=True)
     n = len(keys)
     response = classify(gate if gate is not None else None,
                         _floats(quantity, n), _floats(value, n),
-                        coded=coded, not_asked=not_asked)
+                        coded=coded, not_asked=not_asked, unfinished=unfinished)
     cols = list(keys.columns)
     lines = keys.astype('string')
     lines['response'] = response
     keyed = lines[cols].notna().all(axis=1)
     lines = lines[keyed]
     rank = {r: k for k, r in enumerate(_PRECEDENCE)}
-    rank[GATE_NO] = len(_PRECEDENCE)
+    rank[GATE_NO_UNFINISHED] = len(_PRECEDENCE)
+    rank[GATE_NO] = len(_PRECEDENCE) + 1
     lines['_rank'] = lines['response'].map(rank).astype('int64')
     best = lines.groupby(cols, sort=False)['_rank'].min().reset_index()
-    order = _PRECEDENCE + (GATE_NO,)
+    order = _PRECEDENCE + (GATE_NO_UNFINISHED, GATE_NO)
     best['response'] = pd.array([order[k] for k in best.pop('_rank')], dtype='string')
     best.attrs = {'lines': int(n), 'lines_without_key': int((~keyed).sum())}
     return best
 
 
-def serve(rows, answered, *, on, where=None, clear=()):
+def serve(rows, answered, *, on, where=None, clear=(), recorded_zero='raise'):
     """Mark every row with what the survey holds for its sale; return ``(rows, report)``.
 
     ``rows`` is the served frame; ``on`` names the columns or index levels that
@@ -159,10 +199,18 @@ def serve(rows, answered, *, on, where=None, clear=()):
     are classified from their own amounts, with no gate.
 
     - No row is added and no recorded amount is changed.
-    - A row of a ``gate-no`` key with both sale cells NA: 0 and 0, ``gate-no``, and
-      the ``clear`` columns (the sold unit, its factor) NA: a zero has no unit.
+    - A row of a ``gate-no`` (or ``gate-no-harvest-unfinished``) key with both sale
+      cells NA: 0 and 0, that response, and the ``clear`` columns (the sold unit,
+      its factor) NA: a zero has no unit.
       Not where another row of that key holds an amount: that key is no plain No,
       and its other rows stay NA with no marker.
+    - Call this BEFORE any other step writes a zero for a No.  A 0 already in the
+      cell cannot be told from a recorded 0, and the row would read ``reported``,
+      not ``gate-no``.  So a row of a No key that already holds zeros and nothing
+      positive raises (``recorded_zero='raise'``): the answer lines recorded no
+      amount, so the zero is a fill.  A caller whose answers were built without
+      the amounts, and whose No lines can record a 0, passes
+      ``recorded_zero='reported'`` and gets ``reported`` on those rows.
     - A row holding an amount: ``reported``, or ``contradicts-gate`` where its key
       says No with the amount positive, or says so itself.
     - A row with no amount under ``gate-yes-blank``, ``blank``, ``coded`` or
@@ -183,8 +231,11 @@ def serve(rows, answered, *, on, where=None, clear=()):
     if missing:
         raise SaleResponseError(f'serve: rows lack {missing}')
     names = set(out.index.names)
-    flat = pd.DataFrame({c: (out.index.get_level_values(c) if c in names else out[c].to_numpy())
-                         for c in on}).astype('string')
+    # Each key column keeps its own dtype until it is spelled: a nullable integer
+    # with a missing value must read '3', never '3.0', or no answer matches.
+    flat = pd.DataFrame({c: (pd.Series(out.index.get_level_values(c)) if c in names
+                             else out[c].reset_index(drop=True)).astype('string')
+                         for c in on})
     n = len(out)
     eligible = np.ones(n, dtype=bool) if where is None else _mask(np.asarray(where), n)
     if answered.duplicated(on).any():
@@ -204,7 +255,14 @@ def serve(rows, answered, *, on, where=None, clear=()):
 
     marker = np.full(n, None, dtype=object)
     marker[recorded] = REPORTED
-    said_no = is_(GATE_NO)
+    said_no = is_(GATE_NO) | is_(GATE_NO_UNFINISHED)
+    if recorded_zero not in ('raise', 'reported'):
+        raise SaleResponseError(f'serve: recorded_zero={recorded_zero!r}')
+    filled = said_no & recorded & ~positive
+    if filled.any() and recorded_zero == 'raise':
+        raise SaleResponseError(
+            f'serve: {int(filled.sum())} row(s) of a No key already hold a zero; call serve '
+            "before any zero-fill, or pass recorded_zero='reported'")
     marker[recorded & (is_(CONTRADICTS_GATE) | (said_no & positive))] = CONTRADICTS_GATE
     for r in (GATE_YES_BLANK, BLANK, CODED, NOT_ASKED):
         marker[~recorded & is_(r)] = r
@@ -212,7 +270,7 @@ def serve(rows, answered, *, on, where=None, clear=()):
     group = flat.astype(object).fillna('\x00').agg('\x1f'.join, axis=1).to_numpy()
     holds = pd.Series(said_no & recorded).groupby(group).transform('any').to_numpy(dtype=bool)
     zero = said_no & ~recorded & ~holds
-    marker[zero] = GATE_NO
+    marker[zero] = np.asarray(key_response, dtype=object)[zero]
 
     for col in SALE_COLUMNS:
         values = out[col].astype('float64').to_numpy(copy=True, na_value=np.nan)
@@ -243,6 +301,7 @@ def serve(rows, answered, *, on, where=None, clear=()):
         'answers_without_row': {str(k): int(c) for k, c in
                                 unreached['_response'].value_counts().items()},
         'gate_no_rows': int(zero.sum()),
+        'gate_no_unfinished_rows': int((zero & is_(GATE_NO_UNFINISHED)).sum()),
         'gate_no_rows_farm_level': int((zero & farm).sum()),
         'no_beside_amount_rows': int((said_no & recorded).sum()),
         'cleared': cleared,
@@ -255,9 +314,15 @@ def unknown_sale(rows, *, value_col='Value_sold'):
 
     The two cases the ruling names, on a row whose receipt is NA: ``Sale_response``
     is ``gate-yes-blank`` ("Yes without amount"), or is ``blank`` on a row with a
-    positive harvest ``Quantity`` ("unanswered gate with a harvest").  Not counted,
-    and put to the maintainer: a ``coded`` amount, and a recorded sold quantity
-    whose receipt is blank.  All False on a frame without the column.
+    positive harvest ``Quantity`` ("unanswered gate with a harvest").  A
+    ``gate-no-harvest-unfinished`` row is a 0, not an unknown.  Not counted, pending
+    a ruling, each behind a module switch that is off: a ``coded`` amount
+    (``UNKNOWN_CODED``), a sold quantity whose receipt is blank
+    (``UNKNOWN_QUANTITY_WITHOUT_RECEIPT``), a ``blank`` with no positive harvest
+    (``UNKNOWN_BLANK_NEEDS_HARVEST``), a harvested crop with no sale record
+    (``UNKNOWN_HARVEST_WITHOUT_SALE_RECORD``) and a sale the table does not serve
+    (``UNSERVED_SALE_COLUMN``, which no country writes yet).  All False on a frame
+    without the column.
     """
     n = len(rows)
     if COLUMN not in rows.columns or value_col not in rows.columns:
@@ -271,5 +336,14 @@ def unknown_sale(rows, *, value_col='Value_sold'):
         return np.nan_to_num(_floats(rows[col].to_numpy(dtype=object, na_value=np.nan), n)) > 0
 
     is_ = lambda *rs: np.array([x in rs for x in response], dtype=bool)  # noqa: E731
-    unknown = is_(*UNKNOWN_SALE) | (is_(BLANK) & positive('Quantity'))
+    harvested = positive('Quantity')
+    unknown = is_(*UNKNOWN_SALE) | (is_(BLANK) & (harvested | (not UNKNOWN_BLANK_NEEDS_HARVEST)))
+    if UNKNOWN_CODED:
+        unknown |= is_(CODED)
+    if UNKNOWN_QUANTITY_WITHOUT_RECEIPT:
+        unknown |= positive('Quantity_sold')
+    if UNKNOWN_HARVEST_WITHOUT_SALE_RECORD:
+        unknown |= is_(None) & harvested
+    if UNSERVED_SALE_COLUMN in rows.columns:
+        unknown |= _mask(rows[UNSERVED_SALE_COLUMN].to_numpy(dtype=object, na_value=None), n)
     return unknown & no_receipt

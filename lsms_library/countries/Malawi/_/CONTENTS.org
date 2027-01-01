@@ -10843,6 +10843,16 @@ the words =crop_disposition= uses for =Response=
 stay: they describe the lines behind a row and the price rule reads them.
 =malawi.with_sale_response= derives the new column from them.
 
+One rule serves Malawi and the other countries: =_serve_no_sales= reduces the
+I and Q tallies with =crop_sale_response.answers= and places the zeros with
+=crop_sale_response.serve= (on the rows the ladder left empty), and
+=with_sale_response= names the matched rows with =crop_sale_response.classify=.
+The served frame is the same as under Malawi's own code of the entry above.
+Because the functions are imported by name, an edit to the shared module now
+moves Malawi's cache hashes (a test pins it); while Malawi only read the
+module's constants it did not, and a warm parquet would have kept an old
+spelling.
+
 | =Sale_response=    | from                                                             |
 |--------------------+------------------------------------------------------------------|
 | =gate-no=          | =Sale_gate= =no= with =Sale_coverage= =blank=: the supplied zeros |
@@ -10873,6 +10883,20 @@ which holds a sale of unknown size (a Yes with no amount, or an unanswered
 gate beside a harvest) is missing, not 0: 0, 1, 2, 9 and 0 households by
 wave. Households listed: 10,237, 3,107, 11,732, 11,492 and 11,668. Total
 revenue and the households with a positive revenue do not change.
+
+*Pending a ruling; not applied.* Two more kinds of household are listed at 0
+while holding a sale the table cannot size. Households at 0 with a harvested
+crop (=Quantity= > 0) that has no I or Q record at all (=Sale_response= NA):
+102, 29, 186, 98 and 40 by wave (=gross_crop_revenue= with the switch on; the
+reviewer counts 99 in 2019-20). Households at 0
+answering Yes to a dry-season sale, which the table does not serve: 210, not
+checked, 229, 341 and 395 (the GH #2775 entry above). The first is the switch
+=UNKNOWN_HARVEST_WITHOUT_SALE_RECORD= in =lsms_library/crop_sale_response.py=;
+the second needs Malawi to serve a boolean =Sale_unserved= on the household's
+rows, which =gross_crop_revenue= already reads when present. Also pending: a
+sold quantity with a blank receipt (2 households, 2013-14), an unanswered gate
+whatever the harvest (2 in 2010-11, 12 in 2019-20), and omitting the 17
+positive totals beside an unknown sale (2 in 2010-11, 15 in 2019-20).
 Households with a positive revenue beside an unknown sale are kept (2, 0,
 0, 15 and 0). A sold quantity whose receipt is blank is not counted as
 unknown; it would omit 2 more households of 2013-14.

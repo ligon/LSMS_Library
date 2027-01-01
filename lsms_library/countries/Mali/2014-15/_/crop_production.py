@@ -160,7 +160,9 @@ df = serve_sale_answers(
                       'crop': crop_labels(s3a['s3aq03b'])}),
     sale_gate(s3a['s3aq22']), quantity=s3a['s3aq23a'], value=s3a['s3aq24'],
     on=['i', 'plot_id', 'crop'],
-    where=~df['perennial'].fillna(False).to_numpy(dtype=bool), sentinels=True)
+    where=~df['perennial'].fillna(False).to_numpy(dtype=bool), sentinels=True,
+    # 3A.05 "Avez vous fini la récolte?" Non: a 'Non' to 3A.22 there is no sale to date.
+    unfinished=s3a['s3aq05'].astype('string').str.strip().eq('Non').fillna(False).to_numpy())
 
 assert len(df) > 0, "crop_production 2014-15 produced no rows"
 assert df.index.is_unique, "Non-unique (t, i, plot, crop, condition) in crop_production 2014-15"
