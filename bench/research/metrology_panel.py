@@ -15,7 +15,7 @@ import lsms_library as ll
 from lsms_library._food_iu import explicit_unit
 
 WAVES = ["1994a", "1994b", "1995"]
-LEVELS = ["Region", "Woreda"]
+LEVELS = ["Region", "District"]  # District is the woreda.
 # Persistent penalties at region, woreda, PA. Time starts at country.
 # Penalties multiply sums of squared effects on the log scale.
 GRID = [

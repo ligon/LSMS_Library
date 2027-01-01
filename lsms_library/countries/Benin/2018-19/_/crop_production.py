@@ -1,6 +1,7 @@
 """Build crop_production for Benin EHCVM 2018-19 (GAP 1, item-level).
 
-Single source file: s16c_me_ben2018.dta (agriculture crop/harvest module).
+Source file: s16c_me_ben2018.dta (agriculture crop/harvest module), and the parcel areas
+of s16a_me_ben2018.dta, read only to judge a harvest (GH #2767).
 One row per reported (field, parcel, crop) harvest record.  Harvest qty +
 unit (s16cq12a / s16cq12b), sold qty + unit (s16cq16a / s16cq16b), sale
 value (s16cq17), and the intercrop flag (s16cq07) are ALL recorded at this
@@ -11,10 +12,13 @@ plot_features' plot_id.  `i` is the Benin EHCVM composite household id built
 with ``benin.i()`` from a (grappe, menage) Series, so it matches ``sample().i``
 natively (100% intersection verified).
 
-This script is SELF-CONTAINED: the generic crop-label / unit-label mapping and
-the schema tail (cloned from the Niger EHCVM reference) are inlined below; only
-the load-bearing ``i()`` household-id constructor is imported from Benin's own
-``benin`` module so it cannot drift from ``sample()``.
+The rows are assembled by ``mapping.crop_rows``, which ``derivation_inputs`` reads
+too; the condition fold and the schema tail are here.
+
+KILOGRAMS (GH #2767, ruling @ligon 2026-12-31).  Quantity and u are as recorded in every
+row.  ``Quantity_kg`` / ``Quantity_sold_kg`` are filled only where the household's own sale
+price shows the number is kilograms; an impossible harvest or sale carries a key in
+``Derivation`` and is served no kilograms.  The rule is ``benin.derive_harvest_units``.
 
 CROP LABEL NOTE: Niger resolves the crop label through ``harmonize_food``
 (keyed on Original Label).  Benin has no ``harmonize_food`` table, so the
@@ -35,50 +39,9 @@ import pandas as pd
 from lsms_library.ehcvm import crop_condition_codes, crop_condition_labels
 
 import lsms_library.local_tools as tools
-from lsms_library.local_tools import get_dataframe, to_parquet, format_id
-from benin import i as benin_i
-
-
-def _label_map(tablename):
-    """Load a ``{Original Label -> Preferred Label}`` dict from
-    ``categorical_mapping.org``.  Returns {} if the table is absent so the
-    caller's passthrough leaves labels unchanged."""
-    try:
-        return tools.get_categorical_mapping(
-            tablename=tablename, idxvars='Original Label',
-            **{'Preferred Label': 'Preferred Label'})
-    except (FileNotFoundError, KeyError):   # absent only, as CotedIvoire/Togo (GH #1036 r1)
-        return {}
-
-
-def _crop_labels(source_labels, crop_map):
-    """Map a crop column (string labels from convert_categoricals=True)
-    through ``harmonize_food`` (keyed on Original Label).  Unmapped labels
-    pass through unchanged (kept visible, flagged by the sanity checker)."""
-    lab = source_labels.astype('string')
-    return lab.map(lambda x: crop_map.get(x, x) if pd.notna(x) else pd.NA).astype('string')
-
-
-def _unit_labels(unit_series, unit_map):
-    """Map a harvest or sale unit column (string labels) through the ``u`` table.
-    Unmapped labels pass through unchanged."""
-    u = unit_series.astype('string')
-    return u.map(lambda x: unit_map.get(x, x) if pd.notna(x) else pd.NA).astype('string')
-
-
-def _sale_units(codes, labels):
-    """Decode the sale answer using both lists in this file (Q2210-11).
-
-    Codes 1–44 have their own sale labels. The other recorded sale codes
-    are in the 100+ list labelled on the harvest question. Use that code
-    list independently of the household's harvest answer.
-    """
-    meanings = {k: v for k, v in labels['s16cq12b'].items() if k >= 100}
-    meanings.update(labels['s16cq16b'])
-    units = codes.map(meanings)
-    if (codes.notna() & units.isna()).any():
-        raise ValueError('Benin 2018-19: unlabelled sale unit in s16cq16b')
-    return units
+from lsms_library.local_tools import to_parquet
+from benin import derive_harvest_units, plot_areas
+from mapping import crop_rows
 
 
 def _crop_conditions(codes):
@@ -122,7 +85,7 @@ def _finish_crop_production(df, t):
     df = df[df['crop'].notna()]
     keep = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'Quantity',
             'Quantity_sold', 'Unit_sold', 'Value_sold', 'harvest_month', 'intercropped',
-            'condition_native']
+            'condition_native', 'Quantity_kg', 'Quantity_sold_kg', 'Derivation']
     df = df[[c for c in keep if c in df.columns]]
     df['condition'] = df['condition'].astype('string')
     df['condition_native'] = df['condition_native'].astype('string')
@@ -130,41 +93,18 @@ def _finish_crop_production(df, t):
     return df
 
 
-# convert_categoricals=True so crop / unit value labels arrive as the
-# strings harmonize_food / the u table key on.
-src = get_dataframe('../Data/s16c_me_ben2018.dta', convert_categoricals=True)
-src_codes = get_dataframe('../Data/s16c_me_ben2018.dta', convert_categoricals=False)
+# Named here as literals: the cache hash finds a script's source files in its text.
+CROPS, PARCELS = '../Data/s16c_me_ben2018.dta', '../Data/s16a_me_ben2018.dta'
 
-sale_units = _sale_units(src_codes['s16cq16b'], get_dataframe(
-    '../Data/s16c_me_ben2018.dta', categories_only=True))
-crop_map = _label_map('harmonize_food')
-unit_map = _label_map('u')
-
-hh = src_codes.apply(lambda r: benin_i(pd.Series([r['grappe'], r['menage']])),
-                     axis=1)
-field = src_codes['s16cq02'].apply(format_id)
-parcel = src_codes['s16cq03'].apply(format_id)
-plot = field.astype(str) + '_' + parcel.astype(str)
-
-# intercrop: s16cq07 == 'Association de cultures' -> True, 'Pure' -> False
-intercropped = src['s16cq07'].astype('string').map(
-    {'Association de cultures': True, 'Pure': False})
-
-df = pd.DataFrame({
-    'i':             hh.values,
-    'plot_id':          plot.values,
-    'crop':          _crop_labels(src['s16cq04'], crop_map).values,
-    'u':             _unit_labels(src['s16cq12b'], unit_map).values,
-    # By code; the fold is ruled, see categorical_mapping.org (GH #1436).
-    'condition':     _crop_conditions(src_codes['s16cq12c']).values,
-    # What the fold cannot show: the answer as recorded, by label.
-    'condition_native': _crop_condition_labels(src['s16cq12c']).values,
-    'Quantity':      src['s16cq12a'].values,
-    'Quantity_sold': src['s16cq16a'].values,
-    'Unit_sold':     _unit_labels(sale_units, unit_map).values,
-    'Value_sold':    src['s16cq17'].values,
-    'intercropped':  intercropped.values,
-})
+labels = tools.get_dataframe(CROPS, convert_categoricals=True)
+codes = tools.get_dataframe(CROPS, convert_categoricals=False)
+df = crop_rows(labels, codes, tools.get_dataframe(CROPS, categories_only=True))
+# By code; the fold is ruled, see categorical_mapping.org (GH #1436).
+df['condition'] = _crop_conditions(codes['s16cq12c'])
+# What the fold cannot show: the answer as recorded, by label.
+df['condition_native'] = _crop_condition_labels(labels['s16cq12c'])
+# Kilograms where the number is one, and none where the harvest is impossible (GH #2767).
+df = derive_harvest_units(df[df['crop'].notna()], plot_areas(PARCELS))
 
 df = _finish_crop_production(df, '2018-19')
 

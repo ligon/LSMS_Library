@@ -17,7 +17,7 @@ Offline unit tests cover:
 
 Held-data L1 tests (``@pytest.mark.requires_s3``) pin the exact 8,032-household
 partition, aggregate link-quality metrics for Groups A / B / C against the 6,815
-committed links and controls, collision counts, and ``panel_weight`` availability.
+native links and controls, collision counts, and ``panel_weight`` availability.
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ import pytest
 
 import lsms_library as ll
 import lsms_library._benin_unlinked_panel_rosters_audit as audit
+from tests._held_checks import private_held_check
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -320,7 +321,7 @@ class TestOfflinePartitionAndClassification:
 
 
 # ---------------------------------------------------------------------------
-# Build-closure & cache-hash isolation (0 Benin/global cache hashes moved)
+# Keep the diagnostic itself outside the production build closure.
 # ---------------------------------------------------------------------------
 
 class TestBuildClosureIsolation:
@@ -372,13 +373,33 @@ class TestBuildClosureIsolation:
 # Held-data L1 verification (requires Benin 2018-19 & 2021-22 L1 blobs)
 # ---------------------------------------------------------------------------
 
+@private_held_check
+def audited_group_a(c18, c21, r18, r21):
+    """Reproduce PR #2722 directly, independent of the crosswalk and its generator."""
+    partition = audit.partition_2021_households(c18, c21, r21)
+    assert audit.summarize_partition(partition) == audit.EXPECTED_PARTITION
+    a = partition[partition["group"].eq("nonpanel_recurring")]
+    pairs = pd.MultiIndex.from_frame(a[["grappe", "menage"]])
+
+    def recurring(frame):
+        return frame[pd.MultiIndex.from_frame(frame[["grappe", "menage"]]).isin(pairs)]
+
+    then, now = audit.prepare_roster_members(*(recurring(x) for x in (c18, c21, r18, r21)))
+    scores = pd.DataFrame([audit.score_household_pair(now[k], then[k]) for k in a["key"]])
+    high = audit.classify_recurring_nonpanel(scores)["tier"].eq("high_conf_continuation")
+    assert len(pairs) == 116 and int(high.sum()) == 45
+    return frozenset(pairs[high.to_numpy(dtype=bool)])
+
+
 @pytest.mark.requires_s3
 class TestBeninHeldDataAudit:
 
     @pytest.fixture(scope="class")
+    @private_held_check
     def report(self):
         return audit.audit_benin_unlinked_panel_rosters()
 
+    @private_held_check
     def test_exact_five_way_partition_and_all_left_totals(self, report):
         assert report["partition"] == audit.EXPECTED_PARTITION
         flags = report["cover_flags_by_group"]
@@ -389,6 +410,7 @@ class TestBeninHeldDataAudit:
         assert flags["nonpanel_recurring"]["all_preloaded_left"] == 1
         assert flags["nonpanel_new_preload"]["all_preloaded_left"] == 16
 
+    @private_held_check
     def test_group_a_recurring_nonpanel_metrics_and_stratification(self, report):
         ga = report["group_a_recurring_nonpanel"]
         ov = ga["overall"]
@@ -424,6 +446,7 @@ class TestBeninHeldDataAudit:
         assert ga["single_pass_check_high_and_moderate"]["same_key_only"] is True
         assert ga["single_pass_check_high_and_moderate"]["n_candidates"] == 66
 
+    @private_held_check
     def test_group_b_new_key_preload_renumbered_vs_collisions(self, report):
         gb = report["group_b_new_key_preload"]
         assert gb["overall_best_same_grappe"]["n_households"] == 96
@@ -453,6 +476,7 @@ class TestBeninHeldDataAudit:
         # 16 all-preloaded-left households
         assert sum(ct["all_preloaded_left"].values()) == 16
 
+    @private_held_check
     def test_group_c_panel_no_key_has_zero_absent_matches_and_one_linked_collision(self, report):
         gc = report["group_c_panel_no_key"]
         assert gc["n_households"] == 11
@@ -467,6 +491,7 @@ class TestBeninHeldDataAudit:
         assert gc["n_best_match_already_linked_6815"] == 11
         assert gc["n_multi_member_sex_age_collision_with_6815"] == 1
 
+    @private_held_check
     def test_weight_availability_and_served_sample_panel_weight(self, report):
         w = report["weights"]
         assert w["raw_panel_weight_columns_in_ponderations"] == []
@@ -479,11 +504,15 @@ class TestBeninHeldDataAudit:
         assert wg["n_different_weight"] == 337
         assert wg["median_nonpanel_to_panel_ratio"] > 2.0
 
-        # Served sample() still carries panel_weight ONLY on the 6,815 linked households
+        # All 6,860 links, native and inferred, have the proxy (ruling 2026-12-31).
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             samp = ll.Country("Benin").sample(waves=["2021-22"]).reset_index()
         assert len(samp) == 8032
-        assert int(samp["panel_weight"].notna().sum()) == 6815
-        assert int(samp["panel_weight"].isna().sum()) == 1217
+        assert int(samp["panel_weight"].notna().sum()) == 6860
+        assert int(samp["panel_weight"].isna().sum()) == 1172
         assert int(samp["weight"].notna().sum()) == 8032
+        inferred = samp["Derivation"].eq(
+            "Benin::panel_ids::same-key-roster-continuation+Benin::sample::region-milieu-stratum")
+        assert int(inferred.sum()) == 45
+        assert samp.loc[inferred, "panel_weight"].notna().all()

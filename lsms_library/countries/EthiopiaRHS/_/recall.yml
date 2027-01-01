@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 57 of the corpus's 67 stated windows are questionnaire-grade.  A
+# Only 62 of the corpus's 73 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -20,17 +20,47 @@
 
 Recall:
   '1989':
-    basis: not-recorded
-    ask_count_basis: unknown
+    basis: questionnaire
+    ask_count_basis: declared
+    recall_days: 7
+    n_asks: 1
+    recall_verbatim: 'Did your family eat any of the following during the last seven days :'
+    evidence: '1989/Documentation/ERHS_hhquestionnaire_1989.pdf pp. 38–40 (image-only scan, read visually), Section E3 (E 3.1–E 3.3 ''E 3. Wekkly Food Consumption''). Only one village instrument (likely Debre Berhan) is held locally; 1989/Documentation/1989 Survey Instruments by Village.pdf pp. 1–6 lists Weekly Food Consumption modules across all six documented villages (Debre Berhan and Dinki E3, Harer and Wolayta E1, Arssi and Gam Gofa A17), corroborated by 1989/Data/food89.dta variable labels (''Quantity consumed last week'', ''Unit measure(local) of quantity consumed last week'', ''Value(Birr) of Quantity consumed last week'').'
+    notes: 'Single weekly food recall per household across 1989 sites (food89.dta reads only the weekly foodcode/quantity/unitcode/value/source columns; D8 bulk-purchase amount80/exp80/amount79/exp79 fields are unused). Only one 1989 village form is held locally (cover cropped, matching Debre Berhan''s C/D/E layout); other villages'' forms are not held.'
+    n_items_delivered: 46
   '1994a':
-    basis: not-recorded
-    ask_count_basis: unknown
+    basis: questionnaire
+    ask_count_basis: declared
+    recall_days: 7
+    n_asks: 1
+    recall_verbatim: 'We would like to ask you about all the food that was bought for consumption or was consumed from your own (the beteseb''s) stock, IN THE LAST WEEK.'
+    evidence: '1994a/Documentation/ERHS_hhquestionnaire_1994a.pdf pp. 64, 66 (printed pp. 33, 35), Part III Section 6 Q1–Q11 (cols. 2–4 = q36_2a–q36_4b in 1994a/Data/food1.dta; q36_2c label ''Expenditure for food in the last week'')'
+    notes: 'Single last-week food roster per household (q36_2a/2b/2c purchased, q36_3a/3b own harvest/stock, q36_4a/4b gift/loan/wage-in-kind/barter); Q11 prepared foods and Q12–Q14 four-month bulk purchases on p. 68 are not read.'
+    n_items_delivered: 65
   '1994b':
-    basis: not-recorded
-    ask_count_basis: unknown
+    basis: variable-label
+    ask_count_basis: declared
+    recall_days: 7
+    n_asks: 1
+    recall_verbatim: 'Expenditure for food in the last week'
+    evidence: '1994b/Data/food2.dta, variable label of q36_2c (''Expenditure for food in the last week''; q36_2a–q36_4b read); 1994b/Documentation/Overview and Acknowledgements and Data Description.pdf p. 17 (''all food consumption in the last week''). Round 2 household questionnaire blob not held locally.'
+    notes: '1994b household questionnaire blob is not held in local L1 cache, so rung is variable-label rather than questionnaire (do not infer questionnaire wording from 1994a or 1995). Single last-week food roster per household (q36_2a/2b/2c purchased, q36_3a/3b own harvest/stock, q36_4a/4b gift/loan/wage-in-kind/barter); q36_9a/9b prepared foods and q36_10a–q36_12c 4-month bulk purchases are not read.'
+    n_items_delivered: 81
   '1995':
-    basis: not-recorded
-    ask_count_basis: unknown
+    basis: questionnaire
+    ask_count_basis: declared
+    recall_days: 7
+    n_asks: 1
+    recall_verbatim: 'We did like to ask you about all the food that was bought for consumption or was consumed from your own (beteseb''s) stock, IN THE LAST WEEK. In last week, did your household consume any of the following?'
+    evidence: '1995/Documentation/ERHS_hhquestionnaire_1995.pdf pp. 63, 65 (printed pp. 30, 31), Part III Section 6 (q36_2a–q36_4b in 1995/Data/food3.dta; q36_2c label ''Expenditure for food in the last week'')'
+    notes: 'Single last-week food roster per household (q36_2a/2b/2c purchased, q36_3a/3b own harvest/stock, q36_4a/4b gift/loan/wage-in-kind/barter); Q9 prepared foods and Q10–Q12 bulk purchases on p. 67 are not read.'
+    n_items_delivered: 77
   '1997':
-    basis: not-recorded
-    ask_count_basis: unknown
+    basis: questionnaire
+    ask_count_basis: declared
+    recall_days: 7
+    n_asks: 1
+    recall_verbatim: 'We would like to ask you about all the food that was bought for consumption or was consumed from your own (beteseb''s) stock, IN THE LAST WEEK. In last week, did your household consume any of the following?'
+    evidence: '1997/Documentation/ERHS_hhquestionnaire_1997.pdf pp. 81, 84 (printed pp. 32, 33), Part III Section 6 (q36_2a–q36_4b in 1997/Data/food4.dta; ownval and othrsval labels ''last week'')'
+    notes: 'Single last-week food roster per household (q36_2a/2b/2c purchased, q36_3a/3b own harvest/stock, q36_4a/4b gift/loan/wage-in-kind/barter); Q9 prepared foods and Q10–Q12 four-month bulk purchases on p. 87 are not read.'
+    n_items_delivered: 70

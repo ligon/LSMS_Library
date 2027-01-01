@@ -222,7 +222,7 @@ def _crossfit(rows, folds, model, grid=GRID):
 def _erhs_rows(food):
     """Normalize stated weights to kg. Leave all other packages native."""
     # Ledger §§2–4. race._purchases already excludes volumes and conflicts.
-    d = food.reset_index().rename(columns={"Woreda": "District"})
+    d = food.reset_index()
     sizes = {}
     for u in d.u.unique():
         info = explicit_unit(u)
@@ -243,8 +243,7 @@ def _erhs_spatial(food, geo, *, validate=True, model="buyers", specs=None):
     folds = ug._folds(d, race.SEEDS.start) if validate else None
     test = d.index[_metric(d)]
     cv = pd.DataFrame(np.nan, index=test, columns=list(GRID))
-    target = geo.reset_index().rename(columns={"Woreda": "District"})
-    target = target.assign(role="B", u="Kg", y=np.nan)
+    target = geo.reset_index().assign(role="B", u="Kg", y=np.nan)
     pieces = []
     for j, idx in d.groupby("j", observed=True).indices.items():
         reports = d.iloc[idx]
@@ -306,7 +305,7 @@ def _selected(prices, choices):
 def _sensitivity(errors):
     """Omit evaluation groups, keeping the fitted estimates fixed."""
     z = errors.dropna()
-    for key in ("j", "Woreda"):
+    for key in ("j", "District"):
         print("Historical selection, omitting one", key)
         print(race._paired(z, key, method="historical").round(5).to_string())
         groups = z.index.get_level_values(key)
@@ -372,7 +371,7 @@ def _public_prices(food, geo, fitted, historical=None):
 
 def _evidence(food, errors):
     """Separate local stated weights, local packages alone and absent food cells."""
-    d = _erhs_rows(food).rename(columns={"District": "Woreda"})
+    d = _erhs_rows(food)
     has_purchase = d.groupby(race.DISTRICT, observed=True).size().index
     kg = d[_metric(d)].groupby(race.DISTRICT, observed=True).size().index
     e = errors.dropna()

@@ -831,3 +831,342 @@ Senegal::panel_ids::other-people-not-linked:
     tests/test_gh2425_ehcvm_people_links.py recounts the matches from the raw rosters.
   contents: 'Senegal/_/CONTENTS.org, "2026-12-24 -- ten households with a new number are linked by their people; 276005 is not (GH #2425)"'
   since: '2026-12-24'
+
+Senegal::crop_production::hh-crop-sale-single-row:
+  waves: ['2021-22']
+  columns: [Quantity_sold, Unit_sold, Value_sold]
+  rule: >-
+    A positive decoded s16dq05a or s16dq06 identifies a sale. A household
+    reporting one 16C line of that crop gets the sale there in its own
+    unit. That attachment carries this key. Otherwise one Farm-level
+    row holds the sale, with any eligible disposition total beside it.
+    Each sale is served once.
+  function: lsms_library.ehcvm:derive_hh_crop_sale_attachment
+  inputs: lsms_library.countries.Senegal.2021-22._.mapping:inputs_hh_crop_sale
+  raw_variables: [s16cq02, s16cq03, s16cq04, s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: >-
+        Only a single crop line identifies the plot receiving a household
+        sale. Several plots give no basis for distributing the sale.
+      basis: modelling-choice
+      evidence: >-
+        GH #824 option (d), extended to Senegal by the maintainer on
+        2026-12-31 in #2747. Section 16D has no parcel identifier.
+    - text: >-
+        Match by code using the 16C crop dictionary. Decode the sold unit
+        independently of the harvest unit.
+      basis: variable-label
+      evidence: >-
+        s16dq01 leaves some codes in the 53–60 range unlabelled.
+        s16dq05b code 19 means Autre (à préciser), s16cq16b code 19 Charette.
+  validated_against: >-
+    tests/test_gh2747_senegal_2021_crop_production.py checks all 1,472
+    decoded sales, including 1,270 single-line and 202 Farm-level sales.
+  contents: 'Senegal/_/CONTENTS.org, "2021-22 crop production (GH #2747)"'
+  since: '2026-12-31'
+
+Senegal::crop_production::harvest-to-date:
+  waves: ['2021-22']
+  columns: [Quantity, Quantity_kg]
+  rule: >-
+    Preserve each reported native harvest and kilogram estimate when
+    16C.11 is Non. These cover only the part harvested so far. A
+    Récolte nulle answer has no such window key.
+  function: lsms_library.ehcvm:derive_harvest_to_date
+  inputs: lsms_library.countries.Senegal.2021-22._.mapping:inputs_harvest_to_date
+  raw_variables: [s16cq02, s16cq03, s16cq04, s16cq11, s16cq12, s16cq16a, s16cq16b, s16cq16c, s16cq16d]
+  assumptions:
+    - text: >-
+        The kilogram estimate covers the same partial harvest even where
+        the native quantity is absent.
+      basis: variable-label
+      evidence: >-
+        16C.11 asks whether the harvest has finished and 16C.16a asks for
+        the quantity already harvested. 16C.16c estimates its kg total.
+  validated_against: >-
+    tests/test_gh2747_senegal_2021_crop_production.py checks 175 unfinished
+    native quantities and four additional lines with kg alone.
+  contents: 'Senegal/_/CONTENTS.org, "2021-22 crop production (GH #2747)"'
+  since: '2026-12-31'
+
+Senegal::crop_production::harvest-from-dispositions:
+  waves: ['2021-22']
+  columns: [Quantity, u]
+  rule: >-
+    Every 16C line must be finished and lack both a native harvest and
+    reported kg. Sum the positive quantities consumed, given away, sold
+    and stocked only when all have one stated unit and none was decoded
+    as missing. Multiple positive other-unit amounts require nonblank
+    specifications that agree after trimming, case folding and collapsing
+    whitespace runs to a single space. Place the total in that unit on the
+    single line or on one Farm-level row, reusing the sale's row when present.
+    The inputs contain the original 16D amounts and unit codes and the plot
+    answers grouped into tuples ordered by plot. Write-ins stay private.
+  function: lsms_library.ehcvm:derive_hh_crop_harvest_total
+  inputs: lsms_library.countries.Senegal.2021-22._.mapping:inputs_harvest_from_dispositions
+  raw_variables: [s16cq02, s16cq03, s16cq04, s16cq11, s16cq12, s16cq16a, s16cq16b, s16cq16c,
+                  s16cq16d, s16dq01, s16dq02a, s16dq02b, s16dq02b_autre,
+                  s16dq03a, s16dq03b, s16dq03b_autre, s16dq05a, s16dq05b,
+                  s16dq05b_autre, s16dq13a, s16dq13b, s16dq13b_autre]
+  assumptions:
+    - text: >-
+        These dispositions approximate a finished harvest. The sum can
+        omit uses or mix product states. A disposition's state supplies
+        no harvest state.
+      basis: modelling-choice
+      evidence: >-
+        GH #2747 extends the #1437 rule. In the held release the sum
+        reproduces 551 of 1,299 directly observed single-line controls
+        with positive dispositions in the harvest unit before code masking.
+    - text: >-
+        Any recorded 16C kg takes precedence. Also exclude two pairs
+        whose multiple other-unit specifications differ.
+      basis: modelling-choice
+      evidence: >-
+        2026-12-31 maintainer review for #2747, recorded in
+        .coder/ledger/2747-senegal-2021-crop-production.md §6. Five multi-plot pairs
+        already report kg on every plot, so adding their total at
+        Farm-level would count some harvest twice.
+  validated_against: >-
+    tests/test_gh2747_senegal_2021_crop_production.py reconstructs 299
+    single-line and 34 Farm-level totals, four sharing a Farm-level sale.
+  contents: 'Senegal/_/CONTENTS.org, "2021-22 crop production (GH #2747)"'
+  since: '2026-12-31'
+
+Senegal::crop_production::harvest-from-dispositions-refused:
+  waves: ['2021-22']
+  columns: [Quantity, u]
+  rows: 0
+  rule: >-
+    Withhold an otherwise eligible total if any disposition amount
+    decoded as missing. Multiple positive other-unit amounts must first
+    have matching nonblank specifications after trimming, case folding
+    and collapsing whitespace runs to a single space. The inputs return
+    the original amounts and unit codes for pairs that would have received
+    a partial sum without this check. Write-ins stay private.
+  function: lsms_library.ehcvm:harvest_totals
+  inputs: lsms_library.countries.Senegal.2021-22._.mapping:inputs_harvest_from_dispositions_refused
+  raw_variables: [s16cq02, s16cq03, s16cq04, s16cq11, s16cq12, s16cq16a, s16cq16b, s16cq16c,
+                  s16cq16d, s16dq01, s16dq02a, s16dq02b, s16dq02b_autre,
+                  s16dq03a, s16dq03b, s16dq03b_autre, s16dq05a, s16dq05b,
+                  s16dq05b_autre, s16dq13a, s16dq13b, s16dq13b_autre]
+  assumptions:
+    - text: A sum that omits a coded amount leaves the harvest incomplete.
+      basis: modelling-choice
+      evidence: >-
+        GH #2161 deletion disclosure and field-specific 16D masks
+        approved in the 2026-12-31 maintainer review for #2747.
+        See .coder/ledger/2747-senegal-2021-crop-production.md §6
+        and Senegal/_/missing_codes.yml.
+  validated_against: >-
+    tests/test_gh2747_senegal_2021_crop_production.py compares the five
+    refusals with the wave metadata and the decoded disposition answers.
+  contents: 'Senegal/_/CONTENTS.org, "2021-22 crop production (GH #2747)"'
+  since: '2026-12-31'
+
+Senegal::crop_production::survey-kg-estimate:
+  waves: ['2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Serve the 16C.16c estimate of total harvest kilograms, including
+    estimates with no recorded native quantity. A zero beside a positive
+    native harvest is missing. Retain the other recorded estimates.
+  function: lsms_library.countries.Senegal.2021-22._.mapping:derive_crop_kg_estimate
+  inputs: lsms_library.countries.Senegal.2021-22._.mapping:inputs_survey_kg_estimate
+  raw_variables: [s16cq02, s16cq03, s16cq04, s16cq11, s16cq12, s16cq16a, s16cq16b, s16cq16c, s16cq16d]
+  assumptions:
+    - text: The estimate is the mass of the line's harvest in kilograms.
+      basis: variable-label
+      evidence: >-
+        16C.16c reads “Estimation Quantité totale UML en kg”. For multiple
+        50 kg sacks the median estimate per sack is 50 kg (#1436).
+  validated_against: >-
+    tests/test_gh2747_senegal_2021_crop_production.py checks the plot
+    answers and the survey_kg layer of the harvest ladder.
+  contents: 'Senegal/_/CONTENTS.org, "2021-22 crop production (GH #2747)"'
+  since: '2026-12-31'
+
+Senegal::crop_production::sold-kg-estimate:
+  waves: ['2021-22']
+  columns: [Quantity_sold_kg]
+  rule: >-
+    Serve the decoded 16D.05c estimate of total kilograms alongside
+    the corresponding sale. A zero beside a positive quantity is
+    missing. The estimate remains on that sale alone.
+  function: lsms_library.countries.Senegal.2021-22._.mapping:derive_crop_kg_estimate
+  inputs: lsms_library.countries.Senegal.2021-22._.mapping:inputs_sold_kg_estimate
+  raw_variables: [s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: The estimate covers the whole sale and has its own unit basis.
+      basis: variable-label
+      evidence: >-
+        16D.05c reads “Estimation Quantité totale UML en kg”. For multiple
+        50 kg sacks the median estimate per sack is 50 kg. Only 16D.05c
+        masks 999999 in addition to 9999 under the 2026-12-31 maintainer
+        review recorded in .coder/ledger/2747-senegal-2021-crop-production.md §6.
+  validated_against: >-
+    tests/test_gh2747_senegal_2021_crop_production.py checks all 1,429
+    sale weights at the household-crop grain.
+  contents: 'Senegal/_/CONTENTS.org, "2021-22 crop production (GH #2747)"'
+  since: '2026-12-31'
+
+Senegal::plot_inputs::sac-gros-read-as-kilogram:
+  waves: ['2021-22']
+  columns: [u]
+  rule: >-
+    Apply the #2485 classification to applied 16B lines with positive use and
+    s16bq03b code 2. Serve Kg for likely_kilograms. Keep the recorded use
+    label in u_native. This retains prior #2214 decisions, quantities and
+    payments. Other Sac Gros uses keep their unit.
+    To replay the selected rows, combine their derivation_inputs parcel
+    tuples with the decoded 16B fields from plot_inputs(waves=['2021-22']).
+    The price medians need the full wave. Expand each household's parcel
+    tuples once. Recover the earlier #2214 use positions from Derivation
+    on the applied rows, as described in CONTENTS.org.
+  function: lsms_library.countries.Senegal._.s16b_2021:derive_sac_gros
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_sac_gros_kilograms
+  raw_variables:
+    - grappe
+    - menage
+    - s16bq01
+    - s16bq02
+    - s16bq03a
+    - s16bq03b
+    - s16bq05
+    - s16bq07a
+    - s16bq07b
+    - s16bq08
+    - s16bq09a
+    - s16bq09b
+    - s16bq09c
+    - s16aq09a
+    - s16aq09b
+    - s16aq47
+    - s16aq24a
+    - s16aq24b
+    - s16aq29a1
+    - s16aq29a2
+    - s16aq29b1
+    - s16aq29b2
+    - s16aq29c1
+    - s16aq29c2
+    - s16aq29d1
+    - s16aq29d2
+    - s16aq31a1
+    - s16aq31a2
+    - s16aq31b1
+    - s16aq31b2
+    - s16aq31c1
+    - s16aq31c2
+    - s16aq31d1
+    - s16aq31d2
+  assumptions:
+    - text: >-
+        Agreement with a purchase, a gift or the household's 16A parcel
+        evidence can identify a likely kilogram. Conflicts remain open.
+        When these sources are silent, a rate per hectare may rule out
+        a sack interpretation under the audited input-specific bounds.
+      basis: derived-from-data
+      evidence: >-
+        #2485 pre-ruling audit in Senegal/_/CONTENTS.org. Code 2 labels
+        Sac Gros on use and Kilogramme on purchase and gift. The procedure
+        excludes field period as a predictor.
+    - text: >-
+        The rate test assumes a nominal 50 kg sack for comparison only.
+        It assigns no mass to likely sacks or ambiguous uses.
+      basis: modelling-choice
+      evidence: Maintainer decision on GH #2485, 2026-12-31.
+  validated_against: tests/test_gh2485_senegal_2021_sac_gros.py
+  contents: 'Senegal/_/CONTENTS.org, 2026-12-31, #2485'
+  since: '2026-12-31'
+
+Senegal::plot_inputs::sack-priced-purchase:
+  waves: ['2021-22']
+  columns: [Purchase_sack_price_unresolved]
+  rule: >-
+    Flag applied mineral fertilizer purchases recorded in Kilogramme
+    whose price per recorded unit reaches 20 times the input's wave median,
+    excluding prior #2214 purchase-in-50kg-sacks corrections. Keep quantity,
+    payment and purchase unit unchanged, including when the use unit differs.
+    To replay derivation_inputs, calculate the price medians from the
+    decoded 16B fields of plot_inputs(waves=['2021-22']). Use the full
+    wave including the #2214 purchases. Then exclude those purchases by
+    their earlier Derivation key on the applied rows. See CONTENTS.org.
+  function: lsms_library.countries.Senegal._.s16b_2021:derive_sac_gros
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_sack_priced_purchase
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b,
+                  s16bq05, s16bq07a, s16bq07b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: A price at this level raises doubt about the purchase unit without establishing a sack weight.
+      basis: derived-from-data
+      evidence: >-
+        #2485 audit and ruling, 2026-12-31. The inclusive price rule covers
+        16 unresolved purchases across two different recorded use units.
+  validated_against: tests/test_gh2485_senegal_2021_sac_gros.py
+  contents: 'Senegal/_/CONTENTS.org, 2026-12-31, #2485'
+  since: '2026-12-31'
+
+Senegal::plot_labor::pay-9999-missing:
+  waves: ['2021-22']
+  columns: [Wage]
+  rows: {source: hired}
+  rule: >-
+    Wage is NA.  It would be the pay for non-family labour on the plot, "le
+    salaire total verse a chaque categorie de personne" of 16A.39 / 41 / 43
+    summed once over the four worker categories and three phases, but at least
+    one of those answers is exactly 9,999, which is missing, so the total is not
+    known.  The key marks each such hired row: 35 answers on 17 plots.  On 4
+    plots other pay is recorded (100,000, 50,000, 100,000 and 0 francs) and is
+    not served.  The key says nothing about PersonDays.  The inputs hold every
+    answer as filed, the known part and 9,999 included.
+  function: lsms_library.countries.Senegal._.senegal:derive_total_unless_9999
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_pay_9999
+  raw_variables: ['s16aq39c_1 to _4', 's16aq41c_1 to _4', 's16aq43c_1 to _4']
+  assumptions:
+    - text: >-
+        a pay answer of exactly 9,999 francs is a missing-value code.  No label
+        says so.  It is the only 2021-22 pay answer that is not a multiple of
+        five francs, and 2018-19 has none
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-31, GH #2774; Senegal/_/missing_codes.yml"
+    - text: >-
+        a total with a missing part is missing, not the sum of the rest.  A
+        blank pay answer, which the form leaves where a category did no work,
+        still adds nothing
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-31, GH #2774; Senegal/_/CONTENTS.org, 2026-12-31 plot_labor entry"
+  validated_against: >-
+    tests/test_gh2774_senegal_plot_labor.py applies the function to the inputs
+    and compares every keyed row.
+  contents: 'Senegal/_/CONTENTS.org, "plot_labor: 2021-22 is served (GH #2774)"'
+  since: '2026-12-31'
+
+Senegal::plot_labor::family-days-9999-missing:
+  waves: ['2021-22']
+  columns: [PersonDays]
+  rows: {source: family}
+  rule: >-
+    PersonDays is NA.  It would be the family members' days on the plot, 16A.33
+    / 35 / 37 summed over members and phases, but one of those answers is
+    exactly 9,999, which is missing, so the total is not known.  One row:
+    household 70006, plot 1_3, harvest days of the first member listed.  The
+    other answers sum to 60 days and are not served.  The inputs hold every
+    answer as filed.
+  function: lsms_library.countries.Senegal._.senegal:derive_total_unless_9999
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_family_days_9999
+  raw_variables: ['s16aq33b_*', 's16aq35b_*', 's16aq37b_*']
+  assumptions:
+    - text: >-
+        a family day answer of exactly 9,999 is a missing-value code.  No label
+        says so.  Every other 2021-22 answer is 90 or less, and the same
+        household has 9,999 as pay on four other plots
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-31, GH #2774; Senegal/_/missing_codes.yml"
+    - text: a total with a missing part is missing, not the sum of the rest
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-31, GH #2774; Senegal/_/CONTENTS.org, 2026-12-31 plot_labor entry"
+  validated_against: >-
+    tests/test_gh2774_senegal_plot_labor.py applies the function to the inputs
+    and compares the keyed row.
+  contents: 'Senegal/_/CONTENTS.org, "plot_labor: 2021-22 is served (GH #2774)"'
+  since: '2026-12-31'

@@ -1,40 +1,32 @@
-"""Pre-ruling EHCVM household panel link audit for Benin, Senegal, Côte d'Ivoire & Togo (GH #2425).
+"""Read-only EHCVM household linkage diagnostics (GH #2425).
 
-This module is a read-only diagnostic answering the remaining non-ISA EHCVM questions
-in GH #2425 without modifying any country configuration, crosswalk JSON, or build path:
+The country reports compare raw rosters with registered links, or describe
+candidate selection in Côte d'Ivoire. Only validate_registered_panels scores
+predictions against known destinations. The references are the library's
+decisions, some informed by rosters. Neither agreement with those decisions
+nor selection under a cluster shuffle establishes household identity.
 
-1. **Served link verification (`Benin`, `Senegal`, `2018-19` -> `2021-22`)**:
-   Audits every served link in ``Country(c).panel_ids`` using raw ``s00`` and ``s01``
-   rosters, including preloaded ``s01`` rows for both current (``s01q00aa == 1``) and
-   departed (``s01q00aa == 2``) members so departed 2018-19 heads/members are counted
-   fairly.  Reports preloaded member-ID + demographic matches, head matches, and
-   zero-member-overlap links benchmarked against a deterministic within-cluster
-   random-pairing permutation baseline.
-2. **Within-cluster member-matching recovery (`CotedIvoire`, `2018-19` -> `2021-22`)**:
-   Reads the raw linkage fields and matches households inside each shared ``grappe``
-   on their members' sex and birth date.  Counts the matches with one best candidate,
-   those that keep their ``menage``, and those that do not.
-3. **Linkability diagnosis (`Togo`, `2018` -> `2021-22`)**:
-   Splits the ``4,366`` repeat-flagged ``(grappe, menage)`` pairs (and the sibling flag
-   strata) by how well the members under the same key agree, and projects what each
-   way of wiring ``panel_ids`` would link.
+The exported reports require the reviewed source projections and paired
+crosswalks. Controls use seed 2425 and three permutations where applicable.
+Other inputs or settings require a new disclosure review. Local helpers
+outside __all__ can return individual evidence or small cells.
 
-What these counts are not.  A match is an agreement of recorded sex and birth dates;
-nobody has confirmed that the two households are the same.  The matcher keeps each
-household's best candidate, so its matches agree by construction.  The comparison runs
-use the wrong clusters or another household of the cluster.  They show how often the
-rule fires there, not the share of matches in the right cluster that are wrong, so no
-precision follows from them.  That most matched Côte d'Ivoire households have another
-``menage`` fits a renumbering; it does not show that every cluster was renumbered.
-The wiring options are projections under each option's rule.
-
-No library module imports this file.
+The frozen screen rewards equal raw codes. Head, spouse and child retain
+their meanings across these six pairs of rosters, but relationship codes
+8–10 change meaning. Some Côte d'Ivoire s01q16 labels also move.
+Interpret the benchmark as agreement under that coding. The Togo production
+rule uses none of these scores.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+import hashlib
+import json
+import re
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import wraps
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -42,27 +34,66 @@ import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
 from .country import Country
-from .local_tools import get_dataframe
+from .local_tools import LocalSourceUnavailable, get_dataframe, local_source_only
 from .paths import countries_root
 
 __all__ = [
-    "HEAPED_MONTH_DAYS",
-    "MemberRecord",
-    "PairScore",
-    "extract_members_from_s01",
-    "max_bipartite_member_matches",
-    "person_similarity_weight",
-    "score_household_pair",
-    "evaluate_served_links",
-    "match_within_clusters",
-    "mismatched_cluster_match_rate",
     "audit_served_country_panel_links",
     "audit_cotedivoire_within_cluster_recovery",
     "audit_togo_panel_linkability",
+    "validate_registered_panels",
     "run_all_audits",
 ]
 
-#: Calendar (month, day) pairs heavily heaped by survey date imputation in EHCVM.
+_Key = tuple[int, int]
+_PANELS = {"Benin": "ben", "Togo": "tgo", "Senegal": "sen", "Mali": "mli", "Niger": "ner"}
+_TIERS = ("dob_anchor", "ehcvm_rule", "ultra", "high")
+_KEY_COLUMNS = ["grappe", "menage"]
+_ROSTER_FIELDS = ["s01q01", "s01q02", "s01q03a", "s01q03b", "s01q03c", "s01q04a",
+                  "s01q14", "s01q16"]
+_PRELOAD_FIELDS = ["s01qpreload_pid", "s01qpreload_sex", "s01qpreload_age",
+                   "s01qpreload_relation"]
+
+
+# Whole-release SHA-256 fingerprints from the #2425 review. Only the
+# approved views can be released together. Recheck all denominators,
+# complementary cells and overlaps before admitting another release.
+# Row order matters for the seeded Togo control. JSON map order does not.
+_PROJECTIONS = {
+    "Benin": "f082a916ccef5e379ffb125978d35dc50bbe0868c515c35af2e2ea15e6e2beb7",
+    "Benin-detail": "b8454b2167582b9bb5f0a60aeae79445b87a250bfce17c40467d2a95d301611e",
+    "CotedIvoire": "da5348b3e482c38e295d739df697b274f841701d80fd7149e5e550ce6268d67a",
+    "CotedIvoire-headers": "04d0e8da80daa0e46f3dc40a6593ccdff9696cf84e1d084e67caa2da257bded7",
+    "Mali": "cc154f62338d98cf2e9579a52dfc26149ae778da6790bc356fc0aa4b520fe7e0",
+    "Niger": "29c0aa72ca495cf56850aab552ead6d86143d69b9896a3316b88a464c6d057d6",
+    "Senegal": "2040ff949739f31d590fd6cbabb9f9bd9ddde54e3de63d0b6904502fe26241ad",
+    "Senegal-detail": "cc19c3a498e58caca2f933758d8af42c2a50bde5814bb10869e60d4ad035d22b",
+    "Togo": "c460fa6ebf71cd6264c1801ac626799b881897e9172d9c9c8d935089ac1d31f3",
+    "Togo-detail": "c54c799a9da597abfbaccaafaec5de2cdbe60a8e80b399da089482fdc0d8633d",
+}
+#: Togo's corrections to the weights flag by name (maintainer, 2026-12-31, GH #2748),
+#: written out here apart from the crosswalk's own list so that the two check each other.
+_TOGO_RELINKED = {(48, 8): (48, 11), (76, 15): (76, 5), (377, 1): (377, 3), (470, 3): (470, 7)}
+_TOGO_UNLINKED = {(470, 7)}
+_TOGO_LINKED = {
+    (24, 5), (32, 8), (44, 2), (50, 1), (55, 2), (55, 6), (91, 1), (95, 3),
+    (147, 6), (152, 5), (178, 8), (324, 1), (326, 2), (392, 6), (405, 10), (414, 2),
+    (415, 2), (416, 8), (435, 6), (446, 5), (470, 4), (477, 9), (501, 8), (539, 6),
+}
+_REFERENCES = {
+    "Benin": "7c21bf77ef91e1e4056eb40000cea8760f13df75724b2c304519f6f499300f53",
+    "Mali": "681ee2619fb1596ff5c95f9168d4df77fd0bbfca046af72dfa3724454abdc198",
+    "Niger": "4d4afdf3f60d72889bc5f21301c86eb642e4055b663a6bfa0029b9943f921848",
+    "Senegal": "592eed76773fc18e60fe2edf3a98e94182dd32886ef9e5f9d330a5320fc7e971",
+    "Togo": "6075b7c787b0b8c299ecf31e06bb5bcb1d89481f5ad93d104b2eb4b071d91235",
+}
+
+
+def _rate(num: int, den: int) -> float | None:
+    return round(num / den, 6) if den else None
+
+
+# The fixed screen discounts exact dates on these calendar days.
 HEAPED_MONTH_DAYS: frozenset[tuple[int, int]] = frozenset({
     (1, 1),
     (6, 15),
@@ -78,7 +109,7 @@ SPOUSE_REL: int = 2
 CHILD_REL: int = 3
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class MemberRecord:
     """Normalized person record extracted from an EHCVM Section 1 (``s01``) roster."""
 
@@ -98,7 +129,7 @@ class MemberRecord:
     preload_rel: int | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class PairScore:
     """Optimal 1-to-1 member-matching similarity summary for one (2018, 2021) pair."""
 
@@ -151,12 +182,12 @@ def extract_members_from_s01(
         reads ``s01q00aa`` / ``s01qpreload_*`` columns when present.
     born_cutoff
         If provided, excludes members whose resolved birth year exceeds ``born_cutoff``
-        (e.g. ``2019`` so post-2018 newborns do not dilute follow-up household matching).
+        (the fixed screen uses ``2019`` inclusive).
         Departed preloaded rows (``s01q00aa == 2``) are always kept when
         ``include_departed=True``.
     include_departed
         When False (default), drops departed preloaded rows (``s01q00aa == 2``) and
-        rows missing both sex and birth year.  When True, retains departed preloaded
+        rows missing either sex or birth year.  When True, retains departed preloaded
         rows so departed 2018-19 heads and members can be audited fairly.
     """
     n = len(s01)
@@ -298,10 +329,13 @@ def person_similarity_weight(p18: MemberRecord, p21: MemberRecord) -> float:
     """Positive similarity weight for pairing one 2018-19 member with one 2021-22 member.
 
     Returns ``0.0`` whenever sex disagrees or birth years differ by more than 1 year.
-    Exact non-default full DOB ``(year, month, day)`` receives high specificity weight
-    (``6.0``) relative to heaped calendar dates (``3.5``) and birth-year-only matches
-    (``2.5`` exact, ``1.0`` within 1 year), with modest tie-breaking bonuses for matching
-    relationship role, religion, and ethnicity.
+    Matching date components receive 6.0 off the heaping list and 3.5 on
+    it. The parser checks component ranges separately, so an impossible
+    calendar date can qualify. Birth years alone receive 2.5 if equal and
+    1.0 within a year. Bonuses for equal positive raw relationship, religion
+    and ethnicity codes can move a score across a cutoff. In particular,
+    s01q02 code 8 means other relatives at baseline and nephews or nieces
+    at follow-up. Equal codes need not describe the same role.
     """
     if p18.sex is None or p21.sex is None or p18.sex != p21.sex:
         return 0.0
@@ -376,7 +410,8 @@ def score_household_pair(
     within_5 = max_bipartite_member_matches(valid_18, valid_21, year_tol=5)
     head_5 = max_bipartite_member_matches(valid_18, valid_21, year_tol=5, rel_code=HEAD_REL)
 
-    # Core conditions 1–4 from bench/ehcvm_people_search.py (margin condition 5 is checked at cluster level).
+    # The #2751 variant counts the weighted assignment, unlike the separate
+    # maximum-cardinality comparisons in bench/ehcvm_people_search.py.
     ch_min = min(
         sum(1 for m in valid_18 if m.rel == CHILD_REL),
         sum(1 for m in valid_21 if m.rel == CHILD_REL),
@@ -424,240 +459,156 @@ def _age_or_birth_year_close(
 
 
 def _evaluate_link_set(
-    pairs: Sequence[tuple[tuple[int, int], tuple[int, int]]],
-    members_18: Mapping[tuple[int, int], Sequence[MemberRecord]],
-    members_21_all: Mapping[tuple[int, int], Sequence[MemberRecord]],
+    pairs: Sequence[tuple[_Key, _Key]],
+    members_18: Mapping[_Key, Sequence[MemberRecord]],
+    members_21_all: Mapping[_Key, Sequence[MemberRecord]],
     *,
     has_preload_demographics: bool,
-    baseline_year: int = 2018,
 ) -> dict[str, Any]:
-    """Evaluate served or chance-permuted ``(gm_21, gm_18)`` household pairs.
+    """Compare registered links or controls.
 
-    ``has_preload_demographics`` False means the follow-up file carries no sex or age
-    for a departed member (Benin).  What needs them is then None, not a failure.
-    ``hh_head_departed_by_number`` counts households whose 2018-19 head is matched only
-    by a departed member's number.
+    Person agreement conditions on a number lookup with usable demographics
+    on both sides. Keep the missed lookups and incomplete records in the
+    coverage counts. Controls can therefore have different denominators.
+    Household evidence counts use all input pairs.
     """
     n_pairs = len(pairs)
-    pre_cur_total = pre_cur_y1 = pre_cur_y5 = 0
-    pre_dep_total = pre_dep_pid_present = pre_dep_demo_y5 = 0
+    pre_cur_total = pre_cur_comparable = pre_cur_y1 = pre_cur_y5 = 0
+    pre_dep_total = pre_dep_comparable = pre_dep_demo_y5 = 0
     hh_pre_cur_match_y5 = hh_pre_all_match_y5 = 0
-    hh_head_cur_match = hh_head_cur_or_dep_match = hh_head_dep_number = 0
-    hh_zero_cur_y1 = hh_zero_cur_y5 = hh_zero_all_y5 = 0
-    hh_zero_cur_y5_with_pid_sex = hh_zero_cur_y5_with_dep_pid = 0
-    hh_zero_cur_y5_neither = 0
+    hh_head_cur_match = hh_head_cur_or_dep_match = 0
+    hh_zero_cur_y1 = hh_zero_cur_y5 = 0
 
     for gm21, gm18 in pairs:
-        m18_list = list(members_18.get(gm18, ()))
-        m21_all_list = list(members_21_all.get(gm21, ()))
-        m21_cur_list = [r for r in m21_all_list if r.preloaded_status != DEPARTED_MEMBER]
-        m18_by_pid = {r.pid: r for r in m18_list if r.pid >= 0}
-
-        any_cur_pre_y5 = False
-        any_all_pre_y5 = False
-        any_cur_pid_sex = False
-        any_dep_pid_in_18 = False
-
-        for r21 in m21_all_list:
-            if r21.preloaded_status not in (STILL_MEMBER, DEPARTED_MEMBER):
-                continue
-            lookup_pid = r21.preload_pid if r21.preload_pid is not None else r21.pid
-            r18 = m18_by_pid.get(lookup_pid)
-            if r21.preloaded_status == STILL_MEMBER:
+        if gm18 not in members_18 or gm21 not in members_21_all:
+            raise ValueError("Missing roster for a household comparison")
+        earlier = members_18[gm18]
+        later = members_21_all[gm21]
+        current = [r for r in later if r.preloaded_status != DEPARTED_MEMBER]
+        by_pid = {r.pid: r for r in earlier if r.pid >= 0}
+        cur_pre_ok = dep_pre_ok = dep_head_ok = False
+        for person in later:
+            # Benin's preload is keyed by the current roster number. Senegal
+            # provides an explicit earlier number. If it is absent, a current
+            # number alone cannot establish the earlier lookup.
+            pid = person.preload_pid if has_preload_demographics else person.pid
+            prior = by_pid.get(pid)
+            if person.preloaded_status == STILL_MEMBER:
                 pre_cur_total += 1
-                if r18 is not None and r21.sex is not None and r18.sex == r21.sex:
-                    any_cur_pid_sex = True
-                    if r18.birth_year is not None and r21.birth_year is not None and abs(r21.birth_year - r18.birth_year) <= 1:
-                        pre_cur_y1 += 1
-                    if _age_or_birth_year_close(r18.birth_year, r18.age, r21.birth_year, r21.age, tol=5.0):
-                        pre_cur_y5 += 1
-                        any_cur_pre_y5 = True
-                        any_all_pre_y5 = True
-            else:
+                # The parser has already filled missing birth years from age.
+                if (prior is None or prior.sex not in (1, 2) or person.sex not in (1, 2)
+                        or prior.birth_year is None or person.birth_year is None):
+                    continue
+                pre_cur_comparable += 1
+                if person.sex != prior.sex:
+                    continue
+                if abs(prior.birth_year - person.birth_year) <= 1:
+                    pre_cur_y1 += 1
+                if _age_or_birth_year_close(prior.birth_year, prior.age, person.birth_year, person.age):
+                    pre_cur_y5 += 1
+                    cur_pre_ok = True
+            elif person.preloaded_status == DEPARTED_MEMBER:
                 pre_dep_total += 1
-                if r18 is not None:
-                    pre_dep_pid_present += 1
-                    any_dep_pid_in_18 = True
-                    if has_preload_demographics:
-                        if (
-                            r21.preload_sex is not None
-                            and r18.sex == r21.preload_sex
-                            and r21.preload_age is not None
-                            and r18.age is not None
-                            and abs(r21.preload_age - r18.age) <= 5.0
-                        ):
-                            pre_dep_demo_y5 += 1
-                            any_all_pre_y5 = True
-
-        if any_cur_pre_y5:
-            hh_pre_cur_match_y5 += 1
-        if any_all_pre_y5:
-            hh_pre_all_match_y5 += 1
-
-        # Head match: current 2021-22 head vs 2018-19 head, plus departed 2018-19 head check.
-        heads_18 = [r for r in m18_list if r.rel == HEAD_REL]
-        heads_21 = [r for r in m21_cur_list if r.rel == HEAD_REL]
-        cur_head_ok = False
-        if heads_18 and heads_21:
-            h18, h21 = heads_18[0], heads_21[0]
-            if (
-                h18.sex is not None
-                and h21.sex is not None
-                and h18.sex == h21.sex
-                and _age_or_birth_year_close(h18.birth_year, h18.age, h21.birth_year, h21.age, tol=5.0)
-            ):
-                cur_head_ok = True
-        if cur_head_ok:
-            hh_head_cur_match += 1
-            hh_head_cur_or_dep_match += 1
-        elif heads_18:
-            h18 = heads_18[0]
-            dep_head_ok = False
-            for r21 in m21_all_list:
-                if r21.preloaded_status != DEPARTED_MEMBER:
+                if (not has_preload_demographics or person.preload_sex not in (1, 2)
+                        or person.preload_age is None or not 0 <= person.preload_age <= 120):
                     continue
-                lookup_pid = r21.preload_pid if r21.preload_pid is not None else r21.pid
-                if lookup_pid != h18.pid:
+                if prior is None or prior.sex not in (1, 2) or prior.age is None:
                     continue
-                if has_preload_demographics:
-                    if (
-                        r21.preload_rel == HEAD_REL
-                        and r21.preload_sex == h18.sex
-                        and r21.preload_age is not None
-                        and h18.age is not None
-                        and abs(r21.preload_age - h18.age) <= 5.0
-                    ):
+                pre_dep_comparable += 1
+                if prior.sex == person.preload_sex and abs(prior.age - person.preload_age) <= 5:
+                    pre_dep_demo_y5 += 1
+                    dep_pre_ok = True
+                    if person.preload_rel == prior.rel == HEAD_REL:
                         dep_head_ok = True
-                        break
-                else:
-                    hh_head_dep_number += 1
-                    break
-            if dep_head_ok:
-                hh_head_cur_or_dep_match += 1
 
-        # Bipartite member overlap (ignoring member numbers) for current-only and with departed preload.
-        valid_18 = [r for r in m18_list if r.sex is not None and r.birth_year is not None]
-        valid_21_cur = [r for r in m21_cur_list if r.sex is not None and r.birth_year is not None]
-        ov_cur_y1 = max_bipartite_member_matches(valid_18, valid_21_cur, year_tol=1)
-        ov_cur_y5 = max_bipartite_member_matches(valid_18, valid_21_cur, year_tol=5)
-        if ov_cur_y1 == 0:
-            hh_zero_cur_y1 += 1
-        if ov_cur_y5 == 0:
-            hh_zero_cur_y5 += 1
-            if any_cur_pid_sex:
-                hh_zero_cur_y5_with_pid_sex += 1
-            if any_dep_pid_in_18:
-                hh_zero_cur_y5_with_dep_pid += 1
-            if not any_cur_pid_sex:
-                hh_zero_cur_y5_neither += 1
+        hh_pre_cur_match_y5 += cur_pre_ok
+        hh_pre_all_match_y5 += cur_pre_ok or dep_pre_ok
+        head_ok = any(
+            a.sex is not None and a.sex == b.sex
+            and _age_or_birth_year_close(a.birth_year, a.age, b.birth_year, b.age)
+            for a in earlier if a.rel == HEAD_REL for b in current if b.rel == HEAD_REL
+        )
+        hh_head_cur_match += head_ok
+        hh_head_cur_or_dep_match += head_ok or dep_head_ok
+        hh_zero_cur_y1 += not max_bipartite_member_matches(earlier, current, year_tol=1)
+        hh_zero_cur_y5 += not max_bipartite_member_matches(earlier, current, year_tol=5)
 
-        if has_preload_demographics:
-            valid_21_all = list(valid_21_cur)
-            for r21 in m21_all_list:
-                if (
-                    r21.preloaded_status == DEPARTED_MEMBER
-                    and r21.preload_sex is not None
-                    and r21.preload_age is not None
-                ):
-                    valid_21_all.append(
-                        MemberRecord(
-                            pid=r21.preload_pid if r21.preload_pid is not None else r21.pid,
-                            sex=r21.preload_sex,
-                            birth_year=int(round(baseline_year - r21.preload_age)),
-                            age=r21.preload_age,
-                            dob=None,
-                            is_nondefault_dob=False,
-                            rel=r21.preload_rel or 0,
-                        )
-                    )
-            ov_all_y5 = max_bipartite_member_matches(valid_18, valid_21_all, year_tol=5)
-            if ov_all_y5 == 0 and not any_all_pre_y5:
-                hh_zero_all_y5 += 1
-
-    pre_all_total = pre_cur_total + pre_dep_total
-    pre_all_demo_y5 = pre_cur_y5 + pre_dep_demo_y5
-    if not has_preload_demographics:
-        pre_dep_demo_y5 = pre_all_demo_y5 = hh_pre_all_match_y5 = None
-        hh_head_cur_or_dep_match = hh_zero_all_y5 = None
-
-    def _rate(num: int | None, den: int) -> float | None:
-        if num is None:
-            return None
-        return round(num / den, 6) if den > 0 else 0.0
-
-    return {
+    combined_den = pre_cur_comparable + pre_dep_comparable
+    result = {
         "n_links": n_pairs,
         "preloaded_current_total": pre_cur_total,
-        "preloaded_current_pid_sex_y1": pre_cur_y1,
-        "preloaded_current_pid_sex_y1_rate": _rate(pre_cur_y1, pre_cur_total),
-        "preloaded_current_pid_sex_y5": pre_cur_y5,
-        "preloaded_current_pid_sex_y5_rate": _rate(pre_cur_y5, pre_cur_total),
+        "preloaded_current_comparable": pre_cur_comparable,
+        "preloaded_current_unavailable": pre_cur_total - pre_cur_comparable,
         "preloaded_departed_total": pre_dep_total,
-        "preloaded_departed_pid_in_18": pre_dep_pid_present,
-        "preloaded_departed_pid_in_18_rate": _rate(pre_dep_pid_present, pre_dep_total),
-        "preloaded_departed_demo_y5": pre_dep_demo_y5,
-        "preloaded_departed_demo_y5_rate": _rate(pre_dep_demo_y5, pre_dep_total),
-        "preloaded_all_total": pre_all_total,
-        "preloaded_all_demo_y5": pre_all_demo_y5,
-        "preloaded_all_demo_y5_rate": _rate(pre_all_demo_y5, pre_all_total),
-        "hh_with_preloaded_current_match_y5": hh_pre_cur_match_y5,
-        "hh_with_preloaded_current_match_y5_rate": _rate(hh_pre_cur_match_y5, n_pairs),
-        "hh_with_preloaded_all_match_y5": hh_pre_all_match_y5,
-        "hh_with_preloaded_all_match_y5_rate": _rate(hh_pre_all_match_y5, n_pairs),
-        "hh_head_current_match": hh_head_cur_match,
-        "hh_head_current_match_rate": _rate(hh_head_cur_match, n_pairs),
-        "hh_head_current_or_departed_match": hh_head_cur_or_dep_match,
-        "hh_head_current_or_departed_match_rate": _rate(hh_head_cur_or_dep_match, n_pairs),
-        "hh_head_departed_by_number": None if has_preload_demographics else hh_head_dep_number,
-        "hh_zero_overlap_current_y1": hh_zero_cur_y1,
-        "hh_zero_overlap_current_y1_rate": _rate(hh_zero_cur_y1, n_pairs),
-        "hh_zero_overlap_current_y5": hh_zero_cur_y5,
-        "hh_zero_overlap_current_y5_rate": _rate(hh_zero_cur_y5, n_pairs),
-        "hh_zero_overlap_all_y5": hh_zero_all_y5,
-        "hh_zero_overlap_all_y5_rate": _rate(hh_zero_all_y5, n_pairs),
-        "hh_zero_overlap_current_y5_with_same_pid_sex": hh_zero_cur_y5_with_pid_sex,
-        "hh_zero_overlap_current_y5_with_departed_pid": hh_zero_cur_y5_with_dep_pid,
-        "hh_zero_overlap_current_y5_without_same_pid_sex": hh_zero_cur_y5_neither,
+        "preloaded_departed_comparable": pre_dep_comparable,
+        "preloaded_departed_unavailable": pre_dep_total - pre_dep_comparable,
+        "preloaded_all_demo_denominator": combined_den,
     }
+    # A separate current or departed numerator could expose sparse
+    # departures by subtraction. Publish only the combined numerator
+    # when the baseline demographics of departed members are available.
+    measures = [
+        ("preloaded_current_pid_sex_y1", pre_cur_y1, pre_cur_comparable),
+        ("preloaded_all_demo_y5", pre_cur_y5 + pre_dep_demo_y5, combined_den),
+        ("hh_with_preloaded_current_match_y5", hh_pre_cur_match_y5, n_pairs),
+        ("hh_head_current_match", hh_head_cur_match, n_pairs),
+        ("hh_zero_overlap_current_y1", hh_zero_cur_y1, n_pairs),
+        ("hh_zero_overlap_current_y5", hh_zero_cur_y5, n_pairs),
+    ]
+    if has_preload_demographics:
+        measures.extend([
+            ("hh_with_preloaded_all_match_y5", hh_pre_all_match_y5, n_pairs),
+            ("hh_head_current_or_departed_match", hh_head_cur_or_dep_match, n_pairs),
+        ])
+    else:
+        measures.append(("preloaded_current_pid_sex_y5", pre_cur_y5, pre_cur_comparable))
+    for name, num, den in measures:
+        result[name] = num if den else None
+        result[name + "_rate"] = _rate(num, den)
+    return result
+
+
+def _within_cluster_control(
+    links: Sequence[tuple[_Key, _Key]],
+    members_18: Mapping[_Key, Sequence[MemberRecord]],
+    seed: int,
+) -> list[tuple[_Key, _Key]]:
+    """Draw one other household with replacement, in the specified link order."""
+    by_cluster: dict[int, list[_Key]] = defaultdict(list)
+    for key in sorted(members_18):
+        by_cluster[key[0]].append(key)
+
+    rng = np.random.default_rng(seed)
+    control = []
+    for current, prior in links:
+        others = [key for key in by_cluster[prior[0]] if key != prior]
+        if others:
+            control.append((current, others[int(rng.integers(len(others)))]))
+    return control
 
 
 def evaluate_served_links(
-    links: Sequence[tuple[tuple[int, int], tuple[int, int]]],
-    members_18: Mapping[tuple[int, int], Sequence[MemberRecord]],
-    members_21_all: Mapping[tuple[int, int], Sequence[MemberRecord]],
+    links: Sequence[tuple[_Key, _Key]],
+    members_18: Mapping[_Key, Sequence[MemberRecord]],
+    members_21_all: Mapping[_Key, Sequence[MemberRecord]],
     *,
     has_preload_demographics: bool = False,
     seed: int = 2425,
-    baseline_year: int = 2018,
 ) -> dict[str, Any]:
-    """Audit served household links against a deterministic within-cluster chance baseline."""
+    """Local comparison against a within-cluster draw. Small groups are possible."""
     sorted_links = sorted(links)
     served = _evaluate_link_set(
         sorted_links,
         members_18,
         members_21_all,
         has_preload_demographics=has_preload_demographics,
-        baseline_year=baseline_year,
     )
 
-    by_cluster_18: dict[int, list[tuple[int, int]]] = defaultdict(list)
-    for gm in sorted(members_18):
-        by_cluster_18[gm[0]].append(gm)
-
-    rng = np.random.default_rng(seed)
-    chance_pairs: list[tuple[tuple[int, int], tuple[int, int]]] = []
-    for gm21, gm18 in sorted_links:
-        others = [cand for cand in by_cluster_18.get(gm18[0], ()) if cand != gm18]
-        if others:
-            pick = others[int(rng.integers(len(others)))]
-            chance_pairs.append((gm21, pick))
-
     chance = _evaluate_link_set(
-        chance_pairs,
+        _within_cluster_control(sorted_links, members_18, seed),
         members_18,
         members_21_all,
         has_preload_demographics=has_preload_demographics,
-        baseline_year=baseline_year,
     )
     return {
         "n_links": len(sorted_links),
@@ -677,7 +628,7 @@ def _passes_match_tier(
     *,
     tier: str,
 ) -> bool:
-    """Whether the best candidate in the cluster is far enough ahead of the next one."""
+    """Screen one candidate using uncalibrated score margins."""
     if tier == "dob_anchor":
         return bool(best.nondefault_dob_matches >= 1 and best.score >= 6.5 and margin_score >= 5.0)
     if tier == "ehcvm_rule":
@@ -701,161 +652,119 @@ def _passes_match_tier(
     raise ValueError(f"Unknown match tier: {tier!r}")
 
 
+@dataclass(frozen=True, repr=False)
+class _Best:
+    target: _Key
+    score: PairScore
+    margin: float
+    year_margin: int
+    n_compared: int
+
+
 def _compute_best_cluster_candidates(
-    members_18: Mapping[tuple[int, int], Sequence[MemberRecord]],
-    members_21: Mapping[tuple[int, int], Sequence[MemberRecord]],
-    keys_21: Iterable[tuple[int, int]],
+    members_18: Mapping[_Key, Sequence[MemberRecord]],
+    members_21: Mapping[_Key, Sequence[MemberRecord]],
+    keys_21: Iterable[_Key],
     *,
     cluster_remap: Mapping[int, int] | None = None,
-) -> tuple[int, int, list[tuple[int, int, int, int, bool, PairScore, float, int]]]:
-    """Score every ``keys_21`` household against all baseline households in its cluster once."""
-    by_g18: dict[int, list[int]] = defaultdict(list)
-    for g, m in sorted(members_18):
-        by_g18[g].append(m)
+) -> dict[_Key, _Best | None]:
+    """Rank baseline households separately for each candidate, without reference links."""
+    by_cluster: dict[int, list[_Key]] = defaultdict(list)
+    for key in sorted(members_18):
+        if members_18[key]:
+            by_cluster[key[0]].append(key)
 
-    n_evaluated = 0
-    n_ambiguous_tie = 0
-    best_rows: list[tuple[int, int, int, int, bool, PairScore, float, int]] = []
-
-    for g21, m21_id in sorted(keys_21):
-        m21 = members_21.get((g21, m21_id))
-        target_g = cluster_remap.get(g21) if cluster_remap is not None else g21
-        cands = by_g18.get(target_g, ()) if target_g is not None else ()
-        if not m21 or not cands:
+    best: dict[_Key, _Best | None] = {}
+    for key in sorted(keys_21):
+        if key in best:
+            raise ValueError("Duplicate follow-up candidate")
+        current = members_21.get(key)
+        cluster = key[0] if cluster_remap is None else cluster_remap.get(key[0])
+        targets = by_cluster.get(cluster, ())
+        if not current or not targets:
+            best[key] = None
             continue
-        n_evaluated += 1
 
-        scored: list[tuple[float, int, int, int, int, PairScore]] = []
-        for m18_id in cands:
-            ps = score_household_pair(members_18[(target_g, m18_id)], m21)
-            scored.append((ps.score, ps.nondefault_dob_matches, ps.exact_year_matches, ps.within_1_matches, m18_id, ps))
-        scored.sort(key=lambda x: (x[0], x[1], x[2], x[3]), reverse=True)
-
-        best_score, _, best_ex, _, best_m18, best_ps = scored[0]
-        runner_score = scored[1][0] if len(scored) > 1 else 0.0
-        runner_ex = max((x[2] for x in scored[1:]), default=0)
-        margin_score = round(best_score - runner_score, 6)
-        margin_ex = best_ex - runner_ex
-
-        if best_score > 0.0 and margin_score == 0.0:
-            n_ambiguous_tie += 1
-
-        same_m = (best_m18 == m21_id) if cluster_remap is None else False
-        best_rows.append((g21, m21_id, target_g, best_m18, same_m, best_ps, margin_score, margin_ex))
-
-    return n_evaluated, n_ambiguous_tie, best_rows
+        scored = [(target, score_household_pair(members_18[target], current)) for target in targets]
+        scored.sort(key=lambda row: (row[1].score, row[1].nondefault_dob_matches,
+                                     row[1].exact_year_matches, row[1].within_1_matches), reverse=True)
+        target, first = scored[0]
+        runner = scored[1][1].score if len(scored) > 1 else 0.0
+        most_exact = max((s.exact_year_matches for _, s in scored[1:]), default=0)
+        best[key] = _Best(target, first, round(first.score - runner, 6),
+                          first.exact_year_matches - most_exact, len(scored))
+    return best
 
 
-def _summarize_tier_from_best_rows(
-    n_evaluated: int,
-    n_ambiguous_tie: int,
-    best_rows: Sequence[tuple[int, int, int, int, bool, PairScore, float, int]],
-    *,
-    tier: str,
-    enforce_one_to_one: bool = True,
+def _select(
+    best: Mapping[_Key, _Best | None], tier: str
+) -> tuple[dict[_Key, _Key], dict[str, int]]:
+    """Reject tied positive scores and every claimant on a disputed target."""
+    if tier not in _TIERS:
+        raise ValueError("Unknown match tier")
+    claims = {}
+    evaluated = comparisons = ties = 0
+    for key, row in best.items():
+        if row is None:
+            continue
+        evaluated += 1
+        comparisons += row.n_compared
+        if row.score.score > 0 and row.margin == 0:
+            ties += 1
+        elif _passes_match_tier(row.score, row.margin, row.year_margin, tier=tier):
+            claims[key] = row.target
+    frequency = Counter(claims.values())
+    selected = {key: target for key, target in claims.items() if frequency[target] == 1}
+    return selected, {
+        "n_candidates": len(best),
+        "n_evaluated": evaluated,
+        "n_comparisons": comparisons,
+        "n_unevaluable": len(best) - evaluated,
+        "n_exact_score_ties": ties,
+        "n_below_tier": evaluated - ties - len(claims),
+        "n_raw_matched": len(claims),
+        "n_collisions_dropped": len(claims) - len(selected),
+        "n_unique_matched": len(selected),
+        "n_unselected": len(best) - len(selected),
+    }
+
+
+def _selection_summary(
+    best: Mapping[_Key, _Best | None], tier: str, *, number_split: bool = False,
 ) -> dict[str, Any]:
-    """Apply a tier predicate and 1-to-1 uniqueness filter to pre-scored cluster best rows."""
-    candidates: list[dict[str, Any]] = []
-    for g21, m21_id, target_g, best_m18, same_m, best_ps, margin_score, margin_ex in best_rows:
-        if _passes_match_tier(best_ps, margin_score, margin_ex, tier=tier):
-            candidates.append(
-                {
-                    "g21": g21,
-                    "m21": m21_id,
-                    "g18": target_g,
-                    "m18": best_m18,
-                    "same_menage": same_m,
-                    "score": best_ps.score,
-                    "margin": margin_score,
-                    "nd_dob": best_ps.nondefault_dob_matches,
-                    "exact_year": best_ps.exact_year_matches,
-                    "within_1": best_ps.within_1_matches,
-                    "head_match_1": best_ps.head_match_1,
-                    "n21": best_ps.n_21,
-                }
-            )
-
-    n_raw_matched = len(candidates)
-    if enforce_one_to_one and candidates:
-        target_counts: dict[tuple[int, int], int] = defaultdict(int)
-        for row in candidates:
-            target_counts[(row["g18"], row["m18"])] += 1
-        unique_matches = [row for row in candidates if target_counts[(row["g18"], row["m18"])] == 1]
-        n_collisions = n_raw_matched - len(unique_matches)
-    else:
-        unique_matches = candidates
-        n_collisions = 0
-
-    n_unique = len(unique_matches)
-    n_same = sum(1 for r in unique_matches if r["same_menage"])
-    n_diff = n_unique - n_same
-
-    if n_unique >= 2:
-        m21_arr = np.array([r["m21"] for r in unique_matches], dtype=float)
-        m18_arr = np.array([r["m18"] for r in unique_matches], dtype=float)
-        if np.std(m21_arr) > 0 and np.std(m18_arr) > 0:
-            corr_menage = round(float(np.corrcoef(m21_arr, m18_arr)[0, 1]), 4)
-        else:
-            corr_menage = None
-    else:
-        corr_menage = None
-
+    selected, counts = _select(best, tier)
+    # Publishing the pre-collision pass count or ties separately can reveal
+    # a sparse collision count by subtraction. Pool both forms of ambiguity.
+    counts["n_ambiguous"] = counts.pop("n_exact_score_ties") + counts.pop("n_collisions_dropped")
+    counts.pop("n_raw_matched")
+    if tier != "ultra":
+        # Ties are shared across tiers: avoid exposing differences in collisions.
+        counts.pop("n_ambiguous")
+        counts.pop("n_below_tier")
+    if number_split:
+        same = sum(current == target for current, target in selected.items())
+        counts["n_same_menage"] = same
+        counts["n_different_menage"] = len(selected) - same
     return {
         "tier": tier,
-        "n_evaluated": n_evaluated,
-        "n_raw_matched": n_raw_matched,
-        "n_collisions_dropped": n_collisions,
-        "n_unique_matched": n_unique,
-        "unique_match_rate": round(n_unique / n_evaluated, 6) if n_evaluated else 0.0,
-        "n_same_menage": n_same,
-        "same_menage_share": round(n_same / n_unique, 6) if n_unique else 0.0,
-        "n_different_menage": n_diff,
-        "different_menage_share": round(n_diff / n_unique, 6) if n_unique else 0.0,
-        "n_exact_score_ties": n_ambiguous_tie,
-        "corr_m21_m18": corr_menage,
-        "_matches": unique_matches,
+        **counts,
+        "unique_match_rate": _rate(len(selected), counts["n_evaluated"]),
     }
 
 
 def match_within_clusters(
-    members_18: Mapping[tuple[int, int], Sequence[MemberRecord]],
-    members_21: Mapping[tuple[int, int], Sequence[MemberRecord]],
-    keys_21: Iterable[tuple[int, int]],
+    members_18: Mapping[_Key, Sequence[MemberRecord]],
+    members_21: Mapping[_Key, Sequence[MemberRecord]],
+    keys_21: Iterable[_Key],
     *,
-    cluster_remap: Mapping[int, int] | None = None,
     tier: str = "ultra",
     enforce_one_to_one: bool = True,
 ) -> dict[str, Any]:
-    """Match follow-up households to baseline households inside the same cluster.
-
-    Parameters
-    ----------
-    members_18, members_21
-        Mappings ``(grappe, menage) -> list[MemberRecord]`` (current, pre-cutoff members).
-    keys_21
-        Follow-up ``(grappe, menage)`` keys to evaluate.
-    cluster_remap
-        Optional derangement ``{grappe_21: grappe_18}`` used for mismatched-cluster
-        comparison runs.
-    tier
-        One of ``'dob_anchor'``, ``'ehcvm_rule'``, ``'ultra'``, ``'high'``.
-    enforce_one_to_one
-        When True, any two follow-up households claiming the same baseline household
-        within a cluster are treated as colliding/ambiguous and excluded from unique matches.
-    """
-    n_evaluated, n_ambiguous_tie, best_rows = _compute_best_cluster_candidates(
-        members_18,
-        members_21,
-        keys_21,
-        cluster_remap=cluster_remap,
-    )
-    return _summarize_tier_from_best_rows(
-        n_evaluated,
-        n_ambiguous_tie,
-        best_rows,
-        tier=tier,
-        enforce_one_to_one=enforce_one_to_one,
-    )
+    """Local selection counts after dropping competing claims. No release checks."""
+    if not enforce_one_to_one:
+        raise ValueError("Cannot retain collisions as unique household selections")
+    best = _compute_best_cluster_candidates(members_18, members_21, keys_21)
+    return _selection_summary(best, tier)
 
 
 def _derange_clusters(clusters: Sequence[int], rng: np.random.Generator) -> dict[int, int]:
@@ -871,305 +780,509 @@ def _derange_clusters(clusters: Sequence[int], rng: np.random.Generator) -> dict
     return {int(a): int(b) for a, b in zip(arr, perm)}
 
 
-def mismatched_cluster_match_rate(
-    members_18: Mapping[tuple[int, int], Sequence[MemberRecord]],
-    members_21: Mapping[tuple[int, int], Sequence[MemberRecord]],
-    keys_21: Iterable[tuple[int, int]],
+def _permutation_selection(
+    members_18: Mapping[_Key, Sequence[MemberRecord]],
+    members_21: Mapping[_Key, Sequence[MemberRecord]],
+    keys_21: Iterable[_Key],
     *,
     n_permutations: int = 3,
     seed: int = 2425,
-    tier: str = "ultra",
-    enforce_one_to_one: bool = True,
+    tiers: Sequence[str] = ("ultra",),
 ) -> dict[str, Any]:
-    """How often the matcher fires when each cluster is paired with another one.
-
-    Not a false-match rate for the right clusters: a wrong household there shares the
-    cluster's own age structure, ethnicity and religion.
-    """
+    """Selection under mismatched clusters. No adjudicated outcomes enter this control."""
     if n_permutations < 1:
         raise ValueError("n_permutations must be >= 1")
     clusters = sorted({g for g, _ in members_18})
-    keys_list = sorted(keys_21)
+    keys = sorted(keys_21)
     rng = np.random.default_rng(seed)
-
-    counts: list[int] = []
-    rates: list[float] = []
-    n_eval = 0
+    evaluated = 0
+    counts = Counter()
     for _ in range(n_permutations):
-        remap = _derange_clusters(clusters, rng)
-        res = match_within_clusters(
-            members_18,
-            members_21,
-            keys_list,
-            cluster_remap=remap,
-            tier=tier,
-            enforce_one_to_one=enforce_one_to_one,
+        scored = _compute_best_cluster_candidates(
+            members_18, members_21, keys, cluster_remap=_derange_clusters(clusters, rng)
         )
-        n_eval = res["n_evaluated"]
-        counts.append(res["n_unique_matched"])
-        rates.append(res["unique_match_rate"])
-
+        evaluated += sum(row is not None for row in scored.values())
+        for tier in tiers:
+            selected, _ = _select(scored, tier)
+            counts[tier] += len(selected)
     return {
-        "tier": tier,
-        "n_permutations": n_permutations,
-        "seed": seed,
-        "n_evaluated": n_eval,
-        "mismatched_match_counts": counts,
-        "mean_mismatched_matches": round(float(np.mean(counts)), 2),
-        "mean_mismatched_match_rate": round(float(np.mean(rates)), 6),
+        tier: {
+            "n_permutations": n_permutations,
+            "seed": seed,
+            "n_evaluated": evaluated,
+            "n_selected": counts[tier],
+            "selection_rate": _rate(counts[tier], evaluated),
+        }
+        for tier in tiers
     }
 
 
-def _strip_private_matches(result: dict[str, Any]) -> dict[str, Any]:
-    """Remove per-household match records so public diagnostics carry aggregates only."""
-    return {k: v for k, v in result.items() if k != "_matches"}
+def _read(path: Path, columns: list[str]) -> pd.DataFrame:
+    """Use only admitted Stata sources. Never fall through to a download."""
+    with local_source_only(path):
+        return get_dataframe(path, convert_categoricals=False, columns=columns)
 
 
-def _format_served_id(country: str, wave: str, g: int, m: int) -> str:
-    if country == "Benin":
-        base = f"{int(g)}{int(m):03d}"
-        return f"E2_{base}" if wave == "2021-22" else base
-    if country == "Senegal":
-        return f"{int(g)}0{int(m):02d}"
-    raise ValueError(f"Unsupported served-panel country: {country!r}")
+def _fixed_controls(seed: int, n_permutations: int = 3) -> None:
+    """Repeated queries with different controls permit differencing."""
+    if (type(seed) is not int or seed != 2425
+            or type(n_permutations) is not int or n_permutations != 3):
+        raise ValueError("Publication requires seed=2425 and n_permutations=3")
 
 
-def audit_served_country_panel_links(
-    country: str,
-    *,
-    seed: int = 2425,
-) -> dict[str, Any]:
-    """Item 1: Audit every served ``Country(country).panel_ids`` link for Benin or Senegal."""
-    if country not in ("Benin", "Senegal"):
-        raise ValueError(f"Expected 'Benin' or 'Senegal', got {country!r}")
+def _private_source_errors(read):
+    """Reader, formatter and JSON errors can contain source values."""
+    @wraps(read)
+    def checked(*args, **kwargs):
+        try:
+            return read(*args, **kwargs)
+        except LocalSourceUnavailable:
+            error = LocalSourceUnavailable("A local EHCVM benchmark source is unavailable")
+        except Exception:
+            error = ValueError("Cannot verify EHCVM benchmark inputs or reference maps")
+        # Leave the handler before raising so there is no private exception chain.
+        raise error
 
-    root = countries_root()
-    suffix = "ben" if country == "Benin" else "sen"
-    c_obj = Country(country)
-    panel_ids = c_obj.panel_ids or {}
+    return checked
 
-    s00_18 = get_dataframe(root / country / "2018-19" / "Data" / f"s00_me_{suffix}2018.dta", convert_categoricals=False)
-    s01_18 = get_dataframe(root / country / "2018-19" / "Data" / f"s01_me_{suffix}2018.dta", convert_categoricals=False)
-    s00_21 = get_dataframe(root / country / "2021-22" / "Data" / f"s00_me_{suffix}2021.dta", convert_categoricals=True)
-    s01_21 = get_dataframe(root / country / "2021-22" / "Data" / f"s01_me_{suffix}2021.dta", convert_categoricals=False)
 
-    id18_to_gm = {
-        _format_served_id(country, "2018-19", int(g), int(m)): (int(g), int(m))
-        for g, m in zip(s00_18["grappe"], s00_18["menage"])
-    }
-    id21_to_gm = {
-        _format_served_id(country, "2021-22", int(g), int(m)): (int(g), int(m))
-        for g, m in zip(s00_21["grappe"], s00_21["menage"])
-    }
+def _projection(digest, path: Path, columns: list[str]) -> pd.DataFrame:
+    """Bind the report to all rows and fields actually read, before filtering."""
+    # Keep exactly the columns we attest. The parser also recognizes
+    # optional fields if an over-wide reader happens to supply them.
+    frame = _read(path, columns)[columns]
+    # DataFrame.to_json rounds values and encodes infinities as missing.
+    rows = frame.to_numpy(dtype=object, na_value=None).tolist()
+    digest.update(json.dumps([path.name, columns, rows], separators=(",", ":"), allow_nan=False).encode())
+    return frame
 
-    links: list[tuple[tuple[int, int], tuple[int, int]]] = []
-    for k, v in panel_ids.items():
-        w21, i21 = k.split(",", 1)
-        w18, i18 = v.split(",", 1)
-        if w21 == "2021-22" and w18 == "2018-19":
-            links.append((id21_to_gm[i21], id18_to_gm[i18]))
 
-    members_18 = extract_members_from_s01(s01_18, survey_year=2018, is_followup=False, include_departed=True)
-    members_21_all = extract_members_from_s01(s01_21, survey_year=2021, is_followup=True, include_departed=True)
-    has_preload_demo = "s01qpreload_sex" in s01_21.columns
+def _coordinates(frame: pd.DataFrame, person: str | None = None) -> pd.DataFrame:
+    """Keep the checked conversion, including for integral decimal strings."""
+    fields = _KEY_COLUMNS + ([person] if person else [])
+    values = frame[fields].apply(pd.to_numeric, errors="coerce")
+    if not (values.gt(0) & values.mod(1).eq(0)).fillna(False).all(axis=None):
+        raise ValueError("Expected a positive integral roster or household key")
+    return values
 
-    result = evaluate_served_links(
-        links,
-        members_18,
-        members_21_all,
-        has_preload_demographics=has_preload_demo,
-        seed=seed,
-        baseline_year=2018,
-    )
 
-    # Also summarize unlinked recurring-key households for pre-ruling context.
-    linked_21 = {gm21 for gm21, _ in links}
-    keys_18 = set(id18_to_gm.values())
-    unlinked_recurring = [
-        (gm21, gm21)
-        for gm21 in sorted(id21_to_gm.values())
-        if gm21 not in linked_21 and gm21 in keys_18
-    ]
-    unlinked_summary = (
-        _evaluate_link_set(
-            unlinked_recurring,
-            members_18,
-            members_21_all,
-            has_preload_demographics=has_preload_demo,
-            baseline_year=2018,
+def _check_keys(frame: pd.DataFrame, *, person: str | None = None) -> None:
+    """Refuse corrupt coordinates before the integer conversion in the parser."""
+    values = _coordinates(frame, person)
+    if values.empty:
+        raise ValueError("Missing roster or household keys")
+    if values.duplicated().any():
+        raise ValueError("Duplicate roster or household key")
+
+
+def _keys(frame: pd.DataFrame) -> list[_Key]:
+    return [(int(g), int(m)) for g, m in _coordinates(frame).itertuples(index=False, name=None)]
+
+
+@dataclass(repr=False)
+class _Rounds:
+    cover_rows: int
+    early: pd.DataFrame
+    late: pd.DataFrame
+    baseline: dict[_Key, list[MemberRecord]]
+    followup: dict[_Key, list[MemberRecord]]
+    status: dict[str, int]
+    projection_digest: str | None = None
+
+
+def _load_rounds(
+    country: str, *, full_rosters: bool = False, togo_indicators: bool = False,
+) -> _Rounds:
+    """Load admitted projections. Exclude link fields from the five-panel benchmark."""
+    if country not in _PANELS and country != "CotedIvoire":
+        raise ValueError("Unsupported EHCVM country")
+    if togo_indicators and country != "Togo":
+        raise ValueError("Togo indicators require the Togo survey")
+    digest = hashlib.sha256()
+    root = countries_root() / country
+    civ = country == "CotedIvoire"
+    suffix = "civ" if civ else _PANELS[country]
+    first = "2018/Data1" if country == "Togo" else "2018-19/Data"
+    earlier = root / first / ("Menage" if civ else "")
+    later = root / "2021-22/Data"
+    early_suffix = "CIV" if civ else suffix
+
+    early = _projection(digest, earlier / f"s00_me_{early_suffix}2018.dta", _KEY_COLUMNS)
+    extra = ["s00q07d", "s00q08"] if civ else []
+    if togo_indicators:
+        extra = ["s00q07d", "s00q07f1", "s00q07f2", "vague"]
+    late = _projection(digest, later / f"s00_me_{suffix}2021.dta", _KEY_COLUMNS + ["PanelHH"] + extra)
+    _check_keys(early)
+    _check_keys(late)
+    cover_rows = len(late)
+    if civ:
+        if not late.s00q08.isin([1, 2, 3]).all():
+            raise ValueError("Unexpected interview status")
+        late = late.loc[late.s00q08.isin([1, 2])].copy()
+        if not late.s00q07d.isin([1, 2]).all():
+            raise ValueError("Missing or unknown prior-interview answer")
+    if not late.PanelHH.isin([1, 2 if country == "Mali" else 0]).all():
+        raise ValueError("Missing or unknown cover panel flag")
+    if togo_indicators and not late.s00q07f1.notna().equals(late.s00q07f2.notna()):
+        raise ValueError("Incomplete explicit Togo pointer")
+    if civ or togo_indicators:
+        weights = _projection(digest, later / f"ehcvm_ponderations_{suffix}2021.dta", _KEY_COLUMNS + ["panel"])
+        _check_keys(weights)
+        if set(_keys(late)) != set(_keys(weights)):
+            raise ValueError("Cover interviews and weights have different household keys")
+        late = late.merge(weights, on=_KEY_COLUMNS, how="left", validate="one_to_one")
+        if not late.panel.isin([1, 0 if civ else 2]).all():
+            raise ValueError("Missing or unknown weights panel flag")
+        if civ and not late.PanelHH.eq(late.panel).all():
+            raise ValueError("Review conflicting Côte d'Ivoire panel flags")
+
+    status = {}
+
+    def roster(path, cover, *, followup):
+        person = "membres__id" if followup else "s01q00a"
+        fields = _KEY_COLUMNS + [person]
+        if full_rosters:
+            fields.extend(["s01q01", "s01q02", "s01q03c", "s01q04a"])
+        else:
+            fields.extend(_ROSTER_FIELDS)
+        if followup and not civ:
+            fields.append("s01q00aa")
+            if togo_indicators:
+                fields.append("s01q00d")
+            if full_rosters and country == "Senegal":
+                fields.extend(_PRELOAD_FIELDS)
+        raw = _projection(digest, path, fields)
+        _check_keys(raw, person=person)
+        if "s01qpreload_pid" in raw:
+            numbered = raw.s01q00aa.isin([1, 2]) & raw.s01qpreload_pid.notna()
+            if numbered.any():
+                _check_keys(raw.loc[numbered], person="s01qpreload_pid")
+        if set(_keys(raw)) != set(_keys(cover)):
+            raise ValueError("Cover interviews and roster have different household keys")
+        if not raw.s01q01.dropna().isin([1, 2]).all():
+            raise ValueError("Unknown roster sex code")
+        if followup and not civ:
+            statuses = [1, 2, 3] if country == "Benin" else [1, 2]
+            if not raw.s01q00aa.dropna().isin(statuses).all():
+                raise ValueError("Unknown roster retention code")
+        if togo_indicators and followup:
+            # s01q00d value labels are 1 Nouveau membre and 2 Oublié.
+            status["s01q00aa_nonnull_rows"] = int(raw.s01q00aa.notna().sum())
+            status["s01q00d_oublie_rows"] = int(raw.s01q00d.eq(2).sum())
+            status["s01q00d_nouveau_rows"] = int(raw.s01q00d.eq(1).sum())
+        return extract_members_from_s01(
+            raw, survey_year=2021 if followup else 2018, is_followup=followup,
+            born_cutoff=2019 if followup and not full_rosters else None,
+            include_departed=full_rosters,
         )
-        if unlinked_recurring
-        else {"n_links": 0}
+
+    return _Rounds(
+        cover_rows, early, late,
+        roster(earlier / f"s01_me_{early_suffix}2018.dta", early, followup=False),
+        roster(later / f"s01_me_{suffix}2021.dta", late, followup=True),
+        status, digest.hexdigest(),
     )
 
+
+@_private_source_errors
+def _benchmark_rounds(
+    country: str, *, full_rosters: bool = False, togo_indicators: bool = False,
+) -> _Rounds:
+    """Mutually consistent subsets of the covers and rosters are still subsets."""
+    data = _load_rounds(country, full_rosters=full_rosters, togo_indicators=togo_indicators)
+    profile = country + ("-detail" if full_rosters or togo_indicators else "")
+    if data.projection_digest != _PROJECTIONS[profile]:
+        raise ValueError("Unreviewed EHCVM projection")
+    return data
+
+
+def _reference_links(
+    panel: Mapping[str, str] | None,
+    old_wave: str,
+    early_ids: Mapping[str, _Key],
+    late_ids: Mapping[str, _Key],
+    *,
+    niger: bool = False,
+) -> dict[_Key, _Key]:
+    """Read actual destinations. Never infer continuation from the number or a rename."""
+    if not isinstance(panel, Mapping) or not panel:
+        raise ValueError("No registered household links")
+    links = {}
+    for source, target in panel.items():
+        if not isinstance(source, str) or not isinstance(target, str):
+            raise ValueError("Malformed registered household link")
+        wave, _, current = source.partition(",")
+        old, _, prior = target.partition(",")
+        if not current or not prior or "," in current or "," in prior:
+            raise ValueError("Malformed registered household link")
+        if niger and (wave, old) == ("2014-15", "2011-12"):
+            continue  # ECVM/A is a separate survey.
+        if (wave, old) != ("2021-22", old_wave):
+            raise ValueError("Unexpected registered wave pair")
+        if current not in late_ids or prior not in early_ids:
+            raise ValueError("Registered household endpoint missing from its cover")
+        if late_ids[current][0] != early_ids[prior][0]:
+            raise ValueError("Registered destination outside the search cluster")
+        links[late_ids[current]] = early_ids[prior]
+    if not links or len(set(links.values())) != len(links):
+        raise ValueError("Expected nonempty one-to-one EHCVM links")
+    return links
+
+
+@_private_source_errors
+def _registered(country: str, data: _Rounds) -> dict[_Key, _Key]:
+    c = Country(country)
+    old = "2018" if country == "Togo" else "2018-19"
+
+    def endpoints(cover, wave):
+        fmt = c[wave].formatting_functions["i"]
+        ids = cover[_KEY_COLUMNS].apply(fmt, axis=1)
+        if ids.isna().any() or not ids.is_unique:
+            raise ValueError("Non-unique or missing formatted cover identifier")
+        return dict(zip(ids, _keys(cover)))
+
+    panel, updated = c.panel_ids, c.updated_ids
+    links = _reference_links(
+        panel, old, endpoints(data.early, old), endpoints(data.late, "2021-22"),
+        niger=country == "Niger",
+    )
+    # A valid one-to-one subset, a permutation and an independently replaced
+    # rename map all pass simple count or endpoint checks. Bind both live
+    # maps and their translation by the two Wave formatters to the release.
+    if country == "Niger":
+        panel = {k: v for k, v in panel.items() if k.startswith("2021-22,")}
+        updated = {k: v for k, v in updated.items() if k not in ("2011-12", "2014-15")}
+    payload = json.dumps([panel, updated, sorted(links.items())], sort_keys=True,
+                         separators=(",", ":"), allow_nan=False)
+    if hashlib.sha256(payload.encode()).hexdigest() != _REFERENCES[country]:
+        raise ValueError("Unreviewed EHCVM reference")
+    return links
+
+
+def _compare_predictions(
+    candidates: Iterable[_Key], selected: Mapping[_Key, _Key], reference: Mapping[_Key, _Key]
+) -> dict[str, int]:
+    """Score only known destinations. Keep selections without a reference separate."""
+    pool = set(candidates)
+    known = selected.keys() & reference.keys()
+    correct = sum(selected[k] == reference[k] for k in known)
+    eligible = len(pool & reference.keys())
+    return {
+        "n_registered": len(reference),
+        "n_registered_candidates": eligible,
+        "n_registered_outside_pool": len(reference) - eligible,
+        "n_candidates_without_reference": len(pool) - eligible,
+        "n_selected_registered": len(known),
+        "n_selected_without_reference": len(selected) - len(known),
+        "n_correct": correct,
+        "n_false_matches": len(known) - correct,
+        "n_registered_candidates_unselected": eligible - len(known),
+    }
+
+
+def validate_registered_panels() -> dict[str, Any]:
+    """Benchmark the fixed #2751 ultra screen on five EHCVM panels.
+
+    Search every baseline roster in the cluster for every interviewed
+    cover-flagged candidate, including new numbers. Resolve collisions before
+    opening the reference. Precision and false-match share condition on a
+    selection with a registered destination. Recovery includes abstentions.
+    The reference contains roster-informed decisions. The rates measure
+    agreement with the crosswalk. Physical identity remains unverified.
+    The count n_unique_matched includes selections with no known destination.
+    """
+    if _PANELS.keys() != _REFERENCES.keys():
+        raise ValueError("The complete five-panel benchmark is required")
+    return _benchmark(_benchmark_rounds, _registered)
+
+
+def _benchmark(load, register) -> dict[str, Any]:
+    """Counts for each country and pooled. Only the public caller attests the inputs."""
+    totals = Counter()
+    countries = {}
+    for country in _PANELS:
+        data = load(country)
+        candidates = _keys(data.late.loc[data.late.PanelHH.eq(1)])
+        best = _compute_best_cluster_candidates(data.baseline, data.followup, candidates)
+        selected, counts = _select(best, "ultra")
+        reference = register(country, data)
+        counts.update(_compare_predictions(candidates, selected, reference))
+        counts["n_households_2021"] = len(data.late)
+        counts["n_unlinked"] = len(data.late) - len(reference)
+        totals.update(counts)
+        # Give the disagreements and the selections without a registered
+        # link by country. Togo has 16 of the latter's 18 (GH #2748).
+        countries[country] = {name: counts[name] for name in (
+            "n_households_2021", "n_registered", "n_unlinked", "n_candidates",
+            "n_evaluated", "n_comparisons", "n_selected_registered",
+            "n_correct", "n_false_matches", "n_selected_without_reference",
+        )}
+    return {
+        "tier": "ultra",
+        "countries": countries,
+        "pooled": {
+            **totals,
+            "precision": _rate(totals["n_correct"], totals["n_selected_registered"]),
+            "false_match_share": _rate(totals["n_false_matches"], totals["n_selected_registered"]),
+            "registered_candidate_recovery": _rate(totals["n_correct"], totals["n_registered_candidates"]),
+            "confirmed_share_of_selections": _rate(totals["n_correct"], totals["n_unique_matched"]),
+        },
+    }
+
+
+def audit_served_country_panel_links(country: str, *, seed: int = 2425) -> dict[str, Any]:
+    """Compare registered Benin and Senegal links with a same-cluster alternative.
+
+    Assess the current roster and, where reported, the earlier roster's
+    demographics. An alternative draw is descriptive, never ground truth.
+    """
+    if type(country) is not str or country not in ("Benin", "Senegal"):
+        raise ValueError("Expected Benin or Senegal")
+    _fixed_controls(seed)
+    data = _benchmark_rounds(country, full_rosters=True)
+    links = _registered(country, data)
+    result = evaluate_served_links(
+        list(links.items()), data.baseline, data.followup,
+        has_preload_demographics=country == "Senegal", seed=seed,
+    )
     return {
         "country": country,
         "waves": ("2018-19", "2021-22"),
-        "n_households_2018": len(id18_to_gm),
-        "n_households_2021": len(id21_to_gm),
-        "n_unlinked_recurring_keys": len(unlinked_recurring),
-        "unlinked_recurring_same_key": unlinked_summary,
+        "n_households_2018": len(data.early),
+        "n_households_2021": len(data.late),
+        "n_unlinked_recurring_keys": len((set(_keys(data.late)) - links.keys()) & data.baseline.keys()),
         **result,
     }
 
 
-def audit_cotedivoire_within_cluster_recovery(
-    *,
-    n_permutations: int = 3,
-    seed: int = 2425,
-) -> dict[str, Any]:
-    """Item 2: households of Côte d'Ivoire 2021-22 with one best 2018-19 match in the cluster."""
-    root = countries_root()
-    s00_18 = get_dataframe(root / "CotedIvoire/2018-19/Data/Menage/s00_me_CIV2018.dta", convert_categoricals=False)
-    s01_18 = get_dataframe(root / "CotedIvoire/2018-19/Data/Menage/s01_me_CIV2018.dta", convert_categoricals=False)
-    s00_21 = get_dataframe(root / "CotedIvoire/2021-22/Data/s00_me_civ2021.dta", convert_categoricals=True)
-    s01_21 = get_dataframe(root / "CotedIvoire/2021-22/Data/s01_me_civ2021.dta", convert_categoricals=False)
-    pond_21 = get_dataframe(root / "CotedIvoire/2021-22/Data/ehcvm_ponderations_civ2021.dta", convert_categoricals=False)
+_PRIOR_NAME = re.compile(
+    r"preload|precharg|2018|2019|ehcvm1|previous|prior|ancien|baseline|^old|"
+    r"(?:hhid|grappe|menage|membre|ind|pid|id)(?:18|old)|s00q07f|^s21|^s01q00aa"
+)
 
-    keys_18 = {(int(g), int(m)) for g, m in zip(s00_18["grappe"], s00_18["menage"])}
-    grappes_18 = {g for g, _ in keys_18}
-    vague_18 = {(int(g), int(m)): int(v) for g, m, v in zip(s00_18["grappe"], s00_18["menage"], s00_18["vague"])}
-    vague_21 = {(int(g), int(m)): int(v) for g, m, v in zip(pond_21["grappe"], pond_21["menage"], pond_21["vague"])}
 
-    panel_21_keys = [
-        (int(g), int(m))
-        for g, m, p in zip(pond_21["grappe"], pond_21["menage"], pond_21["panel"])
-        if int(p) == 1
-    ]
-    nonpanel_21_keys = [
-        (int(g), int(m))
-        for g, m, p in zip(pond_21["grappe"], pond_21["menage"], pond_21["panel"])
-        if int(p) == 0
-    ]
-    q07d_map = {
-        (int(g), int(m)): str(val)
-        for g, m, val in zip(s00_21["grappe"], s00_21["menage"], s00_21["s00q07d"].astype("string").fillna(""))
+def _header_summary(names: Sequence[str]) -> dict[str, Any]:
+    """Look for explicit prior-wave names. An opaque variable can escape this check."""
+    normalized = [re.sub("[^a-z0-9]", "", name.lower()) for name in names]
+    return {
+        "n_columns": len(names),
+        "has_prior_name_hint": any(_PRIOR_NAME.search(name) for name in normalized),
+        "has_s00q07f1_f2": any(name.startswith("s00q07f") for name in normalized),
+        "has_s01qpreload_cols": any(name.startswith("s01qpreload") for name in normalized),
+        "has_s01q00aa": "s01q00aa" in normalized,
+        "has_s01q00d": "s01q00d" in normalized,
+        "has_hhid": "hhid" in normalized,
+        "has_membres_id": "membresid" in normalized,
+        "has_numind": "numind" in normalized,
     }
 
-    members_18 = extract_members_from_s01(s01_18, survey_year=2018, is_followup=False)
-    members_21 = extract_members_from_s01(s01_21, survey_year=2021, is_followup=True, born_cutoff=2019)
 
-    p1_scored = _compute_best_cluster_candidates(members_18, members_21, panel_21_keys)
-    p0_scored = _compute_best_cluster_candidates(members_18, members_21, nonpanel_21_keys)
+@_private_source_errors
+def _civ_headers() -> dict[str, Any]:
+    """Check the cover and all four named files using the package reader.
 
-    if n_permutations < 1:
-        raise ValueError("n_permutations must be >= 1")
-    clusters = sorted({g for g, _ in members_18})
-    rng = np.random.default_rng(seed)
-    perm_scored = [
-        _compute_best_cluster_candidates(
-            members_18,
-            members_21,
-            panel_21_keys,
-            cluster_remap=_derange_clusters(clusters, rng),
-        )
-        for _ in range(n_permutations)
-    ]
+    categories_only omits unlabelled columns. Inspect the complete column
+    index, then project only candidate fields for the structural checks.
+    """
+    folder = countries_root() / "CotedIvoire/2021-22/Data"
+    headers = {}
+    digest = hashlib.sha256()
+    for stem in ("s00_me", "s01_me", "ehcvm_individu", "ehcvm_menage", "ehcvm_welfare"):
+        path = folder / f"{stem}_civ2021.dta"
+        with local_source_only(path):
+            frame = get_dataframe(path, convert_categoricals=False)
+            names = tuple(frame.columns)
+            digest.update(json.dumps([path.name, names, len(frame)]).encode())
+            del frame
+        header = _header_summary(names)
+        if header["has_hhid"]:
+            frame = _projection(digest, path, _KEY_COLUMNS + ["hhid"])
+            usable = frame.dropna(subset=_KEY_COLUMNS)
+            composed = 100 * usable.grappe.astype(float) + usable.menage
+            header["complete_components"] = len(usable) == len(frame)
+            header["hhid_is_current_on_complete_rows"] = bool(
+                len(usable) and usable.hhid.eq(composed).fillna(False).all()
+            )
+        if stem == "s01_me":
+            with local_source_only(path):
+                labels = get_dataframe(path, categories_only=True)
+            digest.update(json.dumps(labels.get("s01q00_0", {}).get(2)).encode())
+            proxy = _projection(digest, path, ["s01q00_0", "s01q00"])
+            other = proxy.s01q00_0.eq(2)
+            header["s01q00_follows_proxy_indicator"] = bool(
+                labels.get("s01q00_0", {}).get(2) == "Autre"
+                and other.any() and not other.all()
+                and proxy.s01q00.notna().eq(other).all()
+            )
+        headers[stem] = header
+    if digest.hexdigest() != _PROJECTIONS["CotedIvoire-headers"]:
+        raise ValueError("Unreviewed Côte d'Ivoire header inputs")
+    return headers
 
-    tiers_report: dict[str, Any] = {}
-    ultra_raw: dict[str, Any] | None = None
-    for tier in ("dob_anchor", "ehcvm_rule", "ultra", "high"):
-        p1_res = _summarize_tier_from_best_rows(*p1_scored, tier=tier, enforce_one_to_one=True)
-        p0_res = _summarize_tier_from_best_rows(*p0_scored, tier=tier, enforce_one_to_one=True)
-        if tier == "ultra":
-            ultra_raw = p1_res
 
-        perm_counts: list[int] = []
-        perm_rates: list[float] = []
-        perm_eval = 0
-        for p_eval, p_tie, p_rows in perm_scored:
-            pr = _summarize_tier_from_best_rows(p_eval, p_tie, p_rows, tier=tier, enforce_one_to_one=True)
-            perm_eval = pr["n_evaluated"]
-            perm_counts.append(pr["n_unique_matched"])
-            perm_rates.append(pr["unique_match_rate"])
-        perm_res = {
-            "tier": tier,
-            "n_permutations": n_permutations,
-            "seed": seed,
-            "n_evaluated": perm_eval,
-            "mismatched_match_counts": perm_counts,
-            "mean_mismatched_matches": round(float(np.mean(perm_counts)), 2),
-            "mean_mismatched_match_rate": round(float(np.mean(perm_rates)), 6),
-        }
+def audit_cotedivoire_within_cluster_recovery(
+    *, n_permutations: int = 3, seed: int = 2425,
+) -> dict[str, Any]:
+    """Describe selection in Côte d'Ivoire. No registered destinations are available.
 
-        vague_agree = sum(
-            1
-            for row in p1_res["_matches"]
-            if vague_18.get((row["g18"], row["m18"])) == vague_21.get((row["g21"], row["m21"]))
-        )
-        p0_q07d_oui = sum(
-            1
-            for row in p0_res["_matches"]
-            if q07d_map.get((row["g21"], row["m21"])) == "Oui"
-        )
-        n_u = p1_res["n_unique_matched"]
-        # Descriptive: matches here beyond the count in mismatched clusters. Not a precision.
-        excess = round(max(0.0, 1.0 - perm_res["mean_mismatched_matches"] / n_u), 6) if n_u else 0.0
-        tiers_report[tier] = {
-            "panel_flagged": {
-                **_strip_private_matches(p1_res),
-                "vague_agree": vague_agree,
-                "vague_agree_rate": round(vague_agree / n_u, 6) if n_u else 0.0,
-                "excess_over_mismatched_share": excess,
-            },
-            "nonpanel_control": {
-                **_strip_private_matches(p0_res),
-                "n_s00q07d_oui": p0_q07d_oui,
-            },
-            "mismatched_clusters": perm_res,
-        }
-
-    # Size breakdown under the primary 'ultra' tier.
-    assert ultra_raw is not None
-    matched_keys = {(r["g21"], r["m21"]) for r in ultra_raw["_matches"]}
-    size_buckets = {"1": [0, 0], "2": [0, 0], "3-4": [0, 0], "5+": [0, 0]}
-    for k in panel_21_keys:
-        sz = len(members_21.get(k, ()))
-        if sz == 0:
-            continue
-        bucket = "1" if sz == 1 else ("2" if sz == 2 else ("3-4" if sz <= 4 else "5+"))
-        size_buckets[bucket][1] += 1
-        if k in matched_keys:
-            size_buckets[bucket][0] += 1
-
+    PanelHH is primary. Separately allow a reported prior interview. Recheck
+    collisions on that entire union, including competition between the flags.
+    """
+    _fixed_controls(seed, n_permutations)
+    data = _benchmark_rounds("CotedIvoire")
+    late = data.late
+    panel = late.PanelHH.eq(1)
+    interviewed_before = late.s00q07d.eq(1)
+    candidates = _keys(late.loc[panel])
+    expanded = _keys(late.loc[panel | interviewed_before])
+    scored = _compute_best_cluster_candidates(data.baseline, data.followup, expanded)
+    primary = {key: scored[key] for key in candidates}
+    controls = _permutation_selection(
+        data.baseline, data.followup, candidates, n_permutations=n_permutations,
+        seed=seed, tiers=_TIERS,
+    )
+    recurring = len(set(candidates) & set(_keys(data.early)))
+    # The difference from the primary screen can be very small. Withhold
+    # exact selections and their complements for the overlapping pool.
+    union, union_counts = _select(scored, "ultra")
+    evaluated = union_counts["n_evaluated"]
     return {
         "country": "CotedIvoire",
         "waves": ("2018-19", "2021-22"),
-        "raw_linkage_fields": {
-            "s00_2021_total_rows": int(len(s00_21)),
-            "s00_2021_non_interview_rows": int((s00_21["s00q08"].astype("string") == "Non rempli").sum()),
-            "s00_2021_interviewed_rows": int(len(pond_21)),
-            "has_s00q07f1_f2": bool("s00q07f1" in s00_21.columns or "s00q07f2" in s00_21.columns),
-            "has_s01q00aa": bool("s01q00aa" in s01_21.columns),
-            "has_s01q00d": bool("s01q00d" in s01_21.columns),
-            "has_s01qpreload_cols": any(c.startswith("s01qpreload") for c in s01_21.columns),
-            "s01_2018_birth_year_populated": int(pd.to_numeric(s01_18["s01q03c"], errors="coerce").between(1900, 2018).sum()),
-            "s01_2018_total_rows": int(len(s01_18)),
-            "s01_2021_birth_year_populated": int(pd.to_numeric(s01_21["s01q03c"], errors="coerce").between(1900, 2021).sum()),
-            "s01_2021_total_rows": int(len(s01_21)),
+        "headers": _civ_headers(),
+        "n_cover_rows": data.cover_rows,
+        "n_non_interviews": data.cover_rows - len(late),
+        "n_households_2018": len(data.early),
+        "n_households_2021": len(late),
+        "n_grappes_2018": int(data.early.grappe.nunique()),
+        "n_grappes_2021_interviewed": int(late.grappe.nunique()),
+        "n_shared_grappes": len(set(data.early.grappe) & set(late.grappe)),
+        "n_panel_flagged_interviewed": len(candidates),
+        "n_panel_flagged_key_in_2018": recurring,
+        "n_panel_flagged_new_key": len(candidates) - recurring,
+        "n_nonpanel_interviewed": len(late) - len(candidates),
+        "n_s00q07d_oui": int(interviewed_before.sum()),
+        "n_nonpanel_s00q07d_oui": len(expanded) - len(candidates),
+        "panel_or_prior_interview": {
+            "n_candidates": len(expanded),
+            "n_evaluated": evaluated,
+            "n_comparisons": union_counts["n_comparisons"],
+            "selection_percent_rounded": round(100 * len(union) / evaluated) if evaluated else None,
         },
-        "n_grappes_2018": len(grappes_18),
-        "n_grappes_2021_interviewed": int(pond_21["grappe"].nunique()),
-        "n_shared_grappes": len(grappes_18 & set(pond_21["grappe"].astype(int))),
-        "n_households_2018": len(keys_18),
-        "n_panel_flagged_interviewed": len(panel_21_keys),
-        "n_panel_flagged_key_in_2018": sum(1 for k in panel_21_keys if k in keys_18),
-        "n_panel_flagged_new_key": sum(1 for k in panel_21_keys if k not in keys_18),
-        "n_nonpanel_interviewed": len(nonpanel_21_keys),
-        "n_nonpanel_s00q07d_oui": sum(1 for k in nonpanel_21_keys if q07d_map.get(k) == "Oui"),
-        "tiers": tiers_report,
-        "ultra_by_pre2019_size": {
-            b: {"matched": m, "total": t, "rate": round(m / t, 6) if t else 0.0}
-            for b, (m, t) in size_buckets.items()
+        "tiers": {
+            tier: {
+                "panel_flagged": _selection_summary(primary, tier, number_split=True),
+                "shuffled_clusters": controls[tier],
+            }
+            for tier in _TIERS
         },
     }
 
 
-def _same_key_matched(ps: PairScore) -> bool:
-    """A non-default birth date, two exact birth years, two within a year, or the head alone.
+def _same_key_verified(ps: PairScore) -> bool:
+    """Loose demographic screen (#2835's). A head of the same sex within a year is enough.
 
-    The head counts among ``within_1_matches``, so a head of the same sex born within a
-    year is enough by itself.
+    Every pair that passes the strict screen passes this one.
     """
     return bool(
         ps.nondefault_dob_matches >= 1
@@ -1179,11 +1292,8 @@ def _same_key_matched(ps: PairScore) -> bool:
     )
 
 
-def _same_key_strict_matched(ps: PairScore) -> bool:
-    """As :func:`_same_key_matched`, but the head needs one other member within a year.
-
-    A one-person follow-up household passes on the head's exact birth year.
-    """
+def _same_key_strict_verified(ps: PairScore) -> bool:
+    """Separate strict sensitivity screen with an explicit singleton exception."""
     return bool(
         ps.nondefault_dob_matches >= 1
         or ps.exact_year_matches >= 2
@@ -1192,247 +1302,108 @@ def _same_key_strict_matched(ps: PairScore) -> bool:
     )
 
 
-def audit_togo_panel_linkability(
-    *,
-    n_permutations: int = 3,
-    seed: int = 2425,
-) -> dict[str, Any]:
-    """Item 3: how well Togo's 2018 and 2021-22 households agree under each panel flag."""
-    root = countries_root()
-    s00_18 = get_dataframe(root / "Togo/2018/Data1/s00_me_tgo2018.dta", convert_categoricals=False)
-    s01_18 = get_dataframe(root / "Togo/2018/Data1/s01_me_tgo2018.dta", convert_categoricals=False)
-    s00_21 = get_dataframe(root / "Togo/2021-22/Data/s00_me_tgo2021.dta", convert_categoricals=True)
-    s01_21_num = get_dataframe(root / "Togo/2021-22/Data/s01_me_tgo2021.dta", convert_categoricals=False)
-    s01_21_cat = get_dataframe(root / "Togo/2021-22/Data/s01_me_tgo2021.dta", convert_categoricals=True)
-    pond_21 = get_dataframe(root / "Togo/2021-22/Data/ehcvm_ponderations_tgo2021.dta", convert_categoricals=False)
-
-    members_18 = extract_members_from_s01(s01_18, survey_year=2018, is_followup=False)
-    members_21 = extract_members_from_s01(s01_21_num, survey_year=2021, is_followup=True, born_cutoff=2019)
-    keys_18 = {(int(g), int(m)) for g, m in zip(s00_18["grappe"], s00_18["menage"])}
-
-    meta = s00_21.merge(pond_21[["grappe", "menage", "panel"]], on=["grappe", "menage"], how="left")
-    meta["in18"] = [(int(g), int(m)) in keys_18 for g, m in zip(meta["grappe"], meta["menage"])]
-
-    oublie_counts = (
-        s01_21_cat["s01q00d"].astype("string").eq("Oublié ( e )")
-        .groupby([s01_21_cat["grappe"].astype(int), s01_21_cat["menage"].astype(int)])
-        .sum()
-        .to_dict()
-    )
-
-    # Evaluate s00q07f1/f2 coverage and disagreements
-    has_f = meta["s00q07f1"].notna() & meta["s00q07f2"].notna()
-    v1_f = int((has_f & (meta["vague"] == 1)).sum())
-    v2_f = int((has_f & (meta["vague"] == 2)).sum())
-    diff_f = meta[has_f & ((meta["s00q07f1"] != meta["grappe"]) | (meta["s00q07f2"] != meta["menage"]))]
-    f_cur_better = f_target_better = f_tie = 0
-    for row in diff_f.itertuples(index=False):
-        g, m = int(row.grappe), int(row.menage)
-        fg, fm = int(row.s00q07f1), int(row.s00q07f2)
-        m21 = members_21.get((g, m), ())
-        mc = max_bipartite_member_matches(members_18.get((g, m), ()), m21, year_tol=1)
-        mf = max_bipartite_member_matches(members_18.get((fg, fm), ()), m21, year_tol=1)
-        if mc > mf:
-            f_cur_better += 1
-        elif mf > mc:
-            f_target_better += 1
-        else:
-            f_tie += 1
-
-    # Run within-cluster ultra matcher across all 6,462 households
-    all_keys_21 = [(int(g), int(m)) for g, m in zip(meta["grappe"], meta["menage"])]
-    ultra_all = match_within_clusters(members_18, members_21, all_keys_21, tier="ultra", enforce_one_to_one=True)
-    ultra_by_k = {(r["g21"], r["m21"]): r for r in ultra_all["_matches"]}
-
-    # Breakdown across the 6 (PanelHH, pond.panel, in18) strata
-    strata_defs = [
-        ("panelhh_panel_pond1_in18", (meta["PanelHH"].astype("string") == "Ménage panel") & (meta["panel"] == 1) & meta["in18"]),
-        ("panelhh_panel_pond2_in18", (meta["PanelHH"].astype("string") == "Ménage panel") & (meta["panel"] == 2) & meta["in18"]),
-        ("panelhh_nonpanel_pond1_in18", (meta["PanelHH"].astype("string") == "Ménage non-panel") & (meta["panel"] == 1) & meta["in18"]),
-        ("panelhh_nonpanel_pond2_in18", (meta["PanelHH"].astype("string") == "Ménage non-panel") & (meta["panel"] == 2) & meta["in18"]),
-        ("panelhh_panel_new_key", (meta["PanelHH"].astype("string") == "Ménage panel") & ~meta["in18"]),
-        ("panelhh_nonpanel_new_key", (meta["PanelHH"].astype("string") == "Ménage non-panel") & ~meta["in18"]),
-    ]
-
-    strata_summary: dict[str, Any] = {}
-    for label, mask in strata_defs:
-        sub = meta[mask]
-        n = int(len(sub))
-        same_head5 = same_w1_half = same_ver = same_strict = same_zero5 = 0
-        head_was_nonhead = 0
-        ultra_same = ultra_diff = with_oublie = 0
-        for row in sub.itertuples(index=False):
-            k = (int(row.grappe), int(row.menage))
-            if oublie_counts.get(k, 0) > 0:
-                with_oublie += 1
-            m21 = members_21.get(k, ())
-            if row.in18 and m21:
-                m18 = members_18.get(k, ())
-                ps = score_household_pair(m18, m21)
-                if ps.head_match_5 >= 1:
-                    same_head5 += 1
-                else:
-                    h21 = [r for r in m21 if r.rel == HEAD_REL]
-                    nonh18 = [r for r in m18 if r.rel != HEAD_REL]
-                    if h21 and nonh18 and max_bipartite_member_matches(nonh18, h21, year_tol=2) >= 1:
-                        head_was_nonhead += 1
-                if ps.within_1_matches >= 1 and 2 * ps.within_1_matches >= min(ps.n_18, ps.n_21):
-                    same_w1_half += 1
-                if _same_key_matched(ps):
-                    same_ver += 1
-                if _same_key_strict_matched(ps):
-                    same_strict += 1
-                if ps.within_5_matches == 0:
-                    same_zero5 += 1
-            um = ultra_by_k.get(k)
-            if um is not None:
-                if um["same_menage"]:
-                    ultra_same += 1
-                else:
-                    ultra_diff += 1
-
-        strata_summary[label] = {
-            "n_households": n,
-            "with_s01q00d_oublie": with_oublie,
-            "same_key_head_match_y5": same_head5,
-            "same_key_head_match_y5_rate": round(same_head5 / n, 6) if n else 0.0,
-            "same_key_head_was_2018_nonhead": head_was_nonhead,
-            "same_key_within1_half_roster": same_w1_half,
-            "same_key_within1_half_roster_rate": round(same_w1_half / n, 6) if n else 0.0,
-            "same_key_member_matched": same_ver,
-            "same_key_member_matched_rate": round(same_ver / n, 6) if n else 0.0,
-            "same_key_strict_matched": same_strict,
-            "same_key_strict_matched_rate": round(same_strict / n, 6) if n else 0.0,
-            "same_key_zero_overlap_y5": same_zero5,
-            "same_key_zero_overlap_y5_rate": round(same_zero5 / n, 6) if n else 0.0,
-            "ultra_within_cluster_same_menage": ultra_same,
-            "ultra_within_cluster_diff_menage": ultra_diff,
-        }
-
-    # Aggregate 4,366 repeat-flagged (PanelHH == 'Ménage panel' & in18) summary + chance baselines
-    repeat_4366_keys = [
-        (int(r.grappe), int(r.menage))
-        for r in meta[(meta["PanelHH"].astype("string") == "Ménage panel") & meta["in18"]].itertuples(index=False)
-    ]
-    by_g18: dict[int, list[int]] = defaultdict(list)
-    for g, m in sorted(members_18):
-        by_g18[g].append(m)
-
-    rng = np.random.default_rng(seed)
-    ch_n = ch_head5 = ch_ver = ch_strict = ch_zero5 = 0
-    for g, m in repeat_4366_keys:
-        others = [om for om in by_g18.get(g, ()) if om != m]
-        m21 = members_21.get((g, m), ())
-        if not others or not m21:
+def _roster_comparisons(data: _Rounds, pairs: Iterable[tuple[_Key, _Key]]) -> dict[str, int]:
+    """Household counts except the one-year maximum and its member denominator."""
+    counts = Counter(dict.fromkeys((
+        "n_pairs", "n_evaluated", "head_within_five", "no_member_within_two",
+        "no_member_within_five", "loose_screen", "strict_screen",
+        "members_within_one", "eligible_followup_members",
+    ), 0))
+    for current, prior in pairs:
+        first, second = data.baseline.get(prior), data.followup.get(current)
+        counts["n_pairs"] += 1
+        if not first or not second:
             continue
-        om = others[int(rng.integers(len(others)))]
-        ps = score_household_pair(members_18[(g, om)], m21)
-        ch_n += 1
-        if ps.head_match_5 >= 1:
-            ch_head5 += 1
-        if _same_key_matched(ps):
-            ch_ver += 1
-        if _same_key_strict_matched(ps):
-            ch_strict += 1
-        if ps.within_5_matches == 0:
-            ch_zero5 += 1
+        counts["n_evaluated"] += 1
+        ps = score_household_pair(first, second)
+        counts["head_within_five"] += ps.head_match_5
+        counts["no_member_within_two"] += not max_bipartite_member_matches(first, second, year_tol=2)
+        counts["no_member_within_five"] += not ps.within_5_matches
+        counts["loose_screen"] += _same_key_verified(ps)
+        counts["strict_screen"] += _same_key_strict_verified(ps)
+        counts["members_within_one"] += max_bipartite_member_matches(first, second)
+        counts["eligible_followup_members"] += len(second)
+    return dict(counts)
 
-    perm_ultra = mismatched_cluster_match_rate(
-        members_18,
-        members_21,
-        repeat_4366_keys,
-        n_permutations=n_permutations,
-        seed=seed,
-        tier="ultra",
-        enforce_one_to_one=True,
+
+def audit_togo_panel_linkability(
+    *, n_permutations: int = 3, seed: int = 2425,
+) -> dict[str, Any]:
+    """Audit the #2748 links and describe the other cover indicators separately."""
+    _fixed_controls(seed, n_permutations)
+    data = _benchmark_rounds("Togo", togo_indicators=True)
+    late = data.late
+    prior = set(_keys(data.early))
+    current = _keys(late)
+    weights = set(_keys(late.loc[late.panel.eq(1)])) & prior
+    flagged = _keys(late.loc[late.PanelHH.eq(1)])
+    recurring = [key for key in flagged if key in prior]
+    links = _registered("Togo", data)
+    expected = {key: key for key in (weights - _TOGO_UNLINKED) | _TOGO_LINKED} | _TOGO_RELINKED
+    matches_weights = links == expected
+    if not matches_weights:
+        raise ValueError("Togo reference disagrees with the reviewed weights rule and its named corrections")
+    # Match the independent #2748 control's cover order and sorted alternatives.
+    served = [(key, links[key]) for key in current if key in links]
+    control = _within_cluster_control(served, data.baseline, seed)
+
+    explicit = late.dropna(subset=["s00q07f1", "s00q07f2"])
+    different = 0
+    all_comparable = True
+    for row in explicit.itertuples(index=False):
+        key = (row.grappe, row.menage)
+        pointer = (row.s00q07f1, row.s00q07f2)
+        if key != pointer:
+            different += 1
+            # The current number need not exist at baseline. Do not score a
+            # missing alternative as a household with zero matching members.
+            if key not in data.followup or key not in data.baseline or pointer not in data.baseline:
+                all_comparable = False
+
+    excluded = set(recurring) - weights
+    additional = sum(
+        _same_key_strict_verified(score_household_pair(data.baseline[key], data.followup[key]))
+        for key in excluded if key in data.baseline and key in data.followup
     )
-
-    s_p1 = strata_summary["panelhh_panel_pond1_in18"]
-    s_p2 = strata_summary["panelhh_panel_pond2_in18"]
-    s_np1 = strata_summary["panelhh_nonpanel_pond1_in18"]
-    n_4366 = s_p1["n_households"] + s_p2["n_households"]
-    n_pond1 = s_p1["n_households"] + s_np1["n_households"]
-
-    # Projections: links each rule would make. The chance figures assume that a wrong
-    # link agrees as often as another household of the same cluster does.
-    wiring_options = {
-        "pond_panel_eq_1": {
-            "n_links": n_pond1,
-            "same_key_head_match_y5_rate": round((s_p1["same_key_head_match_y5"] + s_np1["same_key_head_match_y5"]) / n_pond1, 6),
-            "same_key_member_matched": s_p1["same_key_member_matched"] + s_np1["same_key_member_matched"],
-            "same_key_member_matched_rate": round((s_p1["same_key_member_matched"] + s_np1["same_key_member_matched"]) / n_pond1, 6),
-            "same_key_strict_matched": s_p1["same_key_strict_matched"] + s_np1["same_key_strict_matched"],
-            "same_key_strict_matched_rate": round((s_p1["same_key_strict_matched"] + s_np1["same_key_strict_matched"]) / n_pond1, 6),
-            "same_key_zero_overlap_y5": s_p1["same_key_zero_overlap_y5"] + s_np1["same_key_zero_overlap_y5"],
-            "same_key_zero_overlap_y5_rate": round((s_p1["same_key_zero_overlap_y5"] + s_np1["same_key_zero_overlap_y5"]) / n_pond1, 6),
-        },
-        "panelhh_recurring_4366": {
-            "n_links": n_4366,
-            "same_key_head_match_y5_rate": round((s_p1["same_key_head_match_y5"] + s_p2["same_key_head_match_y5"]) / n_4366, 6),
-            "same_key_member_matched": s_p1["same_key_member_matched"] + s_p2["same_key_member_matched"],
-            "same_key_member_matched_rate": round((s_p1["same_key_member_matched"] + s_p2["same_key_member_matched"]) / n_4366, 6),
-            "same_key_strict_matched": s_p1["same_key_strict_matched"] + s_p2["same_key_strict_matched"],
-            "same_key_strict_matched_rate": round((s_p1["same_key_strict_matched"] + s_p2["same_key_strict_matched"]) / n_4366, 6),
-            "same_key_zero_overlap_y5": s_p1["same_key_zero_overlap_y5"] + s_p2["same_key_zero_overlap_y5"],
-            "same_key_zero_overlap_y5_rate": round((s_p1["same_key_zero_overlap_y5"] + s_p2["same_key_zero_overlap_y5"]) / n_4366, 6),
-        },
-        "pond_panel_eq_1_plus_strict_matched_431": {
-            "n_links": n_pond1 + s_p2["same_key_strict_matched"],
-            "added_from_431": s_p2["same_key_strict_matched"],
-            "other_household_strict_rate": round(ch_strict / ch_n, 6) if ch_n else 0.0,
-            "projected_chance_added_from_431": round((ch_strict / ch_n) * s_p2["n_households"], 1) if ch_n else 0.0,
-        },
-        "strict_member_matched_flagged_union": {
-            "n_links": s_p1["same_key_strict_matched"] + s_p2["same_key_strict_matched"] + s_np1["same_key_strict_matched"],
-            "pool_size": n_pond1 + s_p2["n_households"],
-            "other_household_strict_rate": round(ch_strict / ch_n, 6) if ch_n else 0.0,
-        },
-    }
-
+    shuffled = _permutation_selection(
+        data.baseline, data.followup, recurring, n_permutations=n_permutations, seed=seed,
+    )
     return {
         "country": "Togo",
         "waves": ("2018", "2021-22"),
-        "currently_serves_panel_ids": bool(Country("Togo").panel_ids),
-        "n_households_2018": len(keys_18),
-        "n_households_2021": int(len(meta)),
-        "n_recurring_keys": int(meta["in18"].sum()),
-        "n_panelhh_flagged": int((meta["PanelHH"].astype("string") == "Ménage panel").sum()),
-        "n_panelhh_recurring_flagged": n_4366,
-        "n_pond_panel_eq_1": n_pond1,
-        "n_s00q07d_eq_1": int((pd.to_numeric(meta["s00q07d"], errors="coerce") == 1).sum()),
-        "s01q00aa_nonnull_rows": int(s01_21_num["s01q00aa"].notna().sum()) if "s01q00aa" in s01_21_num.columns else 0,
-        "s01_2021_total_rows": int(len(s01_21_num)),
-        "s01q00d_oublie_rows": int(s01_21_cat["s01q00d"].astype("string").eq("Oublié ( e )").sum()),
-        "s01q00d_nouveau_rows": int(s01_21_cat["s01q00d"].astype("string").eq("Nouveau membre").sum()),
+        "currently_serves_panel_ids": bool(links),
+        "n_served_panel_ids": len(links),
+        "weights_rule_matches_register": matches_weights,
+        "n_households_2018": len(prior),
+        "n_households_2021": len(current),
+        "n_recurring_keys": len(prior.intersection(current)),
+        "n_panelhh_flagged": len(flagged),
+        "n_panelhh_recurring_flagged": len(recurring),
+        "n_pond_panel_eq_1": int(late.panel.eq(1).sum()),
+        "n_s00q07d_eq_1": int(late.s00q07d.eq(1).sum()),
+        "n_cover_only_recurring": len(excluded),
+        "n_weights_only_recurring": len(weights.difference(recurring)),
+        "n_additional_strict_screen": additional,
+        **data.status,
         "s00q07f_audit": {
-            "vague1_populated": v1_f,
-            "vague2_populated": v2_f,
-            "total_populated": v1_f + v2_f,
-            "differs_from_current_key": int(len(diff_f)),
-            "current_key_more_w1_matches": f_cur_better,
-            "s00q07f_more_w1_matches": f_target_better,
-            "ties": f_tie,
+            "vague1_populated": int(explicit.vague.eq(1).sum()),
+            "vague2_populated": int(explicit.vague.eq(2).sum()),
+            "differs_from_current_key": different,
+            "all_differences_comparable": all_comparable,
         },
-        "strata": strata_summary,
-        "same_key_chance_baseline": {
-            "n_evaluated": ch_n,
-            "head_match_y5_rate": round(ch_head5 / ch_n, 6) if ch_n else 0.0,
-            "member_matched_rate": round(ch_ver / ch_n, 6) if ch_n else 0.0,
-            "strict_matched_rate": round(ch_strict / ch_n, 6) if ch_n else 0.0,
-            "zero_overlap_y5_rate": round(ch_zero5 / ch_n, 6) if ch_n else 0.0,
-        },
-        "ultra_mismatched_clusters": perm_ultra,
-        "wiring_options": wiring_options,
+        "served": _roster_comparisons(data, served),
+        "chance": _roster_comparisons(data, control),
+        "recurring_cover": _roster_comparisons(data, ((key, key) for key in recurring)),
+        "recurring_cover_ultra": match_within_clusters(data.baseline, data.followup, recurring),
+        "shuffled_clusters": shuffled["ultra"],
     }
 
 
-def run_all_audits(
-    *,
-    n_permutations: int = 3,
-    seed: int = 2425,
-) -> dict[str, Any]:
-    """Run the full 4-country pre-ruling EHCVM panel link audit."""
+def run_all_audits(*, n_permutations: int = 3, seed: int = 2425) -> dict[str, Any]:
+    """Run the four country diagnostics and the external five-panel benchmark."""
+    _fixed_controls(seed, n_permutations)
     return {
+        "validation": validate_registered_panels(),
         "Benin": audit_served_country_panel_links("Benin", seed=seed),
         "Senegal": audit_served_country_panel_links("Senegal", seed=seed),
         "CotedIvoire": audit_cotedivoire_within_cluster_recovery(n_permutations=n_permutations, seed=seed),

@@ -18,23 +18,18 @@ Sampling:
             1995/_/data_info.yml maps zone in cluster_features.df_geo. See
             _/CONTENTS.org under Geographic coverage and the declared universe.
         District:
-          coverage: absent
-          source_type: derived-from-data
-          confidence: high
-          locator: 1995/_/data_info.yml declares no District in cluster_features.
-        Rayon:
           coverage: complete
           level: rayon
           meaning: >-
-            Administrative rayon code at the sampled population point.
-            The integer codes have no attached value labels. The cluster
-            table returns the same numbers in a floating-point column.
+            Administrative rayon code at the sampled population point,
+            served as a string of digits. The released files give no
+            names for the codes.
           source: 1995/Data/PP.dta, raion by ppid
           parents: [Region]
           comparability: first
           note: >-
-            Some rayon codes occur in several economic zones. Keep Region with
-            Rayon when grouping the observed codes. These pairs alone do not
+            Codes 20 and 57 each occur in two economic zones. Keep Region with
+            District when grouping the observed codes. These pairs alone do not
             establish administrative boundaries.
           source_type: derived-from-data
           confidence: high

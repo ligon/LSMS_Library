@@ -80,6 +80,7 @@ REVIEWED_OWN_SALE_KEYS = frozenset({
     "Nigeria::crop_production::hh-crop-sale-single-row",
     "Nigeria::crop_production::hh-crop-sale-records-summed",
     "Nigeria::crop_production::hh-crop-sale-two-units",
+    "Senegal::crop_production::hh-crop-sale-single-row",
     "Tanzania::crop_production::hh-crop-sale-single-row",
     "Togo::crop_production::hh-crop-sale-single-row",
     "Ethiopia::crop_production::kilos-plus-grams",

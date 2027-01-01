@@ -170,6 +170,32 @@ def test_ghanalss_nutrition_cache_hash_tracks_no_kg_factor_yml(tmp_path, monkeyp
     assert len({h_absent, h_v1, h_v2}) == 3
 
 
+def test_screener_counterfactual_uses_the_same_kg_refusals_as_nutrition():
+    from lsms_library import _ghanalss_8h_screener_audit as audit
+
+    food = _synthetic_food_acquired()
+    food = food[food.index.get_level_values("u").isin(["Kg", "Single"])]
+    metric = food[food.index.get_level_values("u") == "Kg"]
+    fct = pd.DataFrame({"Energy": [1500., 3500.]},
+                       index=pd.Index(["E", "R"], name="FCT Code"))
+    by_wave = pd.DataFrame([("2016-17", "Egg", "E"), ("2016-17", "Rice", "R")],
+                           columns=["t", "j", "FCT Code"])
+    options = dict(fct=fct, by_wave=by_wave, by_label={})
+    control = audit.compare_downstream_counterfactual(metric, food, **options)
+    assert control["nutrition"]["delta"]["rows"] == 12
+    assert control["nutrition"]["delta"]["kg_entering_fct"] == pytest.approx(36.)
+    assert control["nutrition"]["delta"]["sum_energy_kcal"] == pytest.approx(54000.)
+
+    checked = audit.compare_downstream_counterfactual(
+        metric, food, no_kg=(("Egg", "Single"),), **options)
+    assert checked["food_acquired"]["delta"]["rows"] == 12
+    assert checked["food_quantities_kgs"]["delta"]["sum_kg"] == 0
+    assert checked["nutrition"]["delta"]["rows"] == 0
+    assert checked["nutrition"]["delta"]["kg_entering_fct"] == 0
+    assert checked["nutrition"]["delta"]["sum_energy_kcal"] == 0
+    assert checked["nutrition"]["max_abs_cell_diff"] == 0
+
+
 # ----------------------------------------------------------- held L1 data
 @pytest.fixture(scope='module')
 def ghanalss_bundle():
@@ -272,7 +298,7 @@ def test_held_ghanalss_nutrition_builds_cleanly(ghanalss_bundle):
     assert {'t', 'i'} <= set(nut.index.names)
     assert 'j' not in nut.index.names
     assert nut.index.is_unique
-    assert len(nut) == 34_781
+    assert len(nut) == 34_792  # GH #2793 adds 11 (was 34_781)
     assert nut.notna().all().all()
     assert np.isfinite(nut.to_numpy()).all()
     assert (nut.to_numpy() >= 0).all()

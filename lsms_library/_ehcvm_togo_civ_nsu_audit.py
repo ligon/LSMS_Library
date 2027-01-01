@@ -19,7 +19,7 @@ import pandas as pd
 
 from . import ehcvm
 from .country import Country, _categorical_key_column, _enforce_canonical_spellings
-from .local_tools import df_data_grabber, get_categorical_mapping, get_dataframe
+from .local_tools import IdWalkError, df_data_grabber, get_categorical_mapping, get_dataframe, id_walk
 from .paths import countries_root
 from .transformations import food_kg_factors
 
@@ -777,6 +777,15 @@ def audit_togo_nsu_inventory(
     }
 
 
+def _without_walk_examples(operation, *args, **kwargs):
+    """Both the served read and the raw simulation can raise with example IDs."""
+    try:
+        return operation(*args, **kwargs)
+    except IdWalkError:
+        pass
+    raise IdWalkError("Cannot align Togo household keys for the food simulation")
+
+
 def audit_togo_crosswalk_and_simulation() -> dict[str, Any]:
     """Run full Part A (Togo) inventory, 2018 crosswalk, raw coverage & served simulation."""
     root = countries_root()
@@ -864,7 +873,7 @@ def audit_togo_crosswalk_and_simulation() -> dict[str, Any]:
     tgo_co = Country("Togo")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        fa = tgo_co.food_acquired()
+        fa = _without_walk_examples(tgo_co.food_acquired)
         base_fac = food_kg_factors(fa)
 
     m18_mod = _load_wave_mapping_module(root / "Togo/2018/_/mapping.py", "_tgo_m18_audit")
@@ -941,6 +950,9 @@ def audit_togo_crosswalk_and_simulation() -> dict[str, Any]:
         fa.index.names
     )
     sim = _apply_served_u_level(_enforce_canonical_spellings(sim, "food_acquired"), "Togo")
+    # The wide inputs have raw wave keys. Match the served household axis
+    # before reindexing the source positions (GH #2748, ledger §2).
+    sim = _without_walk_examples(id_walk, sim, tgo_co.updated_ids, state="raw")
     sim.index = pd.MultiIndex.from_arrays(
         [sim.index.get_level_values(lvl).astype(str) for lvl in sim.index.names],
         names=sim.index.names,

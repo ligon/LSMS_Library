@@ -266,8 +266,8 @@ _PINNED_CENSUS: dict[tuple[str, str, str], tuple] = {
     ("Burkina_Faso", "2021-22 (Cross_Section)", "hired"):  (False, 4543, 0, 9948, 1, 3, 1, 31.1147, 15.0, 9.7546, 0.0),
     ("Senegal", "2018-19", "family"):     (True, 7420, 0, 284, 0, 55, 8, 151.9911, 94.0, 146.3881, 90.0),
     ("Senegal", "2018-19", "hired"):      (True, 3025, 0, 4659, 1, 55, 25, 75.9461, 29.0, 29.8981, 0.0),
-    ("Senegal", "2021-22", "family"):     (False, 5875, 0, 235, 0, 0, 2, 182.2085, 119.0, 175.2005, 113.0),
-    ("Senegal", "2021-22", "hired"):      (False, 2085, 0, 4014, 0, 1, 11, 74.9664, 28.0, 25.6280, 0.0),
+    ("Senegal", "2021-22", "family"):     (True, 5875, 0, 235, 0, 0, 2, 180.5066, 119.0, 173.5640, 112.5),
+    ("Senegal", "2021-22", "hired"):      (True, 2085, 0, 4014, 0, 1, 11, 74.9664, 28.0, 25.6280, 0.0),
     ("Benin", "2018-19", "family"):       (True, 7156, 0, 430, 0, 0, 2, 110.8076, 53.0, 104.5266, 49.0),
     ("Benin", "2018-19", "hired"):        (True, 3582, 0, 4006, 0, 0, 0, 46.1281, 18.0, 21.7753, 0.0),
     ("Benin", "2021-22", "family"):       (True, 6811, 0, 726, 0, 1, 16, 128.2132, 66.0, 115.8631, 57.0),
@@ -352,6 +352,7 @@ def test_held_ecvma_ehcvm_census_pins_full_table_and_conservation():
         ("Mali", "2021-22"),
         ("Burkina_Faso", "2018-19"),
         ("Senegal", "2018-19"),
+        ("Senegal", "2021-22"),
         ("Benin", "2018-19"),
         ("Benin", "2021-22"),
         ("CotedIvoire", "2018-19"),
@@ -369,6 +370,12 @@ def test_served_plot_labor_matches_census_status_quo(country, wave):
         sub = served.xs(source, level="source")
         pd_s = pd.to_numeric(sub["PersonDays"], errors="coerce")
         deriv = sub["Derivation"].astype("string")
+        if key == ("Senegal", "2021-22", "family"):
+            # GH #2774: one plot has a 9,999 beside 60 recorded days.  The census
+            # counts the 60; the table serves no total there.
+            unknown = deriv.eq("Senegal::plot_labor::family-days-9999-missing").fillna(False)
+            assert int(unknown.sum()) == 1 and pd_s[unknown].isna().all()
+            pd_s = pd_s.mask(unknown, 60.0)
         if (country, wave) == ("Niger", "2014-15"):
             # Count a gate-zero key even beside the #2249 mean.
             served_gz = summary_for_frame(sub, country, "plot_labor")[GATE_ZERO]["rows"]

@@ -1,7 +1,7 @@
 """EthiopiaRHS 1994b and 1995: food households that demo123.dta lacks (GH #1883).
 
 ``sample`` gives each one row, with the village recorded on its food rows and
-blank weights, so the food tables and ``crop_production`` have a Woreda.  Five
+blank weights, so the food tables and ``crop_production`` have a District.  Five
 households that food3.dta has under a wrong number are served under the right one.
 """
 import importlib.util
@@ -212,7 +212,7 @@ def test_the_village_is_the_one_on_the_food_rows(sample):
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('table', sorted(FILLED))
 def test_no_blank_woreda_in_1994b_and_1995(country, table):
-    df = getattr(country, table)(market='Woreda').reset_index()
+    df = getattr(country, table)(market='District').reset_index()
     waves = df[df['t'].isin(['1994a', '1994b', '1995', '1997'])]
     assert waves['m'].notna().all()
     for t, expected in FILLED[table].items():

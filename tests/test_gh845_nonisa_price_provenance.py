@@ -497,7 +497,7 @@ class TestHeldPriceProvenanceGH845:
         expected_comp = {
             "1998-99": 98_370,
             "2005-06": 170_291,
-            "2012-13": 197_924,
+            "2012-13": 199_124,  # #2793 restores 1,200 (was 197_924)
             "2016-17": 138_755,
         }
         for w, n_exp in expected_comp.items():
@@ -509,16 +509,17 @@ class TestHeldPriceProvenanceGH845:
         # 2016-17 also has 890 price-only produced rows with missing Quantity (unvalued by 8h-farmgate).
         assert int(prod.loc["2016-17", "n_price_pos"]) - int(prod.loc["2016-17", "n_comparable"]) == 890
 
-        # In-memory unitprice vs unitvalue comparison: 160,399 overlap, only 2 visit-median diffs in 2016-17.
+        # In-memory unitprice vs unitvalue comparison: only 2 visit-median diffs, in 2016-17.
+        # #2793 adds 308 / 307 / 307 (were 190_575 / 568_130 / 160_399).
         cmp = audit.compare_unitprice_vs_unitvalue(ghanalss_fa, country="GhanaLSS")
-        assert cmp["n_unitprice"] == 190_575
-        assert cmp["n_unitvalue"] == 568_130
-        assert cmp["n_overlap"] == 160_399
+        assert cmp["n_unitprice"] == 190_883
+        assert cmp["n_unitvalue"] == 568_437
+        assert cmp["n_overlap"] == 160_706
         assert cmp["n_diff"] == 2
         with pytest.warns(audit.PriceUnitValueRedundancyWarning):
             diag = audit.check_price_unitvalue_redundancy(ghanalss_fa, country="GhanaLSS")
         assert diag.exceeds_threshold is True
-        assert (diag.n_comparable, diag.n_agree) == (160_399, 160_397)
+        assert (diag.n_comparable, diag.n_agree) == (160_706, 160_704)
 
     def test_guatemala_2000_residual_lies_in_three_merged_items(self, guatemala_fa: pd.DataFrame):
         audit.reset_price_redundancy_warnings()

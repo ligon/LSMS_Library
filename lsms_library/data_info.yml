@@ -901,14 +901,13 @@ Columns:
         those the question was not put to; NA where the round's roster does not
         flag leavers (some rounds ask and drop their leavers instead).  A
         leaver's MonthsSpent is NA, so household_characteristics and household
-        size do not count them.  For current members use
-        `df[df['Departed'].ne(True)]`, never `df[~df['Departed']]`, which drops
-        every NA row (whole waves and countries).  Promoted
-        from a Guinea-Bissau country column (GH #1565, ruling @ligon
-        2026-12-01).  Served by Guinea-Bissau 2021-22 (341 leavers, ruling
-        2026-11-13) and Burkina Faso 2021-22 (4,161).  A country serving a
-        departure reason does so in its own optional column (Burkina:
-        `DepartureReason`).
+        size do not count them. For current members, keep the whole roster
+        when this column is absent. Otherwise use
+        `df.loc[~df['Departed'].fillna(False)]`. Directly negating or
+        comparing the nullable flag can drop earlier waves with no question.
+        Served in 2021-22 by Benin, Burkina Faso, Guinea-Bissau and Senegal
+        (GH #1565). A country may also serve the reported reason in its own
+        optional column, such as `DepartureReason`.
     ResidenceMissingCode:
       type: bool
       optional: true
@@ -1009,6 +1008,16 @@ Columns:
         Informal: []
     District:
       type: str
+      note: |
+        The first level below `Region` that is served.  Some surveys record a
+        lower one too (Liberia's own districts, Ethiopia's woredas).  Its rank
+        differs by country: a county in Liberia, a woreda in EthiopiaRHS,
+        a rayon in Azerbaijan, a state in Nigeria, a province in Burkina Faso.
+        When pooling countries, group it with `Region`: a label can repeat in
+        two regions (Azerbaijan's codes 20 and 57 do).  `parents` in the
+        sampling record says where a survey needs that.  The local name,
+        meaning and parents are in `Country(c).sampling[wave].geography['cluster_features']`, from
+        `_/sampling.yml` (GH #2842).
     Latitude:
       type: float
       note: |
@@ -2836,6 +2845,10 @@ Columns:
         partial rather than complete: a country may pin the dryness family,
         the form, or -- as Uganda does -- both.
 
+        Togo EHCVM 2021-22 records three more bare forms (GH #1697).
+        `tuber`, `pod` and `bunch` describe the harvest without implying
+        dryness or shelling.  The original answers remain in `condition_native`.
+
         `unknown_condition` is
         the sentinel for a record whose condition code is missing or
         outside the source's labelled scheme, or is a labelled answer a
@@ -2874,6 +2887,10 @@ Columns:
         shelled: []
         unshelled: []
         shell_not_applicable: []
+        # Bare forms from Togo EHCVM 2021-22 s16cq16d.
+        tuber: []
+        pod: []
+        bunch: []
         other_condition: []
         unknown_condition: []
     condition_native:
@@ -3201,7 +3218,11 @@ Columns:
         including harvests reconstructed from single-unit dispositions
         (GH #1963). The weight is the 2014 EMC median kg per plate for
         that crop with at least 30 reports, otherwise 3 kg. The rule
-        pools harvest states.
+        pools harvest states. Those same two waves use
+        `Burkina_Faso::crop_production::harvest-container-kg` for missing
+        harvest kg at 100 kg per Sac gros and 20 kg per Tine (GH #1976).
+        Sac moyen has no such rate. Tin estimates are less reliable for
+        unshelled groundnuts. See the registry for the out-of-sample limits.
 
         Niger 2018-19 uses `Niger::crop_production::tia-grain-nsu` for
         positive Tia harvests recorded as Grain with a matching crop weight
@@ -3209,6 +3230,14 @@ Columns:
         matters because the served `shelled` group also includes Décortiqué.
         The Grain restriction followed inspection of the comparison data.
         Totals for this wave remain partial.
+
+        Benin fills it on 15 harvests recorded in tonnes or sacks whose own
+        sale shows the number is kilograms:
+        `Benin::crop_production::number-read-as-kg`, and
+        `number-read-as-kg-from-kg-sale` on two (GH #2767). Its key
+        `impossible-harvest-kg-withheld` marks a harvest that has no
+        kilograms at all; `harvest_kg` reads the key, because a blank here
+        falls through to the mass the unit's label states.
 
         Each estimate carries its own `Derivation` key. The `survey_kg`
         rung includes both recorded and derived totals. A total scales
@@ -3312,7 +3341,8 @@ Columns:
         `Burkina_Faso::crop_production::emc-plate-kg` fills missing sold kg
         for positive sales in crop unit 3 using the same 2014 per-crop
         weight as above. The sold unit and amount govern the sale even
-        where the harvest uses another unit. The total covers the window
+        where the harvest uses another unit. Benin fills it beside its 13
+        `number-read-as-kg` harvests (GH #2767). The total covers the window
         of `Quantity_sold`. At a fixed unit weight it scales with
         `Quantity_sold`. First instances (GH #1560 / #1571, ruling
         @ligon 2026-11-12, "Treat 2021 as totals"): Niger 2011-12 `as02eq12c`
@@ -4310,6 +4340,17 @@ Columns:
       optional: true
       additive: true
       note: The part of the input that was purchased.
+    Input_code_compromised:
+      type: bool
+      optional: true
+      note: |
+        True where the survey file has lost which input the row is about, so
+        `input` and `j` may be wrong.  The quantities and the payment are as
+        recorded.  `crop_expenditures` gives such a row no price and leaves
+        its purchase out of the prices it works out from the table; for a fit
+        made beforehand see `crop_expenditures.build`.  False means only that
+        this check was passed; NA, that it was not made, and such a row is
+        priced like any other.  First instance: Cote d'Ivoire 2021-22 (GH #2782).
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,

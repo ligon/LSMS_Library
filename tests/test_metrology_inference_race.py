@@ -11,7 +11,7 @@ def purchases():
         "i": ["a", "b", "c", "d"], "v": ["x", "x", "y", "x"],
         "t": ["one", "one", "one", "two"], "j": "food", "s": "purchased",
         "u": ["Kg", "box", "Kg", "Kg"], "Quantity": [1., 2., 1., 1.],
-        "Expenditure": [10., 160., 40., 100.], "Region": "r", "Woreda": "w",
+        "Expenditure": [10., 160., 40., 100.], "Region": "r", "District": "w",
     }).set_index(["i", "t", "v", "j", "u", "s"])
 
 
@@ -49,7 +49,7 @@ def test_price_only_smoothing_respects_offsets_and_never_pools_time():
 
 
 def test_no_household_or_harvest_value_leaks_into_a_training_fold():
-    frame = purchases().reset_index().rename(columns={"Woreda": "District"})
+    frame = purchases().reset_index()
     ask = frame.iloc[[0]].assign(s="request", t="two", target=7., Expenditure=np.nan)
     rows = pd.concat([frame, ask], ignore_index=True)
     split = trial._fold(rows, rows.s.eq("request"))

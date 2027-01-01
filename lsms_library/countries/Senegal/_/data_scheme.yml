@@ -20,6 +20,10 @@ Data Scheme:
     Generation: int
     Distance: int
     Affinity: str
+    # 2021-22 s01q00b label on Departed rows where recorded (GH #1565).
+    DepartureReason:
+      type: str
+      optional: true
 
   individual_education:
     index: (t, i, pid)
@@ -202,31 +206,25 @@ Data Scheme:
     materialize: make
 
   crop_production:
-    # Item-level crop harvest (GAP 1), cloned from the Niger EHCVM template.
-    # One row per REPORTED (field, parcel, crop) harvest line from the EHCVM
-    # agriculture module s16c (s16c_me_sen2018.dta) — REPORTED values only;
-    # harvest_kg / yield / main_crop / value-shares are transformations,
-    # never columns here.  EHCVM 2018-19 only.  crop joins food via
-    # harmonize_food Preferred Labels; u via the u table (both label-
-    # preserving — Senegal's tables cover a subset of the s16c labels, the
-    # rest surface in raw French and are flagged by the sanity checker).
-    # plot = "{s16cq02}_{s16cq03}" aligns with plot_features' plot_id.  `u`
-    # is in the index (as in food_acquired): one (plot, crop) can be reported
-    # in several units.  Quantity_sold / Value_sold are at plot-crop grain
-    # (s16cq16a / s16cq17).  harvest_month is NA (the EHCVM s16c module has
-    # no planting/harvest-date question); intercropped from s16cq07.
-    #
-    # condition (GH #1436) is "Etat du produit", s16cq12c, the state of the crop
-    # when the harvest Quantity was measured, read by code through
-    # harmonize_crop_condition_ehcvm1 in categorical_mapping.org.  The instrument
-    # asks the form and never the dryness, so the values are the BARE FORM tokens
-    # `shelled` / `unshelled` / `shell_not_applicable`, plus `unknown_condition`
-    # for a blank code.  Five answers fold onto those tokens (ruled @ligon
-    # 2026-11-04); condition_native below keeps what was answered.
+    # Both waves record plot harvests in 16C. The field and parcel form
+    # plot_id as in plot_features. 2018-19 records plot sales in 16C.
+    # In 2021-22, 16D records one sale per household and crop. A single
+    # harvest line receives that sale. Several lines share one Farm-level
+    # row. The same placement applies to an eligible disposition total
+    # for a finished crop with a missing harvest (#2747, #1437).
+    # The 2021-22 16C.16c and 16D.05c estimates are totals in kg. In
+    # 2018-19 the field named s16cq16c is the sold product's state.
+    # Both waves lack harvest dates. The intercrop flag is s16cq07.
+    # Use harmonize_food for crop and the u table for units, retaining
+    # labels that have no mapping. harvest_kg and yield are transformations.
+    # 16C.12c in 2018-19 folds five states into three tokens. In 2021-22
+    # 16C.16d has its own one-to-one table, with code 3 meaning N/A.
     index: (t, i, plot_id, crop, u, condition)
     Quantity: float
+    Quantity_kg: {type: float, optional: true}
     Quantity_sold: float
-    # The sale has its own unit (s16cq16b) on this plot-crop row.
+    Quantity_sold_kg: {type: float, optional: true}
+    # Each sale has its own unit, s16cq16b in 2018-19 and s16dq05b in 2021-22.
     Unit_sold:
       type: str
       optional: true
@@ -237,7 +235,7 @@ Data Scheme:
     intercropped: bool
     # condition_native (GH #1436, ruling @ligon 2026-11-04) is the state label as
     # recorded (s16cq12c), the answer the `condition` fold cannot show.  `optional`
-    # because a blank state is NA, never a sentinel.
+    # because a blank state and the one-to-one 2021-22 answers are NA.
     condition_native:
       type: str
       optional: true
@@ -284,30 +282,61 @@ Data Scheme:
     Input_native: {type: str, optional: true}
     # Own2021 slot identity, including full native uncurated seed descriptions.
     input_code_native: {type: int, optional: true}
+    # GH #2485. The original use card and the separate unresolved purchase screen.
+    u_native: {type: str, optional: true}
+    Purchase_sack_price_unresolved: {type: bool, optional: true}
+    # Own2021 (_/s16b_2021.py, GH #1483 / #1737) retains its 19 raw source
+    # transport fields (including q09c alongside Value_purchased per GH #2214),
+    # the Used application-gate alias, and 7 nullable boolean *_unlisted checks
+    # (60c4f5e01).  Absent in 2018-19, so every column is optional.
+    grappe: {type: int, optional: true}
+    menage: {type: int, optional: true}
+    vague: {type: int, optional: true}
+    s16bq01: {type: int, optional: true}
+    s16bq02: {type: int, optional: true}
+    s16bq03a: {type: float, optional: true}
+    s16bq03b: {type: int, optional: true}
+    s16bq03b_autre: {type: str, optional: true}
+    s16bq04: {type: int, optional: true}
+    s16bq04_autre: {type: str, optional: true}
+    s16bq05: {type: int, optional: true}
+    s16bq06: {type: int, optional: true}
+    s16bq06_autre: {type: str, optional: true}
+    s16bq07a: {type: float, optional: true}
+    s16bq07b: {type: int, optional: true}
+    s16bq08: {type: int, optional: true}
+    s16bq09a: {type: float, optional: true}
+    s16bq09b: {type: int, optional: true}
+    s16bq09c: {type: int, optional: true}
+    Used: {type: bool, optional: true}
+    Input_native_unlisted: {type: bool, optional: true}
+    Used_unlisted: {type: bool, optional: true}
+    u_unlisted: {type: bool, optional: true}
+    Received_as_gift_unlisted: {type: bool, optional: true}
+    Unit_received_as_gift_unlisted: {type: bool, optional: true}
+    Purchased_unlisted: {type: bool, optional: true}
+    Unit_purchased_unlisted: {type: bool, optional: true}
     materialize: make
 
   plot_labor:
-    # Item-level plot labor (GAP 3), cloned from the Niger EHCVM template.
-    # One row per REPORTED labor SOURCE on a plot, from the EHCVM s16a parcel
-    # module (s16a_me_sen2018.dta — the same file plot_features reads).
-    # EHCVM records family vs non-family (hired) only (NO free/exchange
-    # 'other').  The WB .do collapses these to total_labor_days /
-    # total_family_labor_days / total_hired_labor_days / hired_labor_value —
-    # all TRANSFORMATIONS over these rows, never columns here.  EHCVM 2018-19
-    # only.
+    # Item-level plot labor, both waves (GH #2774), from the EHCVM s16a parcel
+    # module, the file plot_features reads.  One row per labor SOURCE with
+    # days or pay recorded on a plot; a plot with neither has no row.
     #
     # GRAIN (t, i, plot_id, source):
-    #   plot   -- "{field_no}_{parcel_no}", aligned with crop_production's
-    #             plot key and plot_features' plot_id.
-    #   source -- 'family' / 'hired' (EHCVM s16a has no 'other' source).
-    #             Small fixed vocabulary assigned in code (no categorical
-    #             table).
-    # COLUMNS (reported): PersonDays -- reported person-days of that source on
-    #   the plot (family = Σ member-day cells across the three phase grids;
-    #   hired = Σ(#workers × days) over the non-family grids — a within-source
-    #   sum of strata, NOT a cross-source rollup).  Wage -- cash PAID to hired
-    #   labor (CFA francs); NaN for family.  v auto-joins from sample().
-    #   units: PersonDays in days; Wage in CFA francs.
+    #   plot_id -- "{field_no}_{parcel_no}", as in crop_production and
+    #              plot_features.
+    #   source  -- 'family' / 'hired', assigned in code.  'hired' is all
+    #              non-family labor: the form has one non-family question and
+    #              does not separate paid labor from mutual aid.
+    # COLUMNS: PersonDays -- family = the members' days summed over the three
+    #   phases; hired = workers x days, summed over worker categories
+    #   and phases (the form asks for category totals; see CONTENTS.org).
+    #   Wage -- the worker categories' pay totals summed (CFA francs), NA for
+    #   family.  A 2021-22 answer of 9,999, pay or family days, is missing and
+    #   so is its total (missing_codes.yml, derivations.yml).
+    #   v auto-joins from sample().  Counts: CONTENTS.org, 2026-12-31
+    #   plot_labor entry.
     index: (t, i, plot_id, source)
     PersonDays: float
     Wage: float
