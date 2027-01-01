@@ -7,6 +7,7 @@ the PR, not pinned.
 """
 from __future__ import annotations
 
+import functools
 import re
 import unicodedata
 import warnings
@@ -54,21 +55,33 @@ def _weights(rows, year=False):
 
 
 
+@functools.lru_cache(maxsize=None)
+def _inputs(country, key, wave):
+    """``Country(country).derivation_inputs(key, wave=wave)``, read once per module.
+
+    The delivered tests below asked for the same frame up to four times for one
+    ``(country, wave)`` (about 21 minutes of the file's 25 to 30).  Every caller
+    only reads it, or takes ``reset_index()``, which copies.
+    """
+    import lsms_library as ll
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        return ll.Country(country).derivation_inputs(key, wave=wave)
+
+
+@functools.lru_cache(maxsize=None)
 def _withheld(country, wave):
     """``(i, j)`` of the records a registered ``rows: 0`` entry withholds or serves NA.
 
     Since 2026-11-12 (GH #1707, #1519, and Senegal's salt): those records' served rows
     are gone, or carry Quantity NA, so the raw quantity no longer describes them.
     """
-    import lsms_library as ll
     from lsms_library.derivations import records_for
     out = set()
     for key, rec in records_for(country, 'food_acquired').items():
         waves = rec.waves if isinstance(rec.waves, (list, tuple)) else None
         if rec.rows == 0 and (waves is None or wave in waves):
-            with warnings.catch_warnings():
-                warnings.simplefilter('ignore')
-                raw = ll.Country(country).derivation_inputs(key, wave=wave).reset_index()
+            raw = _inputs(country, key, wave).reset_index()
             out |= set(zip(raw['i'].astype(str), raw['j'].astype(str)))
     return out
 
@@ -1128,14 +1141,10 @@ class TestDelivered:
         """One raw row per acquisition source, keyed as served.  `i` and `j` come through
         the library, from the raw-answer frame, checked against the file by position.
         ``mask_metric=False`` leaves ``weight`` as it came, for a test of the rows it blanks."""
-        import lsms_library as ll
         files = [SPEC[country]['sources'][wave], *ALSO.get((country, wave), [])]
         s = pd.concat([_source(country, f, wave=wave, convert_categoricals=False) for f in files],
                       ignore_index=True)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            inp = ll.Country(country).derivation_inputs(
-                nsu_derivation_key(country), wave=wave).reset_index()
+        inp = _inputs(country, nsu_derivation_key(country), wave).reset_index()
         assert len(inp) == len(s)
         q = pd.to_numeric(s['s07bq03a'], errors='coerce')
         assert np.array_equal(pd.to_numeric(inp['s07bq03a'], errors='coerce').to_numpy(dtype=float),
@@ -1300,10 +1309,7 @@ class TestDelivered:
 
     @pytest.mark.parametrize('country,wave', CELLS)
     def test_the_inputs_callable_joins_and_counts_the_branches(self, built, country, wave):
-        import lsms_library as ll
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            raw = ll.Country(country).derivation_inputs(nsu_derivation_key(country), wave=wave)
+        raw = _inputs(country, nsu_derivation_key(country), wave)
         assert list(raw.index.names) == ['t', 'i', 'j']
         assert {'s07bq01', 's07bq03a', 'unit_code', 'size_code', 'nsu_kg_per_unit',
                 'stated_kg', 'nsu_join'} <= set(raw.columns)
