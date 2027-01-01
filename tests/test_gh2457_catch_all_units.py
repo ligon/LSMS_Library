@@ -509,6 +509,7 @@ assert SWEPT_NIGHTLY < set(REFUSED)
 
 
 @pytest.mark.requires_s3
+# nightly: the SWEPT_NIGHTLY cells; Mali, Uganda and every crop_production cell stay.
 @pytest.mark.parametrize('country,table', [
     pytest.param(*cell, marks=pytest.mark.nightly) if cell in SWEPT_NIGHTLY else cell
     for cell in sorted(REFUSED)])
