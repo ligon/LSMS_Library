@@ -543,10 +543,13 @@ def line(sha, tree, tail='33823 passed, 3331 skipped, 4 xfailed, 1798 warnings i
     return (f'tag {sha} rc={rc} {scope} tree={tree} prebuild make rc={make} prebuild shocks rc={shocks}  {tail}')
 
 
+TESTED = {'tests/test_a.py': 400, 'tests/test_table_structure.py': 36718, 'tests/test_touched.py': 40}
+
+
 def receipt(**changes):
     """What the shard plugin writes for shard 1 of 1 of a 37,158-test collection."""
-    value = {'shard': 1, 'shards': 1, 'files': ['tests/test_a.py', 'tests/test_table_structure.py'],
-             'tests': 37158, 'all_files': 2, 'all_tests': 37158, 'all_names': 'f' * 64, 'collection_skips': [],
+    value = {'shard': 1, 'shards': 1, 'files': sorted(TESTED),
+             'tests': 37158, 'all_files': 3, 'all_tests': 37158, 'all_names': 'f' * 64, 'collection_skips': [],
              'executed': 37158, 'skips': {'tests/test_table_structure.py': [3117, 3264], 'tests/test_a.py': [195, 400]},
              'failed_builds': [], 'marked_skips': 19}
     value.update(changes)
@@ -601,12 +604,14 @@ def tested(tmp_path):
     results.mkdir()
     git(repo, 'init', '-q', '-b', 'development')
     write(repo, 'a.py', 'a = 1\n')
+    write(repo, 'tests/test_touched.py', 'def test_one(): pass\n')
     write(repo, '.github/pr_data_shards.json', json.dumps(RULES))
     git(repo, 'add', '--all')
     git(repo, 'commit', '-qm', 'development')
     base = git(repo, 'rev-parse', 'HEAD')
     git(repo, 'checkout', '-q', '-b', 'topic')
     write(repo, 'b.py', 'b = 1\n')
+    write(repo, 'tests/test_touched.py', 'def test_other(): pass\n')
     git(repo, 'add', '--all')
     git(repo, 'commit', '-qm', 'head')
     head = git(repo, 'rev-parse', 'HEAD')
@@ -616,10 +621,17 @@ def tested(tmp_path):
     git(repo, 'commit', '-qm', 'development moves')
     moved = git(repo, 'rev-parse', 'HEAD')
 
-    def result(tag, text, record=None):
+    def result(tag, text, record=None, collection='same', **changes):
         (results / f'full-{tag}.result').write_text(text + '\n')
         if record is not None:
             (results / f'full-{tag}.receipt.json').write_text(json.dumps(record))
+        if collection is not None:
+            sha = text.split()[1]
+            parent = subprocess.run(['git', '-C', str(repo), 'rev-parse', sha + '^1'], capture_output=True, text=True)
+            value = {'commit': sha, 'parent': parent.stdout.strip(), 'tested': dict(TESTED),
+                     'parent_tests': dict(TESTED, **{'tests/test_touched.py': 50, 'tests/test_a.py': 390})}
+            value.update(changes)
+            (results / f'full-{tag}.collection.json').write_text(json.dumps(value))
     return repo, results, base, head, moved, result
 
 
@@ -628,7 +640,7 @@ def test_the_merge_commit_is_githubs_merge_and_is_reproducible(certify, tested):
     commit, tree = certify.merge_commit(repo, moved, head)
     assert git(repo, 'show', '-s', '--format=%P', commit).split() == [moved, head]     # GitHub's parent order
     assert git(repo, 'rev-parse', commit + '^{tree}') == tree == git(repo, 'merge-tree', '--write-tree', moved, head)
-    assert sorted(git(repo, 'ls-tree', '--name-only', commit).split()) == ['.github', 'a.py', 'b.py', 'c.py']
+    assert sorted(git(repo, 'ls-tree', '--name-only', commit).split()) == ['.github', 'a.py', 'b.py', 'c.py', 'tests']
     assert certify.merge_commit(repo, moved, head) == (commit, tree)      # same inputs, same commit
     assert certify.merge_commit(repo, base, head)[1] == git(repo, 'rev-parse', head + '^{tree}')
     assert 'local-certified' in git(repo, 'show', '-s', '--format=%an %ae', commit)
@@ -657,7 +669,14 @@ def test_the_certificate_is_for_the_merge_with_the_named_development_commit(cert
     ('collection-skip', 'skipped themselves at collection'),
     ('one-more-skip', 'more tests skipped than GitHub allows'), ('undeclared-skip', 'more tests skipped'),
     ('line-skips-differ', 'the receipt 3331'), ('does-not-add-up', 'add up to'),
-    ('marked-skip', 'skipped by a skip or skipif mark'), ('small-collection', 'only 30000 tests were collected'),
+    ('marked-skip', 'skipped by a skip or skipif mark'),
+    # What ran is the commit the line names, whatever its `tree=` says.
+    ('token-lies', 'is not the tree of this merge'), ('unknown-commit', 'is not in this repository'),
+    ('other-parent', 'not a merge onto the named development commit'),
+    ('no-collection', 'left no collection record'), ('collection-other-commit', 'of another commit'),
+    ('collection-other-parent', 'another development commit'), ('collection-other-run', 'does not match the run'),
+    ('collection-other-files', 'does not match the run'), ('collection-extra-key', 'not one the job writes'),
+    ('fewer-collected', 'tests/test_a.py: 400, was 401'), ('vanished-file', 'tests/test_gone.py: 0, was 7'),
     ('missing-key', 'not one the shard plugin writes'), ('extra-key', 'not one the shard plugin writes'),
     ('no-rules', 'more tests skipped'),
 ])
@@ -686,13 +705,20 @@ def test_the_certifier_refuses_an_incomplete_run(certify, tested, fault, message
     elif fault == 'marked-skip':
         record['marked_skips'] = 20
         text = line(commit, tree, tail='33822 passed, 3332 skipped, 4 xfailed in 9s')
-    elif fault == 'small-collection':
-        record.update(tests=30000, executed=30000, all_tests=30000)
-        text = line(commit, tree, tail='26665 passed, 3331 skipped, 4 xfailed in 9s')
+    elif fault == 'token-lies': text = line(head, tree)
+    elif fault == 'unknown-commit': text = line('e' * 40, tree)
+    elif fault == 'other-parent':
+        text = line(git(repo, 'commit-tree', tree, '-p', head, '-p', moved, '-m', 'the other way round'), tree)
     elif fault == 'missing-key': del record['failed_builds']
     elif fault == 'extra-key': record['note'] = 'x'
+    changes = {'no-collection': {'collection': None}, 'collection-other-commit': {'commit': head},
+               'collection-other-parent': {'parent': base}, 'collection-extra-key': {'note': 'x'},
+               'collection-other-run': {'tested': dict(TESTED, **{'tests/test_a.py': 399})},
+               'collection-other-files': {'tested': {'tests/test_a.py': 37158}},
+               'fewer-collected': {'parent_tests': dict(TESTED, **{'tests/test_a.py': 401})},
+               'vanished-file': {'parent_tests': dict(TESTED, **{'tests/test_gone.py': 7})}}.get(fault, {})
     if fault != 'no-result':
-        result('one', text, record)
+        result('one', text, record, **changes)
     if fault == 'bad-json':
         (results / 'full-one.receipt.json').write_text('{')
     if fault == 'newer-failure':
@@ -710,8 +736,37 @@ def test_the_certifier_refuses_an_incomplete_run(certify, tested, fault, message
         certify.certificate(repo, results, head, moved)
 
 
+def _refused(certify, repo, results, head, base, message):
+    with pytest.raises(certify.Refused, match=message):
+        certify.certificate(repo, results, head, base)
+
+
+def test_a_changed_test_file_may_collect_fewer_and_the_rest_may_grow(certify, tested, capsys):
+    """The fixture's head rewrites tests/test_touched.py (50 -> 40) and test_a.py grows (390 -> 400)."""
+    repo, results, base, head, moved, result = tested
+    commit, tree = certify.merge_commit(repo, moved, head)
+    result('one', line(commit, tree), receipt())
+    assert certify.certificate(repo, results, head, moved) == f'v1 base={moved} tree={tree} {COUNTS}'
+    assert f'collected 37158 tests; development {moved} collects 37158' in capsys.readouterr().out
+    # The same loss in a file the merge does not touch is refused, and so is a file that disappears.
+    result('one', line(commit, tree), receipt(),
+           parent_tests=dict(TESTED, **{'tests/test_table_structure.py': 36719}))
+    _refused(certify, repo, results, head, moved, 'tests/test_table_structure.py: 36718, was 36719')
+    # A pull request that deletes a test file says so in its diff.
+    git(repo, 'checkout', '-q', 'topic')
+    git(repo, 'rm', '-q', 'tests/test_touched.py')
+    git(repo, 'commit', '-qm', 'delete a test file')
+    head = git(repo, 'rev-parse', 'HEAD')
+    git(repo, 'checkout', '-q', 'development')
+    commit, tree = certify.merge_commit(repo, moved, head)
+    fewer = {name: n for name, n in TESTED.items() if name != 'tests/test_touched.py'}
+    fewer['tests/test_table_structure.py'] += 40
+    result('one', line(commit, tree), receipt(files=sorted(fewer)), tested=fewer, parent_tests=dict(TESTED))
+    assert certify.certificate(repo, results, head, moved).startswith(f'v1 base={moved} tree={tree} tests=37158')
+
+
 def test_the_recorded_expectations(certify):
-    assert certify.MAX_MARKED_SKIPS == 19 and certify.BASELINE_TESTS == 37_436 and certify.MIN_TESTS == 37_061
+    assert certify.MAX_MARKED_SKIPS == 19 and not hasattr(certify, 'MIN_TESTS')
     assert 'scripts/certify_local.py' in _load(BINDING, 'pr_certified_route_limits').UNCERTIFIABLE
 
 
@@ -877,6 +932,11 @@ def test_one_job_runs_the_whole_suite_as_the_full_route_does():
     assert set(re.findall(r'\b(LSMS_[A-Z0-9_]+)=', JOB.split('E0=(env -i', 1)[1])) == {'LSMS_BUILD_WORKERS'}
     assert '"$C/full-$TAG.result"' in JOB and '"$C/full-$TAG.receipt.json"' in JOB
     assert 'rc=$rc scope=$SCOPE tree=$TREE' in JOB
+    # The tree and the parent are read from the checkout that ran, after the commit is verified.
+    assert 'git -C "$W" checkout -q --detach "$SHA"\ntest "$(git -C "$W" rev-parse HEAD)" = "$SHA"\n' \
+           "TREE=$(git -C \"$W\" rev-parse 'HEAD^{tree}')\n" in JOB
+    assert 'PARENT=$(git -C "$W" rev-parse -q --verify "$SHA^1^{commit}")' in JOB
+    assert '--collect-only -q' in JOB and '"$C/full-$TAG.collection.json"' in JOB
     assert '-p scripts.pr_data_shards' in native and '--dist=loadfile' in native and '--timeout=600' in native
 
 

@@ -34,8 +34,12 @@ What a certificate attests, and what this script checks before it posts:
   the rule ``scripts/private_ci_check.py`` applies to each GitHub shard.  The
   result line's passed, skipped and xfailed counts must add up to the receipt's.
   Skips by a ``skip``/``skipif`` mark may not exceed GitHub's count
-  (``MAX_MARKED_SKIPS``), and the collection may not be smaller than
-  development's was (``MIN_TESTS``).
+  (``MAX_MARKED_SKIPS``).
+* **The commit and its collection.**  The commit the job ran is one this clone
+  holds, its tree is the merge tree (the result line's ``tree=`` is not taken
+  on trust) and its first parent is the named ``development`` commit.  The job
+  also collects that parent; no test file may collect fewer tests in the merge
+  than in the parent unless the merge changes that file.
 
 The newest result for the tree decides; an older pass does not outvote a newer
 failure, and a rerun that passes does.  The status description holds only
@@ -83,6 +87,7 @@ JOB = 'bin/local_suite_full.sbatch'
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github/workflows/pr-data-validation.yml'
 SHARD_CONFIG = '.github/pr_data_shards.json'
+COLLECTION_KEYS = {'commit', 'parent', 'tested', 'parent_tests'}
 RECEIPT_KEYS = {'shard', 'shards', 'files', 'tests', 'all_files', 'all_tests', 'all_names',
                 'collection_skips', 'executed', 'skips', 'failed_builds', 'marked_skips'}
 #: Recorded expectations, from GitHub's own accounting on 2026-12-31 (see
@@ -95,10 +100,6 @@ RECEIPT_KEYS = {'shard', 'shards', 'files', 'tests', 'all_files', 'all_tests', '
 #: No per-file limit covers these; every other skip is held to the per-file
 #: limits (the 95 tests that skipped under LSMS_SKIP_AUTH were caught there).
 MAX_MARKED_SKIPS = 19
-#: Tests collected on development (1edf0cff1).  The suite only grows; a run
-#: that collects under 99% of this lost part of the collection.
-BASELINE_TESTS = 37_436
-MIN_TESTS = BASELINE_TESTS * 99 // 100
 #: The merge commit is built with a fixed identity and the base's date, so the
 #: same head and base always give the same commit id.
 IDENTITY = {'GIT_AUTHOR_NAME': 'local-certified', 'GIT_AUTHOR_EMAIL': 'local-certified@invalid',
@@ -196,6 +197,48 @@ def skip_rules():
     return module._undeclared_skips
 
 
+def tested_commit(repo, sha, base, tree):
+    """Refused unless `sha` is here, has the merge tree, and sits on the named development commit."""
+    done = subprocess.run(['git', '-C', str(repo), 'show', '-s', '--format=%T %P', sha + '^{commit}'],
+                          text=True, capture_output=True, timeout=60)
+    fields = done.stdout.split()
+    if done.returncode or not fields:
+        raise Refused(f'the commit the job ran ({sha}) is not in this repository; run --prepare here, or fetch it')
+    if fields[0] != tree:
+        raise Refused(f'the commit the job ran has tree {fields[0]}, which is not the tree of this merge')
+    if fields[1:2] != [base]:
+        raise Refused('the commit the job ran is not a merge onto the named development commit')
+
+
+def collection_kept(collection, receipt, repo, sha, base):
+    """Refused if a test file the merge does not change collects fewer tests than on `base`.
+
+    Returns the number of tests `base` collects.
+    """
+    if not isinstance(collection, dict) or set(collection) != COLLECTION_KEYS:
+        raise Refused('the collection record is not one the job writes')
+    tested, before = collection['tested'], collection['parent_tests']
+    for counts in (tested, before):
+        if type(counts) is not dict or not counts or any(
+                type(name) is not str or type(n) is not int or n < 1 for name, n in counts.items()):
+            raise Refused('the collection record is malformed')
+    if collection['commit'] != sha:
+        raise Refused('the collection record is of another commit')
+    if collection['parent'] != base:
+        raise Refused('the collection record compares with another development commit')
+    if sorted(tested) != receipt['files'] or sum(tested.values()) != receipt['tests']:
+        raise Refused('the collection record does not match the run: '
+                      f"{sum(tested.values())} tests in {len(tested)} files, the run had "
+                      f"{receipt['tests']} in {len(receipt['files'])}")
+    changed = set(git(repo, 'diff', '--no-renames', '--name-only', '-z', base, sha, '--').split('\0'))
+    lost = [f'{name}: {tested.get(name, 0)}, was {n}' for name, n in sorted(before.items())
+            if tested.get(name, 0) < n and name not in changed]
+    if lost:
+        raise Refused('test files the merge does not change collect fewer tests than on development:\n  '
+                      + '\n  '.join(lost[:20]))
+    return sum(before.values())
+
+
 def complete(result, receipt, repo):
     """Refused unless the receipt shows the whole collection ran, within the declared skips."""
     if not isinstance(receipt, dict) or set(receipt) != RECEIPT_KEYS:
@@ -207,8 +250,6 @@ def complete(result, receipt, repo):
         raise Refused('the receipt is of one shard of several, not of the whole suite')
     if not receipt['tests'] or not (receipt['tests'] == receipt['all_tests'] == receipt['executed']):
         raise Refused(f"{receipt['executed']} of {receipt['all_tests']} collected tests ran")
-    if receipt['tests'] < MIN_TESTS:
-        raise Refused(f"only {receipt['tests']} tests were collected; development held {BASELINE_TESTS}")
     if receipt['marked_skips'] > MAX_MARKED_SKIPS:
         raise Refused(f"{receipt['marked_skips']} tests were skipped by a skip or skipif mark; GitHub skips "
                       f"{MAX_MARKED_SKIPS}. The log's SKIPPED lines name them (-rs)")
@@ -218,6 +259,9 @@ def complete(result, receipt, repo):
         raise Refused('files skipped themselves at collection, so their tests ran nowhere: '
                       + ', '.join(map(str, receipt['collection_skips'])))
     per_file = receipt['skips']
+    files = receipt['files']
+    if type(files) is not list or any(type(name) is not str for name in files) or files != sorted(set(files)):
+        raise Refused('the receipt is malformed')
     if type(per_file) is not dict or any(
             type(pair) is not list or [type(n) for n in pair] != [int, int] or not 0 < pair[0] <= pair[1]
             for pair in per_file.values()):
@@ -234,8 +278,17 @@ def complete(result, receipt, repo):
     return {'tests': receipt['tests'], 'passed': result['passed'], 'skipped': skipped}
 
 
-def newest_result(results, repo, tree):
-    """The newest full-suite result for `tree`; it must be a complete pass."""
+def read_json(path, what):
+    if not path.is_file():
+        raise Refused(f'the run left no {what}')
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except ValueError:
+        raise Refused(f'the {what} is not JSON') from None
+
+
+def newest_result(results, repo, base, tree):
+    """The newest full-suite result naming `tree`; it must be a complete pass of that merge."""
     found = []
     for path in sorted(Path(results).glob(RESULTS)):
         line = path.read_text(encoding='utf-8', errors='replace').strip()
@@ -246,16 +299,16 @@ def newest_result(results, repo, tree):
     _, name, path, line = max(found)
     try:
         result = parse_result(line)
-        if result['tree'] != tree:
-            raise Refused('the line names another tree')
-        receipt_path = path.with_name(path.name[:-len('.result')] + '.receipt.json')
-        if not receipt_path.is_file():
-            raise Refused('the run left no receipt (the workers disagreed, or the shard plugin did not run)')
-        try:
-            receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
-        except ValueError:
-            raise Refused('the receipt is not JSON') from None
-        return complete(result, receipt, repo)
+        # The line's own `tree=` only selected it; what ran is the commit it names.
+        tested_commit(repo, result['sha'], base, tree)
+        stem = path.name[:-len('.result')]
+        receipt = read_json(path.with_name(stem + '.receipt.json'),
+                            'receipt (the workers disagreed, or the shard plugin did not run)')
+        counts = complete({**result, 'tree': tree}, receipt, repo)
+        collection = read_json(path.with_name(stem + '.collection.json'),
+                               'collection record (a collection failed, or the commit has no parent)')
+        counts['before'] = collection_kept(collection, receipt, repo, result['sha'], base)
+        return counts
     except Refused as error:
         raise Refused(f'the newest result for this tree ({name}) is not a complete pass: {error}') from None
 
@@ -271,7 +324,10 @@ def describe(base, tree, counts):
 def certificate(repo, results, head, base):
     """The status description for (head, base), or Refused."""
     tree = merge_tree(repo, base, head)
-    return describe(base, tree, newest_result(results, repo, tree))
+    counts = newest_result(results, repo, base, tree)
+    print(f"collected {counts['tests']} tests; development {base} collects {counts['before']}; "
+          'no unchanged test file collects fewer')
+    return describe(base, tree, counts)
 
 
 # ---- GitHub, through the `gh` command ---------------------------------------------------

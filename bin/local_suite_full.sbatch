@@ -40,7 +40,7 @@
 #   - blobs already in the shared L1 cache are read from it, not from S3.
 #
 # Site settings (environment; sbatch passes the submitting shell's on):
-#   LSMS_CI_RESULTS   directory for full-TAG.{result,log,prebuild.log,receipt.json}  (required)
+#   LSMS_CI_RESULTS   directory for full-TAG.{result,log,prebuild.log,receipt.json,collection.json}  (required)
 #   LSMS_CI_SOURCE    git repository to clone the commit from: a path or a URL      (required)
 #   LSMS_CI_REFSPECS  extra refspecs to fetch (default '+refs/ci/*:refs/ci/*')
 #   LSMS_CI_S3_CREDS  S3 READER credentials file (default ~/.config/lsms_library/s3_creds);
@@ -52,6 +52,10 @@
 #
 # The result file is one line:
 #   TAG SHA rc=N scope=full|partial tree=TREE prebuild make rc=N prebuild shocks rc=N <pytest's last line>
+# After the run the job collects (no test runs) this commit and its first parent,
+# the development commit of a prepared merge, and writes the tests per file of
+# both to full-TAG.collection.json: the certifier refuses a merge in which a
+# test file it does not change collects fewer tests than on development.
 # `scope=partial` means extra pytest arguments narrowed the run: for debugging,
 # never certified.
 set -euo pipefail
@@ -91,5 +95,28 @@ rm -f "$B/receipt.json"
   -n "$N" --dist=loadfile --timeout=600 --timeout-method=thread -q -rfEs --tb=short --disable-warnings --durations=25 "$@" > "$B/out.log" 2>&1
 rc=$?; cp "$B/out.log" "$C/full-$TAG.log"; cp "$B/prebuild.log" "$C/full-$TAG.prebuild.log"
 rm -f "$C/full-$TAG.receipt.json"; [ ! -s "$B/receipt.json" ] || cp "$B/receipt.json" "$C/full-$TAG.receipt.json"
+collect() { ( cd "$1" && "${E0[@]}" PYTHONPATH="$1" "$P" -m pytest -p no:cacheprovider --collect-only -q ) > "$2" 2> "$2.err"; echo $?; }
+rm -f "$C/full-$TAG.collection.json" "$B/collection.json"
+if PARENT=$(git -C "$W" rev-parse -q --verify "$SHA^1^{commit}") && git -C "$W" worktree add -q --detach "$B/parent" "$PARENT"; then
+  crc=$(collect "$W" "$B/collect.tested"); prc=$(collect "$B/parent" "$B/collect.parent")
+  [ "$crc $prc" != "0 0" ] || "$P" -I - "$SHA" "$PARENT" "$B/collect.tested" "$B/collect.parent" > "$B/collection.json" <<'PY' || rm -f "$B/collection.json"
+import json, re, sys
+def per_file(path):
+    counts, total = {}, None
+    for line in open(path, encoding='utf-8', errors='replace'):
+        found = re.match(r'(tests/[^:\s]+\.py)::', line)
+        if found:
+            counts[found[1]] = counts.get(found[1], 0) + 1
+        elif (end := re.match(r'(\d+) tests? collected in ', line)):
+            total = int(end[1])
+    if total is None or total != sum(counts.values()):
+        raise SystemExit(f'{path}: the lines do not add up to the total')
+    return dict(sorted(counts.items()))
+json.dump({'commit': sys.argv[1], 'parent': sys.argv[2], 'tested': per_file(sys.argv[3]),
+           'parent_tests': per_file(sys.argv[4])}, sys.stdout)
+PY
+  [ ! -s "$B/collection.json" ] || cp "$B/collection.json" "$C/full-$TAG.collection.json"
+  echo "collection rc=$crc parent rc=$prc"
+fi
 echo "$TAG $SHA rc=$rc scope=$SCOPE tree=$TREE $(tr '\n' ' ' < "$B/pre.rc") $(tail -1 "$B/out.log")" | tee "$C/full-$TAG.result"
-[ -n "${LSMS_CI_PYTHON:-}" ] || bash bin/savio_venv.sh umount >/dev/null 2>&1; rm -rf "$W" "$B/rt"; exit $rc
+[ -n "${LSMS_CI_PYTHON:-}" ] || bash bin/savio_venv.sh umount >/dev/null 2>&1; rm -rf "$W" "$B/rt" "$B/parent"; exit $rc
