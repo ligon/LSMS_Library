@@ -1105,3 +1105,68 @@ Senegal::plot_inputs::sack-priced-purchase:
   validated_against: tests/test_gh2485_senegal_2021_sac_gros.py
   contents: 'Senegal/_/CONTENTS.org, 2026-12-31, #2485'
   since: '2026-12-31'
+
+Senegal::plot_labor::pay-9999-missing:
+  waves: ['2021-22']
+  columns: [Wage]
+  rows: {source: hired}
+  rule: >-
+    Wage is NA.  It would be the pay for non-family labour on the plot, "le
+    salaire total verse a chaque categorie de personne" of 16A.39 / 41 / 43
+    summed once over the four worker categories and three phases, but at least
+    one of those answers is exactly 9,999, which is missing, so the total is not
+    known.  The key marks each such hired row: 35 answers on 17 plots.  On 4
+    plots other pay is recorded (100,000, 50,000, 100,000 and 0 francs) and is
+    not served.  The key says nothing about PersonDays.  The inputs hold every
+    answer as filed, the known part and 9,999 included.
+  function: lsms_library.countries.Senegal._.senegal:derive_total_unless_9999
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_pay_9999
+  raw_variables: ['s16aq39c_1 to _4', 's16aq41c_1 to _4', 's16aq43c_1 to _4']
+  assumptions:
+    - text: >-
+        a pay answer of exactly 9,999 francs is a missing-value code.  No label
+        says so.  It is the only 2021-22 pay answer that is not a multiple of
+        five francs, and 2018-19 has none
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-31, GH #2774; Senegal/_/missing_codes.yml"
+    - text: >-
+        a total with a missing part is missing, not the sum of the rest.  A
+        blank pay answer, which the form leaves where a category did no work,
+        still adds nothing
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-31, GH #2774; Senegal/_/CONTENTS.org, 2026-12-31 plot_labor entry"
+  validated_against: >-
+    tests/test_gh2774_senegal_plot_labor.py applies the function to the inputs
+    and compares every keyed row.
+  contents: 'Senegal/_/CONTENTS.org, "plot_labor: 2021-22 is served (GH #2774)"'
+  since: '2026-12-31'
+
+Senegal::plot_labor::family-days-9999-missing:
+  waves: ['2021-22']
+  columns: [PersonDays]
+  rows: {source: family}
+  rule: >-
+    PersonDays is NA.  It would be the family members' days on the plot, 16A.33
+    / 35 / 37 summed over members and phases, but one of those answers is
+    exactly 9,999, which is missing, so the total is not known.  One row:
+    household 70006, plot 1_3, harvest days of the first member listed.  The
+    other answers sum to 60 days and are not served.  The inputs hold every
+    answer as filed.
+  function: lsms_library.countries.Senegal._.senegal:derive_total_unless_9999
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_family_days_9999
+  raw_variables: ['s16aq33b_*', 's16aq35b_*', 's16aq37b_*']
+  assumptions:
+    - text: >-
+        a family day answer of exactly 9,999 is a missing-value code.  No label
+        says so.  Every other 2021-22 answer is 90 or less, and the same
+        household has 9,999 as pay on four other plots
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-31, GH #2774; Senegal/_/missing_codes.yml"
+    - text: a total with a missing part is missing, not the sum of the rest
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-31, GH #2774; Senegal/_/CONTENTS.org, 2026-12-31 plot_labor entry"
+  validated_against: >-
+    tests/test_gh2774_senegal_plot_labor.py applies the function to the inputs
+    and compares the keyed row.
+  contents: 'Senegal/_/CONTENTS.org, "plot_labor: 2021-22 is served (GH #2774)"'
+  since: '2026-12-31'
