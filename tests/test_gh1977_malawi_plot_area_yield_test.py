@@ -434,7 +434,11 @@ class TestGH1977HeldYieldTest:
         assert el["ols"]["slope"] == pytest.approx(0.2522, abs=1e-4)
         assert (el["ols"]["lo"], el["ols"]["hi"]) == pytest.approx((0.1774, 0.3270), abs=1e-4)
         assert el["lad"]["slope"] == pytest.approx(0.341, abs=2e-3)
-        assert el["lad"]["hi"] < 1.0 and el["ols"]["hi"] < 1.0      # neither 1 (areas) nor 2 (distances)
+        # percentile bootstrap, 999 draws, seed 1977: the interval pins the seed
+        assert (el["lad"]["lo"], el["lad"]["hi"]) == pytest.approx((0.2675, 0.4260), abs=1e-3)
+        # Both intervals sit below 1 (areas) and 2 (distances).  Noise in the
+        # answer biases the slope toward 0, so this rules out neither story.
+        assert el["lad"]["hi"] < 1.0 and el["ols"]["hi"] < 1.0
         assert el["rma_slope"] == pytest.approx(1.098, abs=1e-3)
         assert sq["elasticity"]["by_wave"]["2019-20"]["ols"]["slope"] == pytest.approx(0.4298, abs=1e-4)
         assert sq["cut"]["full_sample_cut"] == pytest.approx(85.5)

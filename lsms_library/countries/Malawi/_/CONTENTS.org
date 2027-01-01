@@ -10,7 +10,9 @@ The code is =lsms_library/_malawi_plot_area_yield_test.py= (imported by no
 builder), pinned by =tests/test_gh1977_malawi_plot_area_yield_test.py=.  The
 rule, candidates, reference cells, baselines, bars, features, models and
 validation schemes were committed (=fbbce2c2d=) before anything was scored on
-held data; the module docstring holds the pre-registration verbatim.  It
+held data; the module docstring holds the pre-registration verbatim.  (The
+input frames -- served tables, Module C rows, kilograms -- were built and read
+11 minutes before the freeze: read, not scored.)  It
 extends the 2026-12-29 audit below.  *No bar is met, for either code, by the
 yield rule or by any classifier.*
 
@@ -76,14 +78,38 @@ readings 82.6% / 0.27.
 | 2024-25 CS     |   107 |       48 |      33 |               |       |          |         |            |       |          |         |
 | 2024-25 Panel  |    13 |        9 |       9 |               |       |          |         |            |       |          |         |
 
-The rule is worst where the audit found true hectares: on plots of 2.5 acres
-and over, 32 of 58 decisive choices are right (55.2%).  More crops make a
+The rule is weakest on the largest plots: at 2.5 acres and over, 32 of 58
+decisive choices are right (55.2%).  That is also where the truth label is
+least reliable (see "ill-posed" below).  More crops make a
 choice decisive more often (38% -> 74%) without making it more accurate.
 
 /Sensitivities (no bar met)./  Directly reported kilograms, test plots only:
 76 plots, 47 decisive, 35 right (74.5%).  Reference restricted too: 27
 decisive, 21 right (77.8%).  Shipped factors: 463 plots, 229 decisive, 180
 right (78.6%; Wilson 72.8%), rule 57.7% within 2x against the enumerator's 63.9%.
+
+/The code 2 bar was ill-posed too (red team, post-hoc)./  "Truth" is the
+reading log-nearer GPS.  Applied to the 80,358 code 1 plots, whose unit is
+known to be acres, that labeller calls 14.6% "hectares" (9.2% under 1 acre,
+22.9% at 1 to 2.5, *51.8% at 2.5 acres and over*), because farmers understate
+large plots.  A rule that knew the unit would therefore score 85.4% against
+this label: the 85% bar sat at the ceiling.  On code 1 plots the frozen rule is
+decisive on 47.7% and right on 86.9% of those; on code 2 it is right on 118 of
+136 decisive plots labelled acres (86.8%) and 45 of 80 labelled hectares.  This
+does not rescue the rule: it is decisive on under half even of the control, and
+the label-free criterion (within 2x of GPS, 55.7% against 62.8%) fails by 7
+points.  The same finding qualifies the 2026-12-29 entry below: its "68.2% of
+code-2 entries are accurate true hectares" at 2.5 acres and over is an *upper
+bound*, since 38.1% of the 2,855 acre-coded answers on plots of that size fall
+in the same band.
+
+/No tighter reference helps (red team, post-hoc)./  85% on one crop needs a
+scale near 0.45.  Median robust scale by reference: crop x wave x region 1.07
+(frozen); x district 0.97; x EA (10 or more plots) *0.80*, the best; maize by
+wave x district 0.89; pure stands 0.96; the household's other acre plots 0.91.
+Twelve variant rules reach at most 84.7% among decisive, at 16.5% coverage.
+Harvest also rises less than proportionally with area (elasticity 0.5 to 0.7),
+so the two readings are nearer 0.65 than 0.85 of a scale apart in harvest.
 
 ** Code 3 (square metres): bar NOT met, and ill-posed as written
 
@@ -200,13 +226,19 @@ under either scheme, for either code.*
 | yield rule alone (classified = decisive)     | 65.7%         | 216                | 75.5%               | 59.8%                                 |
 
 - /Which features carry it./  Code 2: the size of the number alone is no better
-  than "always acres"; the plot's and household's other answers add nothing
-  measurable; the enumerator's record on other households' measured plots adds
-  about 9 points; the yield quantities add about 1 point of accuracy beyond
-  that (69.6 against 68.7, 69.8 against 69.1), and in the tree lift the
-  confident quarter from 78-84% to 87-91% right.  So AgWelfare's question has a
-  direct answer: *yields add little beyond what is known without them, and the
-  one feature that matters is the enumerator, which needs other plots' GPS.*
+  than "always acres", and the plot's and household's other answers add nothing
+  measurable (58.8 / 60.9%).  What yields add depends on what they are added
+  to, and both figures are the answer to AgWelfare's question:
+  - to the GPS-free features alone, *about 4 points* (58.8 -> 62.9%, 60.9 ->
+    64.4%; red team, post-hoc: this feature set was not in the frozen grid);
+  - on top of the enumerator's record, *about 1 point* (68.7 -> 69.6%, 69.1 ->
+    69.8%), and in the tree the confident quarter goes from 78-84% to 87-91%.
+  *The enumerator's record is not GPS-free and is inflated here.*  It is built
+  from other households' GPS-measured plots.  The enumerator key is
+  file-scoped, so under leave-one-component-out every one of those plots is in
+  the held-out fold: the feature is computed entirely from held-out GPS labels.
+  Built from training folds only, 68.7% falls to 58.8% (red team).  Either way
+  no model comes near the bar.
 - Code 3: overall accuracy is 41-54% over five classes (the largest, =none=, is
   39.6%).  The number carries it (tree importance 0.75, the enumerator's share
   of =none= 0.22, yields 0.02); the tree with yields matches the tree without
@@ -221,6 +253,35 @@ under either scheme, for either code.*
   hectares), 83 abstentions; area 333.71 -> 255.90 ha; yield median 625 -> 750
   kg/ha on the 85 harvested.  Code 3, tree on all features: 3 of 34 classified,
   all three =none=; no area changes.
+
+** Code 3: the best single reading is a constant (red team, post-hoc)
+
+None of this was pre-registered and no test pins it.
+
+| reading of a code 3 answer                    | within 2x of GPS (1,123 plots) |
+|-----------------------------------------------+--------------------------------|
+| literal m2                                    | 4.6%                           |
+| square, metres                                | 28.5%                          |
+| best k x number squared (side 1.17 m)         | 30.5%                          |
+| best k x number (15.6 m2 per unit)            | 43.1%                          |
+| *a constant, 304 m2, whatever the answer*     | *45.9%*                        |
+| the constant, leave one wave out              | 45.5%                          |
+
+Acre-coded estimates are within 2x on 77.2%.  Out of sample no function of the
+number beats ignoring it.  The median ratio near 1 for the square is centring:
+the median answer is 20, its square 400, the median plot 364 m2; the square is
+within 2x on 46.6% of answers of 10 to 20 and on none above 100.  No subset
+shows a linear pattern: across 6 bands of the number, 4 GPS size bands, the 8
+files, 8 districts and the 18 enumerators with 15 or more plots, no slope lies
+between 1.5 and 2.5.
+
+** What a ruling would touch in served =plot_features=
+
+=Area= is GPS wherever GPS exists, so the farmer's number fills =Area= on 143
+plots only (109 code 2 in 84 households, 34 code 3 in 22).  =AreaUnit= already
+marks exactly those 143 (=hectares=, =square meters=; GH #1967 E).
+=AreaSelfReported= carries the farmer's number under its labelled conversion on
+all 1,809 code 2 and code 3 rows (646 + 1,163).  Nothing here changes any of it.
 
 ** What was not checked
 
