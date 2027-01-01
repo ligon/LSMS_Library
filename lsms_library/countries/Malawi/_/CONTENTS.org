@@ -2859,7 +2859,7 @@ says =50 kg Bag=: a *silent factor-of-50 error* in any per-kg farmgate
 price, with nothing in the table to signal it.
 
 (Added 2026-12-31: the same change turned 62,550 zero-sale rows into missing
-ones, because a No has no unit. See the GH #2775 entry on No answers.)
+ones, because a No has no unit. GH #2775 restored them, see its entry.)
 
 The fix carries the sale unit through =_sale_block= and merges on
 =(i, _crop_code, u)=, so the ratio is a price per the row's declared unit
@@ -10643,7 +10643,94 @@ These counts are from before 2024-25 served any No. The next entry
 adds it. In every wave, a missing =Sale_gate= does not mean that the
 question was not asked.
 
+* 2026-12-31 -- A No shows on every harvest row of the crop, in all five waves (GH #2775)
+
+*Ruling (@ligon, 2026-12-31): all rows, as zero sold.* Until then a No
+reached only a harvest row without a unit, which is nearly always a harvest
+of zero. So the table showed "did not sell" mostly for households with
+nothing to sell. The entry below measures that and is superseded.
+
+*The rule.* Where a household answers No for a crop and records no amount,
+every harvest row of that household, crop code and season shows
+=Quantity_sold= = =Value_sold= = 0, whatever its unit, state and plot,
+=unknown_plot= included.
+- The seasons are the rainy season (I answers for G) and tree crops (Q
+  answers for P). A No in one says nothing about the other. The =perennial=
+  column tells them apart.
+- Every line of that household, crop and module must be a plain No. A blank
+  or unknown answer, a Yes, or any amount leaves the rows as they were. In
+  2010-11 and 2013-14 some crops have a No line beside a Yes line.
+- =Sale_gate= is =no= and =Sale_coverage= is =blank=. =Unit_sold=,
+  =Condition_sold= and =Quantity_sold_kg= stay missing, because a No states no
+  unit. No =Derivation= key is added: the two labels already say how the
+  zeros arise.
+- It runs after the sale ladder (=malawi._serve_no_sales=), so no real sale
+  can move. No row is added.
+
+*Why GH #824 removed these zeros, and why the reason does not hold.*
+=85947ff52= matched sales on the unit so that =Value_sold / Quantity_sold= is
+a price in the row's own unit. A zero sale has no price, so the unit does not
+matter to it. The loss was not mentioned. Nor does the one-plot rule matter:
+a household that sold none of a crop sold none from each plot.
+
+| wave    | harvest rows with a No, before |   after | zero-revenue households, before |  after | mean revenue, before |   after |
+|---------+--------------------------------+---------+---------------------------------+--------+----------------------+---------|
+| 2010-11 |                            892 |  24,742 |                             454 |  5,280 |               28,614 |  15,124 |
+| 2013-14 |                            224 |   9,421 |                             105 |  1,466 |               70,523 |  39,641 |
+| 2016-17 |                          2,428 |  27,772 |                           1,285 |  6,458 |              100,114 |  55,978 |
+| 2019-20 |                          2,160 |  37,454 |                             815 |  4,912 |              100,597 |  64,762 |
+| 2024-25 |                          3,301 |  31,673 |                           1,284 |  5,241 |              421,694 | 278,684 |
+| total   |                          9,005 | 131,062 |                           3,943 | 23,357 |                      |         |
+
+Revenue is =gross_crop_revenue= in MWK per household listed. Its totals do
+not change. Two more rows say No beside a positive amount (one in 2010-11,
+one in 2013-14). They keep their amounts and are not counted here.
+
+*Nothing else moves.* The table keeps its 197,008 rows and index, and only
+the four sale columns of 122,057 rows change, from missing. These are equal
+before and after: =harvest_kg_factors= (with and without the price-implied
+rung), =sold_kg_factors=, =harvest_kg=, =median_price_valuation=,
+=crop_diversity= by count and by value, the sale fits of every wave, the Site Q
+reports and the sale-above-harvest counts. =crop_disposition= and its
+valuation do not cover Malawi.
+
+*What a zero does not say.*
+- It covers one crop and one season. The dry season (Modules M and O) is not
+  served. Of the households at zero revenue, 210 (2010-11), 229 (2016-17),
+  341 (2019-20) and 395 (2024-25) answer Yes to a dry-season sale. 2013-14 was
+  not checked. Read a zero in =gross_crop_revenue= as "no rainy-season or
+  tree-crop sale recorded", never as "sold no crops".
+- 126, 223, 148 and 243 households at zero in those four waves also have a
+  harvest row without a No, nearly always because the question was not
+  answered or the crop has no sale line. In 2019-20 and 2024-25 many are the
+  trees of the next point.
+- Fuel-wood, fertiliser and fodder trees show no answer. Module P lists them
+  (codes 1800, 1900, 2000). The released Module Q files have no such codes,
+  only OTHER (SPECIFY), code 18, which the library matches to P's own OTHER,
+  code 21. (The questionnaire was not read for this.)
+  In the 2024-25 cross-section 252 households with such trees and no code 21
+  answer Q's code 18: 225 No and 27 Yes. The Yes sales are on Farm-level rows.
+  Whether to match them is open.
+- 2,431 of the zero rows are on code 48, the rainy-season OTHER line (264, 133,
+  363, 908 and 763 by wave). One No there covers everything the household
+  grew under that code. 1,041 of these rows are served as cowpea, and in 26
+  households one No covers rows with two crop labels.
+- A crop on several plots has several zero rows. Count households and crops,
+  not rows, for a share sold.
+
+*A different rule from Mali and Niger.* The ruling of 2026-11-04 keeps "did
+not sell" missing in Mali's EHCVM waves, as in Niger. The maintainer knew of
+it and chose zero for Malawi. So =gross_crop_revenue= per household listed is
+not comparable between these countries.
+
+Pinned by =tests/test_gh2775_malawi_no_sale_all_rows.py=, which recounts the
+four earlier waves from the raw files, and
+=tests/test_gh2775_malawi_2024_no_sales.py=.
+
 * 2026-12-31 -- 2024-25 shows a No the way the earlier waves do (GH #2775)
+
+*(Superseded the same day by the entry above: every harvest row of the crop
+now shows the No, in all waves. This entry records the step before.)*
 
 *Ruling (@ligon, 2026-12-31).* "The 2024–25 wave should show explicit
 'No' sale answers the way earlier waves do." Until then #1724 admitted
@@ -10696,7 +10783,7 @@ and value sold both 0:
 The old zeros came from summing blanks and not from reading the No, so a few
 stood for unanswered questions. Showing an explicit No on every single-plot
 row would restore the old reach in four waves. Multi-plot rows, and 2024-25,
-would be new. Whether to do it is open (GH #2775).
+would be new. The entry above does both.
 
 *The 2024-25 answers*, read from the raw files without the library, one line
 per household and crop, repeated panel copies left out:

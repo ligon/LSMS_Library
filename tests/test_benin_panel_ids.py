@@ -7,8 +7,9 @@ exception.  The rule (``_/panel_ids.py``): a 2021-22 household is linked to the
 it ``PanelHH = Panel``, that key is a 2018-19 household, and its 2021-22 roster
 does not record its whole pre-loaded 2018-19 roster as gone
 (``Benin::panel_ids::all-preloaded-left-not-linked``).  The 2021-22 files carry no
-2018-19 identifier of their own.  2021-22 ``panel_weight`` is ``poids`` on the
-linked households and NA on the others (ruling 2026-11-13, "NA for unlinked").
+2018-19 identifier of their own. GH #1738 (2026-12-31) adds the high-confidence
+same-key Group A continuations. Every link has the 2021-22 ``panel_weight``
+proxy.
 
 ``TestCommittedCrosswalk`` reads only the committed JSON and needs no microdata.
 It pins what makes a single-pass ``id_walk`` safe here: every key carries the
@@ -21,29 +22,30 @@ served tables.
 """
 from __future__ import annotations
 
-import json
 import warnings
 
 import pandas as pd
 import pytest
 
 import lsms_library as ll
+from lsms_library.country import _read_crosswalk_json
 from lsms_library.local_tools import _walk_partition, get_dataframe, id_walk
 from lsms_library.paths import countries_root
+from tests._held_checks import private_held_check
+from tests.test_gh1738_benin_unlinked_panel_rosters import audited_group_a
 
 C_DIR = countries_root() / "Benin" / "_"
 OLD, NEW = "2018-19", "2021-22"
 PREFIX = "E2_"
-LINKED = 6815            # 6,878 PanelHH = Panel with a 2018-19 key, less the 63 excepted
+NATIVE = 6815            # 6,878 PanelHH = Panel with a 2018-19 key, less the 63 excepted
+DERIVED = 45
+LINKED = NATIVE + DERIVED
 EXCEPTED = 63
 
 
 def _committed():
-    with open(C_DIR / "updated_ids.json", encoding="utf-8") as fh:
-        updated = json.load(fh)
-    with open(C_DIR / "panel_ids.json", encoding="utf-8") as fh:
-        panel = json.load(fh)
-    return updated, panel
+    return (_read_crosswalk_json(C_DIR / "updated_ids.json", "updated_ids"),
+            _read_crosswalk_json(C_DIR / "panel_ids.json", "panel_ids"))
 
 
 def _generator():
@@ -58,6 +60,7 @@ def _generator():
 
 class TestCommittedCrosswalk:
 
+    @private_held_check
     def test_the_shape_of_the_two_files(self):
         updated, panel = _committed()
         assert set(updated) == {OLD, NEW}
@@ -65,12 +68,14 @@ class TestCommittedCrosswalk:
         assert len(updated[NEW]) == LINKED
         assert panel == {f"{NEW},{k}": f"{OLD},{v}" for k, v in updated[NEW].items()}
 
+    @private_held_check
     def test_every_link_is_the_same_household_key_and_no_two_share_a_target(self):
         links = _committed()[0][NEW]
         assert all(k == PREFIX + v for k, v in links.items())
         assert len(set(links.values())) == len(links)
         assert not any(v.startswith(PREFIX) for v in links.values())
 
+    @private_held_check
     def test_a_single_pass_walk_has_no_chain_and_no_occupied_target(self):
         """The classes of local_tools._walk_partition: every key is raw-only, every
         target walked-only, and none is both, so a walked frame cannot be renamed again."""
@@ -80,6 +85,7 @@ class TestCommittedCrosswalk:
         assert raw_only == frozenset(links)
         assert walked_only == frozenset(links.values())
 
+    @private_held_check
     def test_the_walk_is_exactly_once(self):
         updated = _committed()[0]
         linked_raw = sorted(updated[NEW])[:3]
@@ -104,6 +110,7 @@ class TestCommittedCrosswalk:
         mapping = (countries_root() / "Benin" / NEW / "_" / "mapping.py").read_text(encoding="utf-8")
         assert f"ID_PREFIX = '{PREFIX}'" in mapping
 
+    @private_held_check
     def test_the_generator_passes_the_committed_crosswalk(self):
         """panel_ids.check_single_pass, executed on what is committed."""
         gen = _generator()
@@ -118,6 +125,7 @@ class TestCommittedCrosswalk:
         ("shared target", "claim one 2018-19 household"),
         ("not a 2018-19 household", "not a 2018-19 household"),
         ("not the same key", "not the same"),
+        ("unknown source", "not a 2021-22 household"),
     ])
     def test_the_generator_refuses_each_hazard(self, hazard, message):
         """Each guard fires, by its own message, on a map built to break it.  A chain
@@ -139,6 +147,8 @@ class TestCommittedCrosswalk:
             baseline = {"1001"}
         elif hazard == "not the same key":
             links = {PREFIX + "1001": "1002"}
+        elif hazard == "unknown source":
+            current = set(sorted(links)[:1])
         with pytest.raises(AssertionError, match=message):
             gen.check_single_pass(links, baseline, current)
 
@@ -153,22 +163,29 @@ class TestCommittedCrosswalk:
         # s01q00aa: 1 still a member, 2 gone, NaN not pre-loaded.  (3, 1): every
         # pre-loaded member gone, plus one new member -> excepted.  (2, 1): one of two
         # gone -> linked.  (1, 1): no pre-load at all -> linked (PanelHH stays the rule).
-        roster = pd.DataFrame({"grappe": [1, 2, 2, 3, 3, 3], "menage": [1, 1, 1, 1, 1, 1],
-                               "s01q00aa": [float("nan"), 1, 2, 2, 2, float("nan")]})
-        links, baseline, current, counts = gen.link(old, new, roster)
+        prior = old.assign(s01q00a=1, s01q01=1, s01q02=1, s01q03c=1980, s01q04a=None)
+        old = old.assign(s00q23a="2018-11-02")
+        new = new.assign(s00q23a="2021-11-03", s00q07d="Oui", s00q07e="Oui", s00q08=None)
+        roster = pd.DataFrame({"grappe": [1, 2, 2, 3, 3, 3, 1, 2],
+                               "menage": [1, 1, 1, 1, 1, 1, 2, 9],
+                               "membres__id": [1, 1, 2, 1, 2, 3, 1, 1],
+                               "s01q00aa": [None, 1, 2, 2, 2, None, None, 1]})
+        roster = roster.assign(s01q01=1, s01q02=2, s01q03c=1980, s01q04a=None)
+        links, baseline, current, counts = gen.link(old, new, roster, prior)
         assert links == {PREFIX + "1001": "1001", PREFIX + "2001": "2001"}
         assert counts == {"panel_no_target": 0, "recurring_non_panel": 1,
-                          "all_preloaded_left": 1, "linked": 2, "own_id": 3}
+                          "all_preloaded_left": 1, "group_a": 0, "linked": 2, "own_id": 3}
         assert gen.all_preloaded_left(roster) == {(3, 1)}
         gen.check_single_pass(links, baseline, current)
         new.loc[3, "PanelHH"] = "Panel"
-        assert gen.link(old, new, roster)[3]["panel_no_target"] == 1
-        bad = roster.assign(s01q00aa=[float("nan"), 1, 2, 3, 2, float("nan")])
+        assert gen.link(old, new, roster, prior)[3]["panel_no_target"] == 1
+        bad = roster.copy()
+        bad.loc[3, "s01q00aa"] = 3
         with pytest.raises(AssertionError, match="s01q00aa codes"):
-            gen.link(old, new, bad)
+            gen.link(old, new, bad, prior)
         new.loc[3, "PanelHH"] = "Oui"           # a vocabulary the rule was not written for
         with pytest.raises(AssertionError, match="PanelHH vocabulary"):
-            gen.link(old, new, roster)
+            gen.link(old, new, roster, prior)
 
     def test_the_exception_is_registered(self):
         from lsms_library.derivations import derivation_records, resolve_callable
@@ -187,6 +204,7 @@ def _key(g, m):
 class TestAgainstTheFiles:
 
     @pytest.fixture(scope="class")
+    @private_held_check
     def covers(self):
         new = get_dataframe(countries_root() / "Benin" / NEW / "Data" / "s00_me_ben2021.dta",
                             convert_categoricals=True)
@@ -196,12 +214,20 @@ class TestAgainstTheFiles:
         return new, old
 
     @pytest.fixture(scope="class")
+    @private_held_check
     def roster(self):
         s21 = get_dataframe(countries_root() / "Benin" / NEW / "Data" / "s01_me_ben2021.dta",
                             convert_categoricals=False)
         return s21.assign(key=[_key(g, m) for g, m in zip(s21["grappe"], s21["menage"])])
 
-    def test_the_committed_crosswalk_is_the_rule_on_the_files(self, covers, roster):
+    @pytest.fixture(scope="class")
+    @private_held_check
+    def prior(self):
+        return get_dataframe(countries_root() / "Benin" / OLD / "Data" / "s01_me_ben2018.dta",
+                             convert_categoricals=False)
+
+    @private_held_check
+    def test_the_committed_crosswalk_is_the_rule_on_the_files(self, covers, roster, prior):
         new, old = covers
         panel = new["PanelHH"].astype(str).str.strip()
         assert set(panel) == {"Panel", "Non panel"}
@@ -211,6 +237,10 @@ class TestAgainstTheFiles:
                    .loc[lambda s: s].index)
         excepted = (panel == "Panel") & recurs & new["key"].isin(gone)
         expected = {PREFIX + k: k for k in new.loc[(panel == "Panel") & recurs & ~excepted, "key"]}
+        assert len(expected) == NATIVE
+        derived = {_key(g, m) for g, m in audited_group_a(old, new, prior, roster)}
+        assert len(derived) == DERIVED and derived.isdisjoint(gone | set(expected.values()))
+        expected.update({PREFIX + k: k for k in derived})
         assert _committed()[0][NEW] == expected
         # The counts the PR reports.
         assert int((panel == "Panel").sum()) == 6889
@@ -221,19 +251,23 @@ class TestAgainstTheFiles:
         assert int(((panel != "Panel") & recurs).sum()) == 116
         assert int(((panel != "Panel") & ~recurs).sum()) == 1027
 
-    def test_the_generator_on_the_files_is_the_committed_crosswalk(self, covers, roster):
+    @private_held_check
+    def test_the_generator_on_the_files_is_the_committed_crosswalk(self, covers, roster, prior):
         """panel_ids.link and check_single_pass, executed on the real files (the work
         `make panel-ids` does, without the write)."""
         new, old = covers
         gen = _generator()
         links, baseline, current, counts = gen.link(old.drop(columns="key"), new.drop(columns="key"),
-                                                    roster.drop(columns="key"))
+                                                    roster.drop(columns="key"), prior)
         gen.check_single_pass(links, baseline, current)
-        assert links == _committed()[0][NEW]
+        updated, panel = _committed()
+        assert links == updated[NEW]
         assert counts == gen.EXPECTED == {"panel_no_target": 11, "recurring_non_panel": 116,
                                           "all_preloaded_left": EXCEPTED, "linked": LINKED,
-                                          "own_id": 1217}
+                                          "group_a": DERIVED, "own_id": 1172}
+        assert gen.crosswalks(links) == (panel, updated)
 
+    @private_held_check
     def test_the_excepted_inputs_are_the_63_households(self):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -246,12 +280,14 @@ class TestAgainstTheFiles:
         assert (pre["s01q00aa"] == 2).all()
         assert (inputs["PanelHH"].astype(str).str.strip() == "Panel").all()
 
+    @private_held_check
     def test_the_2021_cover_records_no_2018_id(self, covers):
         """The link has to be the key itself: nothing else on the cover points back."""
         new, _ = covers
         assert not [c for c in new.columns
                     if c.startswith("s00q07f") or "ehcvm1" in c.lower() or "2018" in c]
 
+    @private_held_check
     def test_the_link_agrees_with_the_2018_roster(self, covers):
         """Linked heads against another 2018-19 household of the same grappe."""
         new, old = covers
@@ -280,7 +316,8 @@ class TestAgainstTheFiles:
         # to control level, not a drift of a few households in a regeneration.
         assert agree > 0.90 and control < 0.75 and agree - control > 0.2, (agree, control)
 
-    def test_served_ids_walk_once_keep_their_cluster_and_weigh_only_the_linked(self):
+    @private_held_check
+    def test_served_ids_walk_once_keep_their_cluster_and_weigh_only_the_linked(self, covers):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             c = ll.Country("Benin")
@@ -294,15 +331,20 @@ class TestAgainstTheFiles:
         assert len(both) == LINKED
         assert (a.loc[both] == b.loc[both]).all()
         assert not (hc.index.get_level_values("v") == "Mover").any()
-        # Ruling 2026-11-13, "NA for unlinked": 2021-22 panel_weight on the linked only.
+        # The proxy follows the link, native or inferred (rulings on #1705 and #1738).
         new = s[s["t"] == NEW].set_index("i")
         linked = new.index.isin(set(_committed()[0][NEW].values()))
         assert int(linked.sum()) == LINKED
+        cover, _ = covers
+        panel = cover.loc[cover["PanelHH"].astype(str).str.strip() == "Panel", "key"]
+        native = linked & new.index.isin(panel)
+        assert int(native.sum()) == NATIVE
         assert new.loc[linked, "panel_weight"].notna().all()
         assert new.loc[~linked, "panel_weight"].isna().all() and int((~linked).sum()) == 8032 - LINKED
         assert new["weight"].notna().all()
         assert s.loc[s["t"] == OLD, "panel_weight"].notna().all()
 
+    @private_held_check
     def test_check_panel_consistency(self):
         from lsms_library.diagnostics import check_panel_consistency
         with warnings.catch_warnings():

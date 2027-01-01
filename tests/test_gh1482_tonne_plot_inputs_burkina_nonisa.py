@@ -662,7 +662,11 @@ class TestHeldDataGH1482:
         # Senegal 2018-19 & 2021-22
         assert imp.loc[('Senegal', '2018-19', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(82746.39, abs=0.05)
         assert imp.loc[('Senegal', '2018-19', 'household', 'ml6_price_gated'), 'nitrogen_kg_total'] == pytest.approx(82746.39, abs=0.05)
-        assert imp.loc[('Senegal', '2021-22', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(1033.21, abs=0.05)
+        # GH #2485 (2026-12-31) reads 4,625 'Sac Gros' uses as Kg.  Before it only
+        # the 47 DAP lines on use-unit code 1 and two #2214 kilogram corrections
+        # converted: 1,033.21 kg, still pinned as ``before_2485_units`` in
+        # tests/test_gh2485_senegal_2021_sac_gros.py.
+        assert imp.loc[('Senegal', '2021-22', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(55094.84, abs=0.05)
 
         # Togo 2018 & 2021-22
         tgo18 = s16b.loc[('Togo', '2018')]

@@ -227,9 +227,14 @@ Note "Rural parts of Montserrado" appearing as a cluster member -- the urban
 exclusion is carried through into the weighting domains.
 
 For GH #2619, =cluster_features= reads =region= and =county_code=
-from =Household/sect1_public.dta= as =Region= and =County=. Table 5
+from =Household/sect1_public.dta= as =Region= and =District=. The second
+was called =County= until GH #2842 (ruling 2026-12-31), and
+=market='County'= still works with a deprecation warning. The file also
+has =district_code=, Liberia's own district, one level below the county.
+It is not served, so =District= here always means the county. Table 5
 does not identify =region= with =reg_cluster= or establish =Region=
-as a parent of =County=. Both fields describe only eligible sampled
+as a parent of the county. In the 250 sampled areas each of the 15
+counties occurs in one region only. Both fields describe only eligible sampled
 areas. With the GH #2623 correction, =sample= and =cluster_features=
 use the full released =ea_unique= for =v= across 2,986 households in
 250 enumeration areas. Eighteen of the 32 local =ea_code= values
@@ -342,7 +347,7 @@ propagated; no action taken.
 the =cluster_features= index use this code with the same =format_id=
 conversion. Each of the 250 EAs contains 10–13 households. Region,
 county and locality agree within every EA. The five Region labels and
-15 County labels describe the cover geography. =reg_cluster= gives
+15 county labels describe the cover geography. =reg_cluster= gives
 the three weighting domains discussed above.
 
 Eighteen of the 32 local =ea_code= values formerly used for =v= combine EAs.
@@ -350,14 +355,14 @@ Sixteen values span regions and 17 span counties. Nine full EAs even
 contain more than one local code, so adjoining county, district and
 clan to the local code would split some EAs. The earlier projection
 assigned a Region market different from the cover to 1,991 households
-and a County market different from the cover to 2,481. These counts
+and a county market different from the cover to 2,481. These counts
 overlap.
 
 Every household's =v= changed. To update an older NHFS household
 extract, keep the old =v= under a separate name and join to the new
 =sample= by =(i,t)=. Join the resulting =(t,v)= to the new
 =cluster_features=. Both joins are many-to-one. Rebuild Region and
-County market summaries from the household rows. An old cluster-only
+county market summaries from the household rows. An old cluster-only
 aggregate cannot be split using the old =v= alone.
 
 The dictionary of =Community/comm_sect1_public.dta= describes

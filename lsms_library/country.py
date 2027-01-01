@@ -2602,14 +2602,20 @@ class Wave:
             parts.append("parent_cmap=" + (cached_file_hash(fallback) or "none"))
             parts += _categorical_dir_hash_parts("parent_cmap", parent)
 
-        # Three EHCVM sample hooks read panel_ids before caching. The
-        # committed map is in binp below. A private JSON takes precedence
-        # (GH #1468) and must invalidate both tiers on change or removal.
+        # Sample hooks that use the crosswalk before caching need the
+        # selected private inputs too. Installed JSON is in binp below.
         if table == "sample" and self.year == "2021-22":
-            from .ehcvm import _panel_proxy_maps
-            override = _panel_proxy_maps(self.country.name).get("panel_ids")
-            if override is not None and override.parent != cdir:
-                parts.append("private-panel-ids=" + (cached_file_hash(override) or "none"))
+            if self.country.name == "Benin":
+                # #1738 verifies *both* maps before setting the proxy and
+                # stamping inferred links. Mark the bundled choice too,
+                # retiring old waves built under a now-removed override.
+                parts.extend(self.country._panel_json_hash_parts())
+            else:
+                # The other three proxy hooks only consult membership.
+                from .ehcvm import _panel_proxy_maps
+                override = _panel_proxy_maps(self.country.name).get("panel_ids")
+                if override is not None and override.parent != cdir:
+                    parts.append("private-panel-ids=" + (cached_file_hash(override) or "none"))
 
         data_info = _parse_data_info_cached(wave_dir / "data_info.yml", di_hash)
         block = data_info.get(table) if isinstance(data_info, dict) else None
@@ -5395,7 +5401,12 @@ class Country:
         ``cluster_features`` labels two ways raises ``MergeError`` only when
         a row of *df* carries it.  A frame with neither an ``i`` nor a ``v``
         index level raises ``ValueError``.
+
+        A name in ``_RENAMED_MARKETS`` (Azerbaijan's ``'Rayon'``, GH #2842)
+        is read as the column's present name, with a ``DeprecationWarning``.
         """
+        asked = column  # what the caller typed; messages say market=<this>
+        column = _current_market_name(self, column)
         idx_names = list(df.index.names)
         flat = df.reset_index()
 
@@ -5406,7 +5417,7 @@ class Country:
                 }
                 if not _MARKET_FALLBACK_DEFERRED.get():
                     warnings.warn(
-                        f"{self.name}: market={column!r} has no geography; "
+                        f"{self.name}: market={asked!r} has no geography; "
                         "the whole survey is one market. See df.attrs['market_fallback'].",
                         MarketFallbackWarning, stacklevel=3,
                     )
@@ -5492,7 +5503,7 @@ class Country:
                     if len(clash):
                         # Core does not choose between them.
                         raise pd.errors.MergeError(
-                            f"{self.name}: market={column!r}: cluster_features "
+                            f"{self.name}: market={asked!r}: cluster_features "
                             f"labels {clash[['_t_key', key]].drop_duplicates().shape[0]} "
                             f"(t, v) key(s) of this {table or 'table'} two or more "
                             f"ways once cluster ids are matched "
@@ -5507,7 +5518,7 @@ class Country:
                                   index=flat.index, dtype=object)
             unlabelled = flat['m'].isna()
             if unlabelled.any():
-                self._report_unlabelled_markets(flat, unlabelled, column=column,
+                self._report_unlabelled_markets(flat, unlabelled, column=column, asked=asked,
                                                 table=table, cluster_grain=True)
             new_idx = []
             for n in idx_names:
@@ -5523,7 +5534,7 @@ class Country:
             # (above).  This used to surface as a bare KeyError: 'i' from the
             # merge when sample() carried the column (GH #1909 review).
             raise ValueError(
-                f"{self.name}: market={column!r} needs a household (i) or "
+                f"{self.name}: market={asked!r} needs a household (i) or "
                 f"cluster (v) index level to attach m to; "
                 f"{table or 'this table'} has neither (index: {idx_names}).")
 
@@ -5534,7 +5545,7 @@ class Country:
         residence = self.name == 'Tanzania' and column in _TANZANIA_RESIDENCE_MARKETS
         if residence:
             if 'i' not in idx_names or 't' not in idx_names:
-                raise ValueError(f"Tanzania: market={column!r} needs i and t index levels.")
+                raise ValueError(f"Tanzania: market={asked!r} needs i and t index levels.")
             flat['m'] = _tanzania_residence_market(self, flat, column, table)
         elif 'sample' in self.data_scheme:
             try:
@@ -5548,7 +5559,7 @@ class Country:
                 # not the household.  Anything else is sample's own refusal or
                 # bug and is not caught (GH #1546).
                 warnings.warn(
-                    f"{self.name}: market={column!r} is attempting to label households from "
+                    f"{self.name}: market={asked!r} is attempting to label households from "
                     f"cluster_features, because sample() could not read a source "
                     f"({type(exc).__name__}: {exc}).",
                     SampleUnavailableWarning, stacklevel=2)
@@ -5619,7 +5630,7 @@ class Country:
         # every market= call; see _report_unlabelled_markets.
         unlabelled = flat['m'].isna()
         if unlabelled.any():
-            self._report_unlabelled_markets(flat, unlabelled, column=column,
+            self._report_unlabelled_markets(flat, unlabelled, column=column, asked=asked,
                                             table=table)
 
         # Household frame: drop the cluster index (v); m supersedes it and i
@@ -5648,6 +5659,7 @@ class Country:
     def _report_unlabelled_markets(self, flat: pd.DataFrame,
                                    unlabelled: pd.Series, *, column: str,
                                    table: str | None,
+                                   asked: str | None = None,
                                    cluster_grain: bool = False) -> None:
         """Report the rows ``_add_market_index`` kept with ``m`` NA.
 
@@ -5664,7 +5676,11 @@ class Country:
         ``cluster_grain`` (GH #1909): the frame is keyed by ``v`` with no
         ``i`` and was labelled from ``cluster_features`` alone, so the message
         names that source and that fix only, and no household count is taken.
+
+        ``asked`` is the ``market=`` the caller typed, where it differs from
+        *column* (``_RENAMED_MARKETS``).
         """
+        asked = asked or column
         t = flat.loc[unlabelled, 't'].astype(str)
         rows_by_wave = {str(w): int(n) for w, n in t.value_counts().sort_index().items()}
         hh_by_wave = None
@@ -5692,7 +5708,7 @@ class Country:
             for w in rows_by_wave)
         if cluster_grain:
             msg = (
-                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{self.name}/{tname}(market={asked!r}): {n_rows:,} of "
                 f"{len(flat):,} row(s) have no {column!r} label in "
                 f"cluster_features() for their (t, v) -- {per_wave}. This "
                 f"table's unit is the cluster, so it is labelled from "
@@ -5709,7 +5725,7 @@ class Country:
         elif self.name == 'Tanzania' and column in _TANZANIA_RESIDENCE_MARKETS:
             names = "both region and district" if column == 'ResidenceDistrict' else "region"
             msg = (
-                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{self.name}/{tname}(market={asked!r}): {n_rows:,} of "
                 f"{len(flat):,} row(s) have no {column!r} market for their "
                 f"(i, t) -- {per_wave}. They are KEPT with m=NA. "
                 "Only 2008-09 uses the sampled cluster. Later rounds require "
@@ -5722,7 +5738,7 @@ class Country:
             )
         else:
             msg = (
-                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{self.name}/{tname}(market={asked!r}): {n_rows:,} of "
                 f"{len(flat):,} row(s) have no {column!r} label in sample() or in "
                 f"cluster_features() for their (t, v) -- {per_wave}. They are KEPT "
                 f"with m=NA. Any groupby on "
@@ -5739,13 +5755,7 @@ class Country:
             # handlers re-raise a subclass (_GENERIC_BUILD_FAILURES, GH #1532),
             # and all three _add_market_index call sites sit outside them.
             raise NullIndexKeyError(msg)
-        # Point the warning at the first frame outside lsms_library (the
-        # user's Country/Feature call), not at the generated method.
-        level, frame = 1, sys._getframe(0)
-        pkg = os.path.dirname(os.path.abspath(__file__)) + os.sep
-        while frame is not None and frame.f_code.co_filename.startswith(pkg):
-            frame, level = frame.f_back, level + 1
-        warnings.warn(msg, NullIndexKeyWarning, stacklevel=level)
+        _warn_caller(msg, NullIndexKeyWarning)
 
     def _location_lookup(self) -> pd.DataFrame:
         """
@@ -7146,15 +7156,10 @@ class Country:
                 "cmake=" + (cached_file_hash(cdir / "Makefile") or "none"),
             ]
             # Isolated Make builders can use membership and renames,
-            # even when they aggregate away the household index. A raw
-            # wave does not acquire this country dependency (#2748).
+            # even when they aggregate away the household index (#2748).
+            # Wave keys separately track what their own producers use.
             if method_name not in JSON_CACHE_METHODS and "panel_ids" in self.data_scheme:
-                for name in sorted(JSON_CACHE_METHODS):
-                    chosen = self._panel_json_source(name)
-                    # Installed inputs are already hashed by cbinp. Mark
-                    # that choice too so removing an override invalidates.
-                    key = "bundled" if chosen.parent == cdir else cached_file_hash(chosen)
-                    country_parts.append(f"{name}=" + (key or "unreadable"))
+                country_parts.extend(self._panel_json_hash_parts())
             # The prepared-Wave collectors choose which physical evidence
             # becomes the Country footer. A later warm read can validate the
             # report fields, but cannot reconstruct that original path.
@@ -12082,6 +12087,15 @@ class Country:
         path = data_root(self.name) / "_" / f"{name}.json"
         return path if path.exists() else self.file_path / "_" / path.name
 
+    def _panel_json_hash_parts(self) -> list[str]:
+        """Record the selected maps. The build-input scans hash bundled files."""
+        parts = []
+        for name in sorted(JSON_CACHE_METHODS):
+            chosen = self._panel_json_source(name)
+            key = "bundled" if chosen.parent == self.file_path / "_" else cached_file_hash(chosen)
+            parts.append(f"{name}=" + (key or "unreadable"))
+        return parts
+
     def _panel_source_keys(self) -> tuple[str | None, str | None]:
         return tuple(cached_file_hash(self._panel_json_source(name))
                      for name in ("panel_ids", "updated_ids"))
@@ -14716,6 +14730,40 @@ def merge_label_pass_through_reports(sources) -> dict:
 
 
 _TANZANIA_RESIDENCE_MARKETS = ('ResidenceRegion', 'ResidenceDistrict')
+
+#: ``cluster_features`` columns that became ``District`` (GH #2842, ruling
+#: 2026-12-31).  ``market=`` still accepts the old name, for its own country
+#: only: elsewhere the name was never a column and still raises ``KeyError``.
+_RENAMED_MARKETS = {
+    ('Azerbaijan', 'Rayon'): 'District',
+    ('EthiopiaRHS', 'Woreda'): 'District',
+    ('Liberia', 'County'): 'District',
+}
+#: The old names last one minor release: they ship deprecated in 0.22 (0.21.0 is
+#: the latest release) and go in this one.  tests/test_gh2842_district.py fails then.
+_RENAMED_MARKETS_REMOVED_IN = '0.23.0'
+
+
+def _warn_caller(message: str, category: type[Warning]) -> None:
+    """Warn at the first frame outside lsms_library: the user's Country or
+    Feature call, not the generated method."""
+    level, frame = 1, sys._getframe(0)
+    pkg = os.path.dirname(os.path.abspath(__file__)) + os.sep
+    while frame is not None and frame.f_code.co_filename.startswith(pkg):
+        frame, level = frame.f_back, level + 1
+    warnings.warn(message, category, stacklevel=level)
+
+
+def _current_market_name(country: Country, column: str) -> str:
+    """*column*, or the name that replaced it (with a ``DeprecationWarning``)."""
+    new = _RENAMED_MARKETS.get((getattr(country, 'name', None), column))
+    if new is None:
+        return column
+    _warn_caller(
+        f"{country.name}: market={column!r} is deprecated and will be removed in "
+        f"{_RENAMED_MARKETS_REMOVED_IN}. {column} is now cluster_features.{new}. "
+        f"Use market={new!r}.", DeprecationWarning)
+    return new
 
 
 def _tanzania_residence_market(country: Country, flat: pd.DataFrame, column: str,

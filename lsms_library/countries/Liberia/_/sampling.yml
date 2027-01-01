@@ -33,11 +33,6 @@ Sampling:
             2018-19/_/data_info.yml, cluster_features. Compare the region
             binding with BID section 2.6 and Table 5 in _/CONTENTS.org.
         District:
-          coverage: absent
-          source_type: derived-from-data
-          confidence: high
-          locator: 2018-19/_/data_info.yml serves County separately and maps no District.
-        County:
           coverage: complete
           level: county
           meaning: >-

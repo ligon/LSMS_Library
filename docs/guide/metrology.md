@@ -371,7 +371,8 @@ household being scored, including any flagged reports.
 
 For example, with access to the Ethiopian Rural Household Survey, run
 this from the checkout. The example helper selects maize purchases and
-joins the region and woreda of each village from `cluster_features`.
+joins the region and district (woreda) of each village from
+`cluster_features`.
 
 ```python
 import lsms_library as ll
@@ -380,10 +381,10 @@ from bench.research.metrology_panel import purchases
 food = purchases()
 hcd = ll.Metrology.hierarchical_capeau_dercon(
     food, country="EthiopiaRHS", currency="ETB", unit="kg", market="v",
-    hierarchy=["Region", "Woreda"],
+    hierarchy=["Region", "District"],
     penalties=[
         (None, None),                       # one stable size per unit
-        ((0.5, 0.5, None), None),           # stable through woreda
+        ((0.5, 0.5, None), None),           # stable through district
         ((0.5, 1, 2), (1, 2, 4, 8)),        # village effects and time variation
     ],
     criterion="metric_prices", loss="medae", folds=5,

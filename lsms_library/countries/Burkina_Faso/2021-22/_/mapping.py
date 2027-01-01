@@ -735,8 +735,12 @@ def _crop_row_observations(n_rows, source_path, *, script_path):
 def _code_labels(labelled, codes, field):
     """``{code: label or None}`` of one variable, from its labelled and numeric reads.
     A code the file leaves bare (the labelled read returns the number) maps to None.
-    Refuses a code read with two different labels."""
+    Refuses a code read with two different labels, and a code that is not a whole number,
+    which `int` would fold onto another code (GH #1976)."""
     num = pd.to_numeric(codes, errors='coerce')
+    broken = sorted(num[num.notna() & num.mod(1).ne(0)].unique())
+    if broken:
+        raise ValueError(f'{field}: codes that are not whole numbers: {broken}')
     text = labelled.astype('string').str.strip()
     out = {}
     for code, label in zip(num, text):
@@ -833,18 +837,28 @@ def _crop_label_table(harvest_labels, record_labels, food_map):
     return table
 
 
+#: The one label on which the five unit fields differ: s16d's word for unit 3.
+_UNIT_LABEL_ALIASES = {'Yorouba': 'Plat Yoruba'}
+
+
 def _unit_code_table(pairs):
     """``{code: label}`` for the UML codes of the 2021-22 crop unit fields, read as one list:
     the harvest field's label first (``pairs`` is ordered), else the first other field
     that labels the code, else the qualified identity ``UML=<code>``.  Each field has its
     own value-label set; all five label codes 1-7 alike but for spelling (3: 'Plat
     Yoruba' in s16c, 'Yorouba' in s16d) and none labels a code above 7, so that a bare
-    code means one unit in every field is ASSUMED, not shown (measured 2026-11-13)."""
+    code means one unit in every field is ASSUMED, not shown (measured 2026-11-13).  Two
+    fields labelling a code differently are refused, because the table would keep the
+    first label and serve the other field's answers in the wrong unit (GH #1976)."""
     table = {}
     for labels in pairs:
         for code, label in labels.items():
-            if label is not None and code not in table:
-                table[code] = label
+            if label is None:
+                continue
+            first = table.setdefault(code, label)
+            if len({_UNIT_LABEL_ALIASES.get(x, x) for x in (first, label)}) > 1:
+                raise ValueError(f'crop unit code {code}: the fields label it both '
+                                 f'{first!r} and {label!r}')
     for labels in pairs:
         for code in labels:
             table.setdefault(code, _qualified('UML', code))
@@ -1106,6 +1120,25 @@ def inputs_harvest_from_dispositions(wave):
     out = _place_crop_records(harvest, records[totals['Quantity'].notna()])
     raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
     return out[['t', 'i', 'plot_id', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+def harvest_container_inputs(container_units):
+    """GH #1976. Reuse the recorded-kg mask and the builder's disposition placement."""
+    from lsms_library.ehcvm import DISPOSITIONS
+    harvest, c, records, d, unit_table = _raw_crop_frames()
+    fields = ['i', 'plot_id', 'crop']
+    line = harvest[fields].join(
+        c[['s16cq02', 's16cq03', 's16cq04', 's16cq11', 's16cq16a', 's16cq16b', 's16cq16c']])
+    line['containers'] = c['s16cq16a']
+    line['container_unit'] = c['s16cq16b'].map(container_units)
+    missing = derive_survey_kg_estimate(c['s16cq16c'], c['s16cq16a']).isna()
+
+    totals = _crop_disposition_totals(harvest, records, d, unit_table)
+    raw = ['s16dq01', 's16dq12'] + [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
+    placed = _place_crop_records(harvest, records)[fields].join(d[raw])
+    placed['containers'] = totals['Quantity']
+    placed['container_unit'] = totals['u']
+    return pd.concat([line.loc[missing], placed], ignore_index=True)
 
 
 def plate_inputs(plate_unit):

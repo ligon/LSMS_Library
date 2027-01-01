@@ -7068,7 +7068,30 @@ SURVEY_KG_OFF_LABEL_ATTR = 'survey_kg_off_label'
 KG_USED_OFF_LABEL_ATTR = 'kg_used_off_label'
 #: ``kg_price_implied`` (GH #1559) is present only under ``price_implied=True``.
 _KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LABEL_ATTR,
-                        KG_USED_OFF_LABEL_ATTR, KG_CATCH_ALL_ATTR, 'kg_price_implied')
+                        KG_USED_OFF_LABEL_ATTR, KG_CATCH_ALL_ATTR, 'kg_price_implied',
+                        'kg_factor_withheld')
+
+#: GH #2767 (ruling @ligon 2026-12-31): registered ``Derivation`` keys of rows whose
+#: recorded quantity is kept but has no kilograms.  A blank ``Quantity_kg`` cannot say
+#: this, because such a row falls through to the mass its unit's label states.
+KG_WITHHELD_KEYS = frozenset({'Benin::crop_production::impossible-harvest-kg-withheld'})
+SOLD_KG_WITHHELD_KEYS = frozenset({'Benin::crop_production::impossible-sale-kg-withheld'})
+#: Rows whose sold NUMBER is kilograms, whatever ``Unit_sold`` says (same ruling).
+SOLD_NUMBER_IS_KG_KEYS = frozenset({'Benin::crop_production::number-read-as-kg'})
+#: ``attrs`` key counting the harvests :data:`KG_WITHHELD_KEYS` withholds; absent at 0.
+KG_FACTOR_WITHHELD_ATTR = 'kg_factor_withheld'
+
+
+def _rows_keyed(df, keys):
+    """Boolean array: rows whose ``Derivation`` holds one of *keys*, matched whole."""
+    if 'Derivation' not in df:
+        return np.zeros(len(df), dtype=bool)
+    from .derivations import MULTI_SEP
+
+    names = df['Derivation']
+    marked = [name for name in names.unique() if isinstance(name, str)
+              and not keys.isdisjoint(name.split(MULTI_SEP))]
+    return names.isin(marked).to_numpy(dtype=bool)
 
 #: REPORT ONLY (ruling @ligon 2026-11-05, GH #1436).  A ``Quantity_kg`` whose implied factor
 #: falls outside this multiple of what the unit's own label says it weighs is NAMED, in
@@ -7433,6 +7456,11 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
 
     Layers, in precedence order (``KgFactorSource`` records which one served
     each row)
+
+    A harvest whose ``Derivation`` holds one of :data:`KG_WITHHELD_KEYS` is impossible
+    as recorded (GH #2767, Benin): every layer below is refused it, it reads ``none``,
+    and ``attrs['kg_factor_withheld']`` counts such rows, by wave.  The key is read off
+    the column, so a frame stripped of ``Derivation`` gets the unit label's mass back.
 
     ``survey_kg``
         The line's finite, positive ``Quantity_kg`` takes precedence even
@@ -7959,6 +7987,12 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
                                    np.where(inf_ok, 'inferred', 'none')))))
     source = np.where(from_survey, 'survey_kg', source)
 
+    # GH #2767: a registered key says this harvest is impossible as recorded.
+    # No layer may serve it, the opt-in price rung included.
+    kg_withheld = _rows_keyed(df, KG_WITHHELD_KEYS)
+    resolved = np.where(kg_withheld, np.nan, resolved)
+    source = np.where(kg_withheld, 'none', source)
+
     # GH #1559 (ruling @ligon 2026-12-21): the opt-in, last-resort rung.  Off,
     # nothing below runs and the frame is the one it always was.
     if not isinstance(price_implied, bool):
@@ -7983,7 +8017,7 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         # granary (Q1559-1, building the 2026-12-13 unit-class ceiling for
         # this rung only; the harvest side keeps its flat 250 kg); on a cart,
         # an offer above PRICE_IMPLIED_CART_MAX_KG (ruling 2026-12-21).
-        open_rows = source == 'none'
+        open_rows = (source == 'none') & ~kg_withheld
         refused_evidence = rejected | shipped_rejected
         has_offer = ~np.isnan(offered)
         catch_all_unit = catch_all_rows
@@ -8103,6 +8137,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         'shipped': _refused_record(df, shipped_reason),
         'max': KG_FACTOR_MAX,
     }
+    if kg_withheld.any():
+        out.attrs[KG_FACTOR_WITHHELD_ATTR] = {
+            'rows': int(kg_withheld.sum()),
+            'by_wave': _survey_kg_rows_by_wave(df, kg_withheld)}
     # A row with no unit recorded is excluded from the audit as well: there
     # is nothing for its reported factor to be compared against, since no
     # per-unit factor -- inferred or median -- can exist for a non-unit.
@@ -8204,7 +8242,8 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         has no known kg factor contribute NOTHING to the sum — ``Harvest_kg``
         reflects only the convertible quantity, and a plot-crop with no
         convertible rows is absent from the result.  When True, those rows
-        are carried at their native ``Quantity`` (a deliberate over-count
+        are carried at their native ``Quantity``, a withheld harvest's
+        (GH #2767) included (a deliberate over-count
         used only for sensitivity analysis); the default False is the
         parity-faithful choice.  ``attrs['unknown_plot_excluded']['kg']`` follows
         the column, so under True it holds native quantities too (Uganda 380 rows
@@ -8362,8 +8401,9 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
     res.attrs[SURVEY_KG_OFF_LABEL_ATTR] = factors.attrs[SURVEY_KG_OFF_LABEL_ATTR]
     res.attrs[KG_USED_OFF_LABEL_ATTR] = factors.attrs[KG_USED_OFF_LABEL_ATTR]
     res.attrs[KG_CATCH_ALL_ATTR] = factors.attrs[KG_CATCH_ALL_ATTR]
-    if KG_PRICE_IMPLIED_ATTR in factors.attrs:
-        res.attrs[KG_PRICE_IMPLIED_ATTR] = factors.attrs[KG_PRICE_IMPLIED_ATTR]
+    for name in (KG_PRICE_IMPLIED_ATTR, KG_FACTOR_WITHHELD_ATTR):
+        if name in factors.attrs:
+            res.attrs[name] = factors.attrs[name]
     if 'derivations' in crop_production.attrs:
         res.attrs['derivations'] = crop_production.attrs['derivations']
     res.attrs['unknown_plot_excluded'] = {
@@ -10862,11 +10902,11 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     a single country, reindex its household result on
     ``sample.reorder_levels(['t', 'i']).index``.
 
-    In Malawi, ``Sale_gate="no"`` with ``Sale_coverage="blank"`` identifies
-    a supplied zero when every line explicitly answered No and both
-    amounts were blank. That zero counts too. Restoring missing receipts
-    in GH #2775 removes some former zero totals at both grains without
-    changing the sum of recorded receipts.
+    In Malawi, a crop the household said it did not sell counts as zero
+    (``Sale_gate="no"`` with ``Sale_coverage="blank"``, GH #2775), so a
+    household that sold no crop is listed at zero and lowers the mean. Such
+    a zero covers the rainy season and tree crops only. Dry-season sales
+    are not served, so it does not mean the household sold no crops.
     """
     df = _country_index_for_transform(crop_production, 'crop_production')
     if value_col not in df.columns:
@@ -12171,6 +12211,8 @@ def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None, detail=False):
         reported, rejected = _screen_reported_factors(work, offered)
         if detail:
             refused, refused_reason = _refused_factors(work, offered)
+    # GH #2767: on these rows the sold number is itself kilograms.
+    reported = np.where(_rows_keyed(df, SOLD_NUMBER_IS_KG_KEYS), 1.0, reported)
     supplied = ~np.isnan(reported)
 
     work['u'] = harvest
@@ -12184,6 +12226,9 @@ def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None, detail=False):
     inferred = _kg_factor_series_with_declared(
         work, volume_as_mass=volume_as_mass, unit_kg=unit_kg).to_numpy()
     factor = np.where(supplied, reported, inferred)
+    withheld = _rows_keyed(df, SOLD_KG_WITHHELD_KEYS)
+    supplied &= ~withheld
+    factor = np.where(withheld, np.nan, factor)
     resolved = np.isfinite(factor) & (factor > 0)
     fallback = absent & ~supplied
     counts = {
@@ -12199,6 +12244,8 @@ def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None, detail=False):
         'supplied_factor_invalid': int(invalid.sum()),
         'supplied_factor_rejected': int(rejected.sum()),
     }
+    if withheld.any():
+        counts['withheld'] = int(withheld.sum())
     series = pd.Series(factor, index=df.index, dtype='float64')
     if not detail:
         return series, counts
@@ -12233,6 +12280,9 @@ def sold_kg_factors(crop_production, *, volume_as_mass=True, unit_kg=None):
     (``mode='units'``): a supplied ``KgFactor_sold``, screened against the
     sale's own ``Unit_sold`` by the reported-factor rules; else the sold
     unit's factor; else, where ``Unit_sold`` is missing, the harvest ``u``'s.
+    Two registered keys come first (GH #2767, Benin): a sold number that is itself
+    kilograms (:data:`SOLD_NUMBER_IS_KG_KEYS`) has a supplied factor of 1, and an
+    impossible sale (:data:`SOLD_KG_WITHHELD_KEYS`) has none.
     A diagnostic: nothing it returns changes what the valuation serves.
 
     Returns a frame on *crop_production*'s index:
@@ -12540,6 +12590,8 @@ def median_price_valuation(item_df, geo_levels, *,
         ``supplied_factor_invalid`` counts non-NA supplied factors rejected by
         finite-positive validation; ``supplied_factor_rejected`` counts valid
         numbers rejected by the existing reported-factor plausibility screen.
+        ``withheld``, present only where it is not 0, counts the ``unresolved`` rows
+        whose sale a registered key says is impossible (GH #2767).
         In ``mode='explicit'`` only ``rows`` is reported: unit conversion and
         its diagnostics are bypassed. No counts imply sale-price eligibility.
 

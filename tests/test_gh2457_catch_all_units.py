@@ -539,7 +539,10 @@ def test_the_served_table_averages_no_catch_all(country, table):
         assert not unclassified(country, set(df['Unit_sold'].dropna().astype(str)))
         if (country, table) == ('Senegal', 'crop_production'):
             generic = df.Unit_sold.eq('Autre (à préciser)').fillna(False)
-            assert generic.sum() == 414
+            # #2747 excludes three records with both sale amount and value coded.
+            assert generic.groupby(level='t').sum().to_dict() == {
+                '2018-19': 414, '2021-22': 105,
+            }
             sold = quiet(T.sold_kg_factors, df)
             assert sold.loc[generic, 'KgFactorSoldSource'].eq('none').all()
 

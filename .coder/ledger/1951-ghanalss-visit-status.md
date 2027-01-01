@@ -19,6 +19,7 @@ maintainer. This is the GhanaLSS diagnostic split from #1148.
 | `GhanaLSS/_/recall.yml` and `_/CONTENTS.org`, repeated visits and interview-date sections | Evidence grades, recall caveats and calendar grain. See `test_ghanalss_visit_alignment.py` and `test_ghanalss_interview_date.py`. |
 | `GhanaLSS/_/visit_dates.py:24-199`, `inputs_glss4`, `inputs_glss5` | Every original source row, parsed date, assigned contact and reason. See `test_ghanalss_visit_inference.py` and `test_ghanalss_visit_derivations.py`. |
 | `GhanaLSS/*/_/food_acquired.py` and wave `categorical_mapping.org`, `harmonize_food` | Reuse item lookup, question alignment and screen definitions. See `test_ghanalss_visit_alignment.py`, `test_ghanalss_12b.py` and `test_gh1008_ghanalss_null_keys.py`. |
+| GLSS6 `2012-13/_/food_acquired.py` (#2793) and its `harmonize_food` table | Numeric `foodcd` and Stata screener labels, with validation before selection. Compare the GLSS6 controls in `test_gh2793_ghanalss_glss6_codes.py`. |
 | `lsms_library/local_tools.py`, `data_access.py`, `paths.py` | Use `get_dataframe`, `get_data_file` for DCT text, `df_from_orgfile`, `format_id`, `countries_root`. See STANDING §§2/4. |
 | `lsms_library/_ghanalss_visit_status_audit.py` | Private diagnostic only. Extend its tests in `tests/test_gh1951_ghanalss_visit_status.py`. |
 
@@ -39,6 +40,14 @@ maintainer. This is the GhanaLSS diagnostic split from #1148.
   seven contacts. GLSS7 gives only household completion and an intake
   date in the inspected cover. Keep its physical 9B quantity separate
   from money. Earlier monetary purchases have no physical 9B quantity.
+- GLSS6 Section 8H follows `_/CONTENTS.org` Trap 8 and the #2793 correction.
+  The old audit selected on decoded item text. Source spellings differ
+  from `Label_8h` even where the numeric `Code_8h` is unambiguous. Use
+  `get_dataframe` with numeric answers and the same file's Stata
+  value-label dictionary for the exact `s8hq1` affirmative screen.
+  Screeners occupy Q1 and Q2. The quantities in Q3–Q8 belong to visits
+  2–7. Pooling farmgate prices and deriving value remain outside the
+  source comparison.
 - GLSS3 has seven nominal rural asks (unaided) and ten urban asks
   (diary-assisted). The note's “q8..q10 urban-only” is too strong as a
   statement about raw slots by `POV_GH.loc2`. Compare late measurements
@@ -64,7 +73,10 @@ the union of cover and source households, including records without positive
 answers. Distinguish missing pages, missing slots, blank and unknown results,
 agreeing and conflicting duplicates, unexpected slots and unresolved links.
 Never keep the first duplicate. Keep all keyed work internal. Release only
-coarse aggregate evidence and synthetic examples.
+coarse aggregate evidence and synthetic examples. In GLSS6, ignore
+configuration rows without an 8H code. Require unique integral keys with
+nonempty preferred labels. Reject unresolved affirmative codes. Do not round a fractional source code onto a valid key.
+Missing codes on excluded lines stay in the raw inventory.
 
 ## §5 Reuse decision
 
@@ -76,6 +88,9 @@ raw bucket and the item/screener selection separately, before unit, price,
 derivation and grouping rules. These are source diagnostics. They cannot
 claim parity with served tables. Distinguish no record, all blank, explicit
 zero, negative, invalid, large marker and finite positive evidence.
+Use the same GLSS6 numeric keys as #2793. Keep the diagnostic's own
+selection mask because the serving decoder takes only screened rows,
+while the raw comparison also needs excluded rows and their lookup status.
 
 ## §6 Remaining decisions
 

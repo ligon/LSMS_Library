@@ -13,7 +13,7 @@ from lsms_library.ehcvm import derive_unknown_manure_total, stamp_unknown_manure
 from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from lsms_library.local_tools import get_dataframe, get_categorical_mapping, to_parquet
 from senegal import i
-from s16b_2021 import s16b_plot_inputs
+from s16b_2021 import derive_sac_gros, s16b_plot_inputs
 
 
 def build():
@@ -23,9 +23,9 @@ def build():
         tablename=name, idxvars='Original Label',
         **{'Preferred Label': 'Preferred Label'})
         for name in ('harmonize_input', 'harmonize_seed_crop', 'u')}
-    raw = get_dataframe('../Data/s16b_me_sen2021.dta', convert_categoricals=False)
+    original = get_dataframe('../Data/s16b_me_sen2021.dta', convert_categoricals=False)
     # GH #2214. Check the reviewed source lines before mapping units.
-    raw, reviewed = correct_s16b(raw, country='Senegal', wave='2021-22')
+    raw, reviewed = correct_s16b(original, country='Senegal', wave='2021-22')
     frame = s16b_plot_inputs(raw, household_id=i,
                             input_map=maps['harmonize_input'],
                             seed_crop_map=maps['harmonize_seed_crop'], unit_map=maps['u'])
@@ -42,6 +42,7 @@ def build():
         labels = frame[column].dropna().unique()
         served = dict(zip(labels, served_unit_labels('Senegal', labels)))
         frame[column] = frame[column].replace(served)
+    frame = derive_sac_gros(frame, original, s16a)
     to_parquet(frame, 'plot_inputs.parquet')
 
 

@@ -445,6 +445,16 @@ table calls and `derivation_inputs()` check both files on a reused
 `Country`. Reading a map property alone can still return the last map
 loaded by that object. Use a fresh `Country` to inspect edits directly.
 
+Benin is stricter. Its 2021-22 `sample` accepts only a private pair whose
+links all join households with the same number in both waves. One file
+alone, a link to a different number or a map with no links raises
+`ValueError`, which also stops `household_roster` and the other tables
+that need `sample`. The message names the files it read. Remove the
+private files to return to the installed links. A private link for a
+household the survey calls `Non panel` is labelled as an inferred link
+without checking its members. `derivation_inputs()` refuses it if they
+do not match.
+
 A country cache can already contain the renamed household IDs. Producers
 can also use panel membership before aggregating across households.
 Changing or removing either private JSON file therefore invalidates the

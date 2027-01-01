@@ -190,4 +190,6 @@ assert dups.empty, (
     "(t, i, input, crop, u); distinct reported input identities collide"
 )
 df = stamp_s16b(df, reviewed, country='CotedIvoire', wave='2018-19')
+# GH #2782: this file lists applied inputs only, so the 24-line check of 2021-22 cannot be made.
+df['Input_code_compromised'] = pd.array([pd.NA] * len(df), dtype='boolean')
 to_parquet(df, 'plot_inputs.parquet')

@@ -335,7 +335,13 @@ class TestFirstRoundSaleUnit:
     """Q2210-11. A second answer on the same crop report as the harvest."""
 
     def test_benin_reads_each_code_from_its_own_list(self):
-        decode = _helpers("Benin", "_sale_units")["_sale_units"]
+        # In mapping.py since GH #2767, where derivation_inputs can read it too.
+        path = countries_root() / "Benin" / "2018-19" / "_" / "mapping.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        tree.body = [n for n in tree.body if getattr(n, "name", None) == "sale_units"]
+        namespace = {}
+        exec(compile(tree, str(path), "exec"), namespace)
+        decode = namespace["sale_units"]
         labels = {"s16cq16b": {19: "Kg", 33: "Sac (100 Kg)", 44: "Autres"},
                   "s16cq12b": {44: "Autres", 100: "Kg", 135: "Sac (100 Kg)"}}
         out = decode(pd.Series([33, 100, 19, 135, 44, None]), labels)

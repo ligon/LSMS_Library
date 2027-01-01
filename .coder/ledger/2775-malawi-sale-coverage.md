@@ -215,3 +215,25 @@ G and the positive sales keep the #1724 Farm-level route.
   counts as a No (3 of 9). Losing the panel households' No answers fails
   `test_a_panel_households_no_is_served`, which needs no survey files. The #1190 source comparison lists the renamed
   helper.
+
+### A No on every harvest row, all waves (second ruling of 31 December 2026)
+
+`_serve_no_sales` runs in `assemble_crop_production` after the ladder, the
+other-unit rule, the Farm-level rows and the code-49 reset. It fills only rows
+without a report, so those steps and their tallies are unchanged.
+
+- Group the line counts of `_sale_pieces` by household, crop code and module.
+  All lines must be No and blank. The older `_group_sales` key includes the
+  unit and state, so it cannot see a Yes in another unit.
+- Join on `perennial` too. Sugar cane is code 39 in both modules.
+- No `Derivation` key, no unit. `Sale_gate = no` with `Sale_coverage = blank`
+  already discloses the inferred zeros, and two carriers must not mark one fact.
+- Rows with a No go from 9,005 to 131,062. The total equals the raw recount
+  in each wave (24,742 / 9,421 / 27,772 / 37,454 / 31,673).
+- The 2024-25 driver drops blank lines and Yes lines without amounts before
+  this step. A No beside such a line would pass there. It cannot happen in
+  the release: no household-crop repeats in I or Q (asserted by
+  `test_every_released_no_and_every_blank`).
+- `crop_expenditures`, `crop_disposition` and `crop_valuation` do not cover Malawi.
+- Not done: a household-season flag beside `gross_crop_revenue` for the
+  unserved dry season. It needs Modules M and O.

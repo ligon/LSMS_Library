@@ -1,5 +1,9 @@
 """GH #1697: Togo 2021-22 (EHCVM-2, WB 6279) is wired, under ids of its own.
 
+Since GH #2748 the 4,069 linked panel households (``ehcvm_ponderations.panel == 1``
+with a recurring 2018 key) are served under their bare 2018 id: the oracle's ``_i``
+applies the link's rule, read from the raw cover and weights files (``_linked``).
+
 The first class needs no microdata.  ``TestServed`` builds real tables and carries
 ``requires_s3``; its ORACLE reads the ``.dta`` files through ``get_dataframe``,
 imports nothing from ``Togo/_/`` or ``Togo/2021-22/_/``, spells the household id
@@ -7,6 +11,7 @@ itself and decodes values from the CODES in the file, with its own tables.
 """
 from __future__ import annotations
 
+import functools
 import warnings
 
 import numpy as np
@@ -18,16 +23,46 @@ from lsms_library.local_tools import get_dataframe
 from lsms_library.paths import countries_root
 
 WAVE = "2021-22"
+OLD = "2018"
 ROOT = countries_root() / "Togo" / WAVE / "Data"
+OLD_ROOT = countries_root() / "Togo" / OLD / "Data1"
 PREFIX = "E2_"
+KEYS = ["grappe", "menage"]
 
 
-def _raw(name, labels=False):
-    return get_dataframe(ROOT / name, convert_categoricals=labels)
+def _raw(name, labels=False, root=ROOT, *, columns=None):
+    return get_dataframe(root / name, convert_categoricals=labels, columns=columns)
+
+
+#: panel == 2 and linked by name: two or more members with the same exact birth date.
+SAME_PEOPLE = {
+    (24, 5), (32, 8), (44, 2), (50, 1), (55, 2), (55, 6), (91, 1), (95, 3),
+    (147, 6), (152, 5), (178, 8), (324, 1), (326, 2), (392, 6), (405, 10), (414, 2),
+    (415, 2), (416, 8), (435, 6), (446, 5), (470, 4), (477, 9), (501, 8), (539, 6),
+}
+#: Linked by their people to another 2018 number.
+RELINKED = {(48, 8): (48, 11), (76, 15): (76, 5), (377, 1): (377, 3), (470, 3): (470, 7)}
+
+
+@functools.lru_cache(maxsize=1)
+def _linked():
+    """{(grappe, menage) in 2021-22: the same in 2018} of the linked households (GH #2748),
+    read here from the raw files and not from the committed crosswalk: panel == 1 in
+    ehcvm_ponderations_tgo2021.dta and the same key on the 2018 cover, then the 29
+    corrections by name of 2026-12-31."""
+    weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["panel"])
+    old = _raw("s00_me_tgo2018.dta", root=OLD_ROOT, columns=KEYS)
+    old_keys = set(zip(old.grappe, old.menage))
+    flagged = {(int(g), int(m)) for g, m, p in zip(weights["grappe"], weights["menage"], weights["panel"])
+               if p == 1 and (g, m) in old_keys}
+    return {key: key for key in (flagged - {(470, 7)}) | SAME_PEOPLE} | RELINKED
 
 
 def _i(grappe, menage):
-    return f"{PREFIX}{int(grappe)}0{int(menage):02d}"
+    """The SERVED id: a linked household's 2018 id, else this wave's prefixed id."""
+    key = int(grappe), int(menage)
+    g, m = _linked().get(key, key)
+    return f"{'' if key in _linked() else PREFIX}{g}0{m:02d}"
 
 
 def _ids(frame):
@@ -41,9 +76,9 @@ def _served(table):
 
 
 #: The eight answers of s16cq16d, by code, written out here so a wrong table cannot
-#: agree with itself.  3, 4 and 5 are not in the ruled fold: GH #1436, memo in the PR.
-CONDITION = {1: "unshelled", 2: "shelled", 3: "other_condition", 4: "other_condition",
-             5: "other_condition", 6: "shelled", 7: "unshelled", 8: "shell_not_applicable"}
+#: agree with itself.  GH #1697 item 4 adds three bare forms to the GH #1436 fold.
+CONDITION = {1: "unshelled", 2: "shelled", 3: "tuber", 4: "pod", 5: "bunch",
+             6: "shelled", 7: "unshelled", 8: "shell_not_applicable"}
 CONDITION_LABEL = {1: "Epis", 2: "Grain", 3: "Tubercule", 4: "Gousse", 5: "Régime",
                    6: "Décortiqué", 7: "Non-décortiqué", 8: "Non concerné"}
 
@@ -96,7 +131,7 @@ class TestSaleRules:
     def test_records_drop_exact_repeats_and_refuse_a_conflict(self):
         from lsms_library.ehcvm import hh_crop_records
 
-        frame = pd.DataFrame({"grappe": [1, 1], "menage": [2, 2], "s16dq01": [3, 3],
+        frame = pd.DataFrame({"grappe": [9904, 9904], "menage": [2, 2], "s16dq01": [3, 3],
                               "s16dq06": [10.0, 10.0]})
         assert len(hh_crop_records(frame)) == 1
         frame.loc[1, "s16dq06"] = 11.0
@@ -154,7 +189,86 @@ class TestRecoveryRules:
         assert list(implied(q4, q5, q3 - q4 - q5)) == [True, False, False, True]
 
 
+def _harvest_answers(frame):
+    """Both answers at each harvest key, independent of row order."""
+    keys = ["t", "i", "plot_id", "crop"]
+    fields = ["condition", "condition_native"]
+    return frame[keys + fields].astype("string").set_index(keys)[fields].sort_index()
+
+
+def _same_harvest_answers(left, right):
+    a, b = _harvest_answers(left), _harvest_answers(right)
+    return a.index.is_unique and b.index.is_unique and a.equals(b)
+
+
 class TestDeclared:
+    def test_harvest_comparison_detects_displaced_answer_pairs(self):
+        frame = pd.DataFrame({
+            "t": WAVE, "i": "house", "plot_id": ["1_1", "1_2", "2_1"], "crop": "Test",
+            "condition": ["pod", "bunch", "unknown_condition"],
+            "condition_native": ["Gousse", "Régime", pd.NA],
+        })
+        assert _same_harvest_answers(frame, frame.iloc[::-1])
+        for a, b in [(0, 1), (0, 2)]:
+            moved = frame.copy()
+            moved.loc[[a, b], "plot_id"] = frame.loc[[b, a], "plot_id"].to_numpy()
+            assert not _same_harvest_answers(frame, moved)
+        repeated = pd.concat([frame, frame.iloc[:1]])
+        assert not _same_harvest_answers(repeated, repeated)
+        assert not _same_harvest_answers(frame, frame.iloc[:-1])
+
+    def test_crop_state_card_keeps_the_waves_own_eight_answers(self):
+        from lsms_library.local_tools import df_from_orgfile
+
+        card = df_from_orgfile(countries_root() / "Togo" / WAVE / "_" / "categorical_mapping.org",
+                               name="harmonize_crop_condition_ehcvm2").set_index("Code")
+        card.index = card.index.astype(int)
+        assert card.index.is_unique
+        assert card["Source Label"].to_dict() == CONDITION_LABEL
+        assert card["Preferred Label"].to_dict() == CONDITION
+
+    def test_all_eight_crop_states_including_unobserved_gousse(self, monkeypatch):
+        """Exercise the wave producer with invented harvests and one separate sale."""
+        import runpy
+        import sys
+        from types import SimpleNamespace
+
+        from lsms_library import local_tools as tools
+        from lsms_library.diagnostics import _check_declared_spellings
+
+        # A second code 4 with invented wording tests that only the code drives the fold.
+        codes = pd.Series([*CONDITION, 4, np.nan, 99])
+        answers = codes.map(CONDITION_LABEL).mask(codes.eq(99), "Invented form")
+        answers.iloc[len(CONDITION)] = "Invented wording"
+        plots = range(1, len(codes) + 1)
+
+        def source(path, *, convert_categoricals):
+            if path == "../Data/s16d_me_tgo2021.dta":
+                return pd.DataFrame({"grappe": [1], "menage": [1], "s16dq01": ["Test crop"],
+                                     "s16dq05a": [2], "s16dq05b": ["Kg"], "s16dq06": [10]})
+            assert path == "../Data/s16c_me_tgo2021.dta"
+            return pd.DataFrame({
+                "grappe": 1, "menage": 1, "s16cq02": 1, "s16cq03": plots, "s16cq04": "Test crop",
+                "s16cq07": "Pure", "s16cq11": "Oui", "s16cq16a": plots, "s16cq16b": "Kg",
+                "s16cq16d": answers if convert_categoricals else codes,
+            })
+
+        saved = {}
+        monkeypatch.chdir(countries_root() / "Togo" / WAVE / "_")
+        monkeypatch.setattr(sys, "path", sys.path.copy())  # the producer appends to it
+        monkeypatch.setattr(tools, "get_dataframe", source)
+        monkeypatch.setattr(tools, "to_parquet", lambda df, name: saved.update({name: df}))
+        monkeypatch.setitem(sys.modules, "mapping", SimpleNamespace(**runpy.run_path("mapping.py")))
+        runpy.run_path("crop_production.py")
+        cp = saved["crop_production.parquet"]
+        assert cp.index.is_unique
+        got = cp.reset_index().sort_values("Quantity", ignore_index=True)
+        assert got["plot_id"].tolist() == [f"1_{p}" for p in plots] + ["Farm-level"]
+        assert got["condition"].tolist() == [*CONDITION.values(), "pod"] + ["unknown_condition"] * 3
+        native = pd.Series([*answers, pd.NA], dtype="string")
+        assert got["condition_native"].equals(native)
+        assert _check_declared_spellings(cp, "crop_production").status == "pass"
+
     def test_a_split_good_does_not_take_2018s_bundle_label(self):
         """#833's rule.  2018's `Fromage local` is 20x this wave's `Fromage` per small
         unit and 1x its soy cheese; `Piment frais` is the one recorded exception."""
@@ -199,8 +313,9 @@ class TestDeclared:
         fns = ll.Country("Togo")
         new = fns[WAVE].formatting_functions["i"]
         old = fns["2018"].formatting_functions["i"]
-        assert new(pd.Series([100, 1])) == "E2_100001"
-        assert old(pd.Series([100, 1])) == "100001"
+        # An invented cluster checked against both samples by the #2748 tests.
+        assert new(pd.Series([9904, 1])) == "E2_9904001"
+        assert old(pd.Series([9904, 1])) == "9904001"
 
     def test_the_person_id_is_one_number_in_this_wave(self):
         pid = ll.Country("Togo")[WAVE].formatting_functions["pid"]
@@ -209,34 +324,63 @@ class TestDeclared:
 
 @pytest.mark.requires_s3
 class TestServed:
-    def test_the_ids_cannot_meet_2018s(self):
-        s = _served("sample")
-        assert s.index.get_level_values("i").str.startswith(PREFIX).all()
-        c18 = get_dataframe(countries_root() / "Togo" / "2018" / "Data1" / "s00_me_tgo2018.dta",
-                            convert_categoricals=False)
+    def test_only_linked_households_share_their_2018_id(self):
+        """GH #2748: exactly the 4,069 linked households (ehcvm_ponderations.panel == 1
+        with a 2018 key, corrected by name) are served under their bare 2018 id; the 2,393
+        unlinked households, 1,372 recurring keys with panel == 2 included, keep this
+        wave's E2_ prefix and meet no 2018 id."""
+        served = set(_served("sample").index.get_level_values("i"))
+        assert len(served) == 6462
+        c18 = _raw("s00_me_tgo2018.dta", root=OLD_ROOT, columns=KEYS)
         bare = {f"{int(g)}0{int(m):02d}" for g, m in zip(c18["grappe"], c18["menage"])}
-        assert not bare & set(s.index.get_level_values("i"))
+        linked = {f"{g}0{m:02d}" for g, m in _linked().values()}
+        unlinked = served - linked
+        assert (len(linked), len(unlinked)) == (4069, 2393)
+        assert served & bare == linked
+        assert not [i for i in unlinked if not i.startswith(PREFIX)]
+        assert not [i for i in linked if i.startswith(PREFIX)]
+        weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["panel"])
+        non_panel = {
+            f"{int(g)}0{int(m):02d}"
+            for g, m, p in zip(weights["grappe"], weights["menage"], weights["panel"])
+            if int(p) != 1 and (int(g), int(m)) not in SAME_PEOPLE | RELINKED.keys()
+        }
+        recurring_non_panel = non_panel & bare
+        assert len(recurring_non_panel) == 1372
+        # Only 48-8, which is linked to 2018's 48-11, is served under another
+        # household's 2021-22 number. The raw 48-11 is E2_48011.
+        assert recurring_non_panel & served == {"48011"}
+        assert {PREFIX + i for i in recurring_non_panel} <= unlinked
 
     def test_sample_is_the_cover_and_the_weights(self):
-        cover = _raw("s00_me_tgo2021.dta")
-        weights = _raw("ehcvm_ponderations_tgo2021.dta")
+        cover = _raw("s00_me_tgo2021.dta", columns=KEYS + ["s00q01", "s00q04"])
+        weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["poids"])
         s = _served("sample").droplevel("t")
-        assert set(s.index) == set(_ids(cover))
-        assert len(s) == len(cover) == 6462
+        assert s.index.is_unique
+        assert len(s) == len(cover) == len(weights) == 6462
+        assert set(s.index) == set(_ids(cover)) == set(_ids(weights))
         region = {1: "Maritime", 2: "Plateaux", 3: "Centrale", 4: "Kara", 5: "Savanes",
                   6: "Grand Lomé"}
         milieu = {1: "Urbain", 2: "Rural"}
         # GH #1575's region x milieu, extended to this wave on 2026-11-12: this file's own
         # labels, so code 6 is `Grand Lomé`, never 2018's `Lomé commune`.
         by_id = dict(zip(_ids(cover), cover["s00q01"].map(region) + " " + cover["s00q04"].map(milieu)))
-        assert s["strata"].to_dict() == by_id  # every household's value; no count golden (GH #1575)
-        assert (s["Derivation"] == "Togo::sample::region-milieu-stratum").all()
+        assert s["strata"].to_dict() == by_id  # every household's value (GH #1575)
+        assert s["Derivation"].eq("Togo::sample::region-milieu-stratum").all()
         # Weights come back at mean 1 in the wave, each household keeping its share.
         raw = pd.Series(weights["poids"].to_numpy() / weights["poids"].mean(), index=_ids(weights))
         pd.testing.assert_series_equal(s["weight"].astype(float).sort_index(),
                                        raw.sort_index(), check_names=False)
-        pd.testing.assert_series_equal(s["panel_weight"].astype(float).sort_index(),
-                                       raw.sort_index(), check_names=False)
+        # The proxy is normalized over the links only. Check coverage before lookup.
+        linked = [f"{g}0{m:02d}" for g, m in _linked().values()]
+        assert len(linked) == 4069
+        assert set(linked) <= set(s.index)
+        on = raw.loc[linked] / raw.loc[linked].mean()
+        pd.testing.assert_series_equal(s.loc[linked, "panel_weight"].astype(float).sort_index(),
+                                       on.sort_index(), check_names=False)
+        unlinked = s.drop(index=linked)
+        assert len(unlinked) == 2393
+        assert unlinked["panel_weight"].isna().all()
 
     def test_the_registered_inputs_rederive_the_served_strata(self):
         key = "Togo::sample::region-milieu-stratum"
@@ -659,23 +803,40 @@ class TestServed:
         return s16c[s16c["s16cq04"].notna()]
 
     def test_condition_and_the_answer_are_the_files_by_code(self):
-        s16c = self._harvest_rows()
+        labels = get_dataframe(ROOT / "s16c_me_tgo2021.dta", categories_only=True)
+        assert labels["s16cq16d"] == CONDITION_LABEL
+        harvest = self._harvest_rows()
+        codes = harvest["s16cq16d"]
+        assert set(codes.dropna()) == set(CONDITION) - {4}
         cp = _served("crop_production")
         plots = cp[cp.index.get_level_values("plot_id") != "Farm-level"]
-        got = plots.index.get_level_values("condition").to_series().value_counts()
-        want = s16c["s16cq16d"].map(CONDITION).fillna("unknown_condition").value_counts()
-        assert got.sort_index().to_dict() == want.sort_index().to_dict()
-        native = plots["condition_native"].astype("string").value_counts(dropna=False)
-        answers = s16c["s16cq16d"].map(CONDITION_LABEL).value_counts()
-        assert {k: native[k] for k in answers.index} == answers.to_dict()
-        assert plots["condition_native"].isna().sum() == s16c["s16cq16d"].isna().sum()
 
-    def test_the_two_answers_outside_the_fold_stay_visible(self):
+        from lsms_library.local_tools import df_from_orgfile
+        table = df_from_orgfile(countries_root() / "Togo" / "_" / "categorical_mapping.org",
+                                name="harmonize_food")
+        preferred = dict(zip(table["Original Label"].str.strip(),
+                             table["Preferred Label"].str.strip()))
+        crop = harvest["s16cq04"].map(labels["s16cq04"]).astype("string").str.strip()
+        want = pd.DataFrame({
+            "t": WAVE, "i": _ids(harvest),
+            "plot_id": [f"{int(f)}_{int(p)}"
+                        for f, p in zip(harvest["s16cq02"], harvest["s16cq03"])],
+            "crop": crop.map(lambda name: preferred.get(name, name)),
+            "condition": codes.map(CONDITION).fillna("unknown_condition"),
+            "condition_native": codes.map(CONDITION_LABEL),
+        })
+        got, want = _harvest_answers(plots.reset_index()), _harvest_answers(want)
+        assert got.index.is_unique and want.index.is_unique
+        pd.testing.assert_frame_equal(got, want)
+
+    def test_promoted_states_keep_their_native_answers(self):
         cp = _served("crop_production").reset_index()
         for answer, rows in (("Tubercule", 1008), ("Régime", 24)):
-            row = cp[cp["condition_native"].astype("string") == answer]
-            assert len(row) == rows
-            assert (row["condition"] == "other_condition").all()
+            assert cp["condition_native"].eq(answer).sum() == rows
+        for code in (3, 4, 5):
+            native = cp["condition_native"].eq(CONDITION_LABEL[code]).fillna(False).astype(bool)
+            differ = cp[native != cp["condition"].eq(CONDITION[code]).astype(bool)]
+            assert differ.empty, differ[["i", "plot_id", "condition", "condition_native"]].head()
 
     def test_a_farm_level_row_has_no_state(self):
         cp = _served("crop_production").reset_index()

@@ -2,8 +2,8 @@
 
 s04a_me_ben2021.dta holds the 7-day answers and carries one row per person in s01, where
 2018-19's s04 holds only members 5 and over. 6,138 of its 48,798 rows are people who have
-left the household (s01q00aa = non): not served, as in the roster. Of the 42,660 members
-left, 5,987 have no answer, and they are served with the dummies NA.  The person key is
+left the household (s01q00aa = non). Work covers current members only. The roster
+also serves leavers with Departed set to True (#1565). Of the 42,660 current members, 5,987 have no answer, and they are served with the dummies NA.  The person key is
 membres__id, as in this wave's roster; its Stata label here reads "Qui est le répondant",
 which is wrong: it joins s01 one to one.
 

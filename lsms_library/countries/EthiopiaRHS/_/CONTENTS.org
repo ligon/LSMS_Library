@@ -257,7 +257,7 @@ assigned to peasant associations.  In 1989 =sample.v= and =strata=
 come from =site=.  There is no 1989 cluster table.  The older statement
 under Status that 1989 drops from market views predates the current
 =Country._add_market_index= rule.  On a household table, a missing
-Region or Woreda match leaves the row in place with =m= missing.
+Region or District match leaves the row in place with =m= missing.
 
 The 1994a, 1994b and 1995 =demo123.dta= sidecars point to the same
 pooled roster.  All three cluster tables use its =q1c= alone.  The
@@ -275,9 +275,19 @@ file.  The household sample restricts this file to observations with
 state comes from =erhs_village_region= and the woreda name from
 =erhs_village_woreda=, based on the =q1b= value labels in =demo123=.
 Each woreda name maps to one state in those tables, and several
-associations share a woreda.  =District= is absent.  The repeated
-definitions describe the lookup and cannot date a household interview
-or establish unchanged administrative boundaries.
+associations share a woreda.  The woreda is served as =District=.  It was
+called =Woreda= until GH #2842 (ruling 2026-12-31), and =market='Woreda'=
+still works with a deprecation warning.
+
+The =valuation== methods of =food_expenditures= pick up =District= by
+name, so they now try the woreda between the village and the region.
+Under =median_price= 399 of 14,781 valued acquisitions take a woreda
+price instead of a regional one.  That changes 44 of 52,527 household
+totals (4 in 1994b, 38 in 1995, 2 in 1997), and the sum goes from 474,873
+to 474,924 birr.  No purchase gap is filled at this step.
+
+The repeated definitions describe the lookup and cannot date a household
+interview or establish unchanged administrative boundaries.
 
 * 2026-12-23 -- =plot_features= serves no =Irrigated=; =q21_7= is the intercrop question (GH #2316)
 
@@ -680,7 +690,7 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   (t,i) =livestock= (7x *lvs5.tab) and =income= (4x *inc5.tab) come from
   files since identified as 1989 (see WRONG WAVE).  *Earlier label-path was wrong*: under
   convert_categoricals=True q1c is the village NAME, which neither keyed
-  the numeric erhs_village_* Code tables (Region/Woreda all-NaN) nor
+  the numeric erhs_village_* Code tables (Region/District all-NaN) nor
   matched the other waves' numeric q1c (roster v failed to join, all-NaN);
   the code-path fixes both.
 - [X] Waves 2004 (R6) / 2009 (R7) promoted as bespoke (t,i) aggregate
@@ -713,16 +723,16 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   Amhara / Oromia / SNNP, via =erhs_village_region=, grounded in the
   Dercon-Hoddinott data description now archived at
   =<wave>/Documentation/Overview...pdf= and corroborated by in-data
-  =q1b=) and NAMED =Woreda= (=erhs_village_woreda=, straight from
+  =q1b=) and NAMED =District= (the woreda, =erhs_village_woreda=, straight from
   in-data =q1b= labels; 15 woredas, D.B. sub-sites -> Basso na
-  Worana).  Both =market='Region'= and =market='Woreda'= return the
+  Worana).  Both =market='Region'= and =market='District'= return the
   =m=-indexed view with real names.  For 2004/2009 the geography is keyed
   on the aggregate file's numeric =paid=/=pa= (= the same 1..20 PA code as
-  =q1c=) through the SAME =erhs_village_*= Code tables, so Region/Woreda
+  =q1c=) through the SAME =erhs_village_*= Code tables, so Region/District
   spellings stay consistent across all waves (the 2009 file also carries
   in-data region/woreda columns, but their woreda spellings drift --
   'Tsibi Wonberat' vs 'Atsbi' -- so the Code tables are used to avoid
-  splitting a village's Woreda label across waves).  1989 has =sample=
+  splitting a village's woreda label across waves).  1989 has =sample=
   (cluster v==site=) but NO =cluster_features= (=demog89_1= lacks q1b/q1a;
   no authoritative named geography in-data -> 1989 drops from market
   views; cross-era reconciliation a documented follow-up;
@@ -740,9 +750,9 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   Sourcing any constructed ERHS weights remains a documented
   follow-up.
 - [X] Named geography: =cluster_features.Region= (Tigray / Amhara /
-  Oromia / SNNP) and =cluster_features.Woreda= (15 real Woreda
+  Oromia / SNNP) and =cluster_features.District= (15 real woreda
   names) for the 1994+ waves; =market='Region'= and
-  =market='Woreda'= both return named =m= views.  ERHS
+  =market='District'= both return named =m= views.  ERHS
   documentation (Overview/data-description, per-village PDFs,
   per-wave questionnaires, SPS codebooks) archived in-repo under
   each =<wave>/Documentation/= -- DVC-tracked, content-deduped on
@@ -850,7 +860,7 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   sourcing constructed ERHS weights; optional validation of inferred kg
   factors vs ERHS =conv_*.tab=; validation of derived tables vs docs;
   R6/R7 area_output PAs 21-23 (extra Debre-Birhan sub-sites not in the
-  erhs_village_* Code tables -> NaN Region/Woreda/v).
+  erhs_village_* Code tables -> NaN Region/District/v).
 
 * 2026-12-21 -- =consumption= is long now, and its "real" total was nominal (GH #2212, #2166)
 
@@ -1998,9 +2008,10 @@ Part II, covers Meher and Belg output and harvest recall (see the #2316
 questionnaire review).  The wave name and the suffix 94 do not identify
 which questions and seasons went into the released totals.  That requires
 the construction notes or an equivalent reconciliation.  Since #851,
-=attrs['recall']= is absent on =crop_production=.  The 1994a
-=basis='not-recorded'= in =_/recall.yml= concerns food.  Do not scale
-the harvest to the q36 food window on this evidence.
+=attrs['recall']= is absent on =crop_production=.  The 1994a food
+record in =_/recall.yml= now cites a seven-day question in Part III
+Section 6 (PDF pp. 64 and 66, GH #1084).  This does not establish
+the harvest interval.  Do not scale harvests to the q36 food window.
 
 * 2026-12-21 — =crop_production(labels='Aggregate')=: two cereals on one key (GH #1964)
 

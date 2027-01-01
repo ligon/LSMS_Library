@@ -31,6 +31,8 @@ MDS, WTD, WPD, GZ = (L.MEMBER_DAY_SUM, L.WORKERS_TIMES_DAYS, L.WEEKS_TIMES_DAYS,
                      L.GATE_ZERO)
 W5_WINDOW = "Nigeria::plot_labor::w5-hired-since-last-phone-call"
 W3_PAY = "Nigeria::plot_labor::group-day-pay"
+SEN_PAY = "Senegal::plot_labor::pay-9999-missing"
+SEN_DAYS = "Senegal::plot_labor::family-days-9999-missing"
 ROOT = Path(countries_root())
 requires_s3 = pytest.mark.requires_s3
 
@@ -451,6 +453,13 @@ def test_the_inputs_reproduce_every_keyed_row(country):
         assert (paid == marked).all()
         served.loc[paid, "Derivation"] = served.loc[paid, "Derivation"].map(
             lambda key: D.union_keys(k for k in key.split("+") if k != W3_PAY))
+    if country == "Senegal":     # its own keys; tests/test_gh2774_senegal_plot_labor.py
+        unknown = served.index[served["Derivation"].eq(SEN_DAYS).fillna(False).astype(bool)]
+        assert len(unknown) == 1 and served.loc[unknown, "PersonDays"].isna().all()
+        served, want = served.drop(unknown), want.drop(unknown)
+        served["Derivation"] = served["Derivation"].map(
+            lambda key: key if pd.isna(key)
+            else D.union_keys(k for k in key.split("+") if k != SEN_PAY))
     got = served[served["Derivation"].notna()]
     keys = KEYS[country] | ({W5_WINDOW} if country == "Nigeria" else set())
     assert set(got["Derivation"].str.split("+").explode()) == keys

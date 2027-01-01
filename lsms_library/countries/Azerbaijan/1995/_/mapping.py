@@ -8,6 +8,11 @@ def i(value):
     return format_id('-'.join(parts))
 
 
+def District(value):
+    """The rayon code as digits: 82, not 82.0. The file has no names for it."""
+    return format_id(value)
+
+
 def Int_t(value):
     """Build interview date from (dayint, moint, yrint).
 

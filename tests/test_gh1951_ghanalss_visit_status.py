@@ -212,7 +212,7 @@ def test_missing_cover_or_measurement_identity_fails_closed():
 
 def test_nonfood_and_screen_exclusions_and_glss7_distinct_payloads(monkeypatch):
     table = pd.DataFrame({"Preferred Label": ["dish", ""], "Code_9b": [71, 82],
-                          "Code_8h": [53, np.nan], "Label_8h": ["mock", ""]})
+                          "Code_8h": [53, np.nan]})
     monkeypatch.setattr(audit, "df_from_orgfile", lambda *args, **kwargs: table)
     p = pd.DataFrame({"i": list("abcd"), "freqcd": [71, 82, 71, 35],
                       "s9bq1a": [0.0, 1.25, 4.25, 6.75], "s9bq1b": [3.5, np.nan, np.nan, 7]})
@@ -230,10 +230,90 @@ def test_nonfood_and_screen_exclusions_and_glss7_distinct_payloads(monkeypatch):
     assert reads["food_own_quantity"].cells.positive.sum() == 2
     assert reads["screen_excluded_own_quantity"].cells.positive.sum() == 1
     assert audit._food_selection("2005-06", o, purchases=False)["food_selected"].sum() == 1
-    o6 = o.assign(foodcd=["mock", "unmatched", "mock"], s8hq1=["yes", "yes", "no"])
-    assert audit._food_selection("2012-13", o6, purchases=False)["food_selected"].sum() == 1
     with pytest.raises(ValueError, match="Unexpected questionnaire"):
         audit._source_measurements("2016-17", [2, 3])
+
+
+@pytest.fixture
+def glss6_inputs(monkeypatch):
+    """A shared 9B/8H table, changed item text and a nonstandard yes code."""
+    items = pd.DataFrame({
+        "Preferred Label": ["fruit", "grain", "snack", ""],
+        "Code_9b": [701., np.nan, 703., 704.],
+        "Code_8h": [701., 702., np.nan, np.nan],
+        "Label_8h": ["obsolete spelling", "stable", None, None],
+    })
+    dictionaries = {"s8hq1": {71: "yes", 1: "no"},
+                    "foodcd": {701: "current spelling", 702: "stable"}}
+    own = pd.DataFrame({
+        "hid": ["first", "second", "third", "fourth", "fifth"],
+        "foodcd": [701., 702., 701., np.nan, 799.],
+        "s8hq1": [71., 71., 1., np.nan, 1.],
+        **{f"s8hq{q}": [0. if q == 3 else 8., np.nan, 11., 11., 11.]
+           for q in range(3, 9)},
+    })
+    purchases = pd.DataFrame({
+        "hid": ["first", "second", "third"],
+        "freqcd": [701., 703., 704.],
+        **{f"s9bq{q}": [2., 4., 7.] for q in range(1, 7)},
+    })
+
+    def read(path, *, categories_only=False, convert_categoricals=True):
+        if categories_only:
+            assert path.endswith("sec8h.dta")
+            return dictionaries
+        assert not convert_categoricals
+        return own if path.endswith("sec8h.dta") else purchases
+
+    monkeypatch.setattr(audit, "get_dataframe", read)
+    monkeypatch.setattr(audit, "df_from_orgfile", lambda *args, **kwargs: items)
+    return own, items, dictionaries
+
+
+def test_glss6_numeric_items_labelled_screener_and_separate_visit_states(glss6_inputs):
+    own, items, _ = glss6_inputs
+    original = items.copy()
+    readings, rows = audit._source_measurements("2012-13", range(2, 8))
+    assert rows["own"] == {
+        "module_rows": 5, "food_selected": 2, "known_blank_label": 0,
+        "screen_excluded": 1, "unknown_item": 0, "unknown_item_screen_excluded": 2,
+    }
+    assert rows["purchase"]["food_selected"] == 2
+    assert rows["purchase"]["known_blank_label"] == 1
+    assert items.equals(original)
+    assert own["s8hq1"].iloc[0] == 71
+    slots = readings["food_own_quantity"].cells
+    assert slots.loc[("first", 2), "zero"] == 1
+    assert slots.loc["first", "positive"].sum() == 5
+    assert slots.loc["second", "blank"].sum() == 6
+    assert set(slots.index.get_level_values("visit")) == set(range(2, 8))
+    assert readings["module_own_quantity"].cells.positive.sum() == 23
+    assert readings["screen_excluded_own_quantity"].cells.positive.sum() == 6
+
+
+@pytest.mark.parametrize("field, invalid", [
+    ("Code_8h", 701.), ("Code_8h", 702.5), ("Preferred Label", " "),
+])
+def test_glss6_rejects_invalid_shared_dictionary_keys(glss6_inputs, field, invalid):
+    _, items, _ = glss6_inputs
+    items.loc[1, field] = invalid
+    with pytest.raises(ValueError, match="Ambiguous food lookup|integer Code_8h"):
+        audit._source_measurements("2012-13", range(2, 8))
+
+
+@pytest.mark.parametrize("invalid", [np.nan, 701.5, 799.])
+def test_glss6_rejects_unknown_affirmative_items(glss6_inputs, invalid):
+    own, _, _ = glss6_inputs
+    own.loc[0, "foodcd"] = invalid
+    with pytest.raises(ValueError, match="^GLSS6 affirmative foodcd missing from Code_8h$"):
+        audit._source_measurements("2012-13", range(2, 8))
+
+
+def test_glss6_requires_the_stata_affirmative_label(glss6_inputs):
+    _, _, dictionaries = glss6_inputs
+    dictionaries["s8hq1"].clear()
+    with pytest.raises(ValueError, match="lacks the affirmative label"):
+        audit._source_measurements("2012-13", range(2, 8))
 
 
 def test_glss3_locality_uses_cluster_field_not_id_prefix_or_inferred_protocol():
@@ -535,6 +615,12 @@ class TestReleasedAggregates:
             assert "food_purchase_quantity" not in out["measurements"]
             assert "partial_dated" in out["measurements"]["food_purchase_expenditure"]["B2"]
         assert "A04_B2" in held_ghanalss_audit["waves"]["2012-13"]["overlap"]
+
+    def test_glss6_has_no_unmatched_affirmative_items(self, held_ghanalss_audit):
+        out = held_ghanalss_audit["waves"]["2012-13"]
+        assert out["source_rows"]["own"]["unknown_item"] == "none"
+        assert "unmapped_own_quantity" not in out["measurements"]
+        assert out["measurements"]["food_own_quantity"]["slots"]["positive"] != "none"
 
     def test_glss7_has_independent_summary_and_physical_quantity(self, held_ghanalss_audit):
         out = held_ghanalss_audit["waves"]["2016-17"]

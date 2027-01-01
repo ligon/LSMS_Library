@@ -29,6 +29,7 @@ Many LSMS-ISA countries have waves from **different survey programs** that canno
 | Mali | EHCVM 2018-19 → 2021-22 | — | Only within EHCVM |
 | Burkina Faso | EHCVM 2018-19 → 2021-22 | EMC 2014 | Different program |
 | Benin | EHCVM 2018-19 → 2021-22 (`PanelHH = Panel`, identity on `(grappe, menage)`, less a registered exception: a household whose whole pre-loaded roster is recorded as gone) | — | 2021-22 adds new households beside the panel ones (GH #1705) |
+| Togo | EHCVM 2018 → 2021-22 (`panel == 1` in the weights file `ehcvm_ponderations_tgo2021.dta`, identity on `(grappe, menage)`) | — | The cover's `PanelHH` disagrees with `panel` on 540 recurring numbers; the weights file governs, with 29 households corrected by name from their rosters (GH #2748) |
 
 Nigeria's repository folder `2018-19/` is **GHS-Panel Wave 4**, not the
 separate same-year NLSS. Its [recorded provenance](../../../../lsms_library/countries/Nigeria/2018-19/Documentation/SOURCE.org)
@@ -178,9 +179,9 @@ That is design **A**, and it is the convention (#894). A panel crosswalk is a
 *harmonization decision*, not a derived measurement: it is small (GhanaLSS is
 714 mappings, 4 ms to recompute), identical for every user, and the input to
 every longitudinal result -- so it belongs where a change to it shows up as a
-reviewable line-level diff. All twelve panel countries do this: Benin,
+reviewable line-level diff. All thirteen panel countries do this: Benin,
 Burkina_Faso, Ethiopia, EthiopiaRHS, GhanaLSS, Malawi, Mali, Niger, Nigeria,
-Senegal, Tanzania, Uganda.
+Senegal, Tanzania, Togo, Uganda.
 
 **Adding a panel country that has no `_/Makefile`** (Benin, GH #1705): the
 `panel-ids` target needs one, and a Makefile is not inert. Once it exists,

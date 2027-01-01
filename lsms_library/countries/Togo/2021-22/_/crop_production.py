@@ -34,8 +34,9 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.ehcvm import (derive_hh_crop_sale_attachment, hh_crop_records,
-                                is_crop_sale, served_unit_labels, stamp_harvest_to_date)
+from lsms_library.ehcvm import (crop_condition_codes, derive_hh_crop_sale_attachment,
+                                hh_crop_records, is_crop_sale, served_unit_labels,
+                                stamp_harvest_to_date)
 import lsms_library.local_tools as tools
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mapping import (KEY_HARVEST_TO_DATE, KEY_HH_CROP_SALE, crop_labels, household_ids,
@@ -61,7 +62,7 @@ def _conditions(codes):
         **{'Preferred Label': 'Preferred Label'})
     table = {int(code): token for code, token in table.items()}
     assert sorted(table) == list(range(1, 9)), f'harmonize_crop_condition_ehcvm2: {table}'
-    return pd.to_numeric(codes, errors='coerce').astype('Int64').map(table).astype('string')
+    return crop_condition_codes(pd.to_numeric(codes, errors='coerce'), table)
 
 
 src = get_dataframe('../Data/s16c_me_tgo2021.dta', convert_categoricals=True)

@@ -91,11 +91,11 @@ crop_production:
         sorg_ha: sorgha09
 
 # Sampling design + cluster geography.  Extracted from the consumption
-# aggregate file; v = pa (numeric PA code 1..20).  Region/Woreda mapped
+# aggregate file; v = pa (numeric PA code 1..20).  Region/District mapped
 # via the cross-wave erhs_village_* Code tables (the in-data 2009
 # region/woreda columns are non-NaN too, but the Code tables keep the
-# canonical 15-Woreda spelling consistent with the other 7 waves so
-# market='Woreda' joins across waves).  REQUIRED for test_covers_all_waves.
+# canonical 15-woreda spelling consistent with the other 7 waves so
+# market='District' joins across waves).  REQUIRED for test_covers_all_waves.
 sample:
     file: consumptionAggrgates_r7.tab
     converted_categoricals: False
@@ -114,6 +114,6 @@ cluster_features:
         Region:
             - pa
             - mappings: ['erhs_village_region', 'Code', 'Region']
-        Woreda:
+        District:
             - pa
             - mappings: ['erhs_village_woreda', 'Code', 'Woreda']

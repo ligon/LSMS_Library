@@ -446,11 +446,25 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     # plus 30 for GH #2219 (Niger: 14 CS07 community-price #1088 decisions,
     # 15 ECVMA crop_production #865/#1436/#1462/#1560 decisions, 1 EHCVM
     # 2021-22 plot_inputs #865 decision).
+    # plus 6 for GH #2774 (Senegal 2021-22 s16a: five of non-family pay, one of
+    # family days, rulings 2026-12-31).
+    assert sorted((d.variable, d.codes) for country, _, d in shipped
+                  if country == 'Senegal'
+                  and d.file == '2021-22/Data/s16a_me_sen2021.dta') == [
+        (f's16aq{cell}', (9999,)) for cell in ('37b_1', '39c_1', '41c_1', '43c_1', '43c_2', '43c_3')]
     assert sorted((d.variable, d.codes) for country, path, d in shipped
                   if country == 'Mali' and path.name == 'EACIS2D_p2.dta'
                   and d.variable.startswith('s2dq07')) == [
         ('s2dq07a', (9999,)), ('s2dq07c', (999999,))]
-    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11 + 2 + 30
+    # GH #2747, ledger §6. Both sold kg codes belong to one 16D decision.
+    senegal_16d = [d for country, _, d in shipped
+                   if country == 'Senegal' and d.file == '2021-22/Data/s16d_me_sen2021.dta']
+    assert sorted((d.variable, d.codes) for d in senegal_16d) == [
+        ('s16dq02a', (9999,)), ('s16dq03a', (9999,)), ('s16dq05a', (9999,)),
+        ('s16dq05c', (9999, 999999)), ('s16dq06', (9999,)), ('s16dq13a', (9999,)),
+    ]
+    assert all(d.tier == 'B' and d.meanings == ('missing',) for d in senegal_16d)
+    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11 + 2 + 30 + 6 + 6
     for country, path, d in shipped:
         _check_curated_file(country, path, d)
 

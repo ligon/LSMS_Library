@@ -26,7 +26,7 @@ def test_prices_use_exactly_one_quote_per_district_and_the_same_villages():
     villagers = pd.MultiIndex.from_product([["food"], ["y"], list("abcd")], names=race.CELL)
     pred = pd.DataFrame({"local": [1., 4., np.nan, np.nan],
                          "pooled": [2., 8., 100., 6.]}, index=villagers)
-    geo = pd.DataFrame({"Region": "region", "Woreda": list("xxxyy")},
+    geo = pd.DataFrame({"Region": "region", "District": list("xxxyy")},
                        index=pd.MultiIndex.from_product([["y"], list("abcde")], names=["t", "v"]))
     quotes = geo.reset_index().assign(j="food", u="Kg", Price=[2., 2., 2., 3., 3.])
     quotes = quotes.set_index(["t", "v", "j", "u"])[["Price"]]
@@ -46,11 +46,11 @@ def test_purchases_drop_survey_weights_and_disputed_unit_labels():
     reports = pd.DataFrame(dict(t=t, v="a", j="Coffee", u=u, i=list(range(8)), s="purchased",
                                 Quantity=1., Expenditure=4., Quantity_kg=999.))
     reports = reports.set_index(["i", "t", "v", "j", "u", "s"])
-    geo = pd.DataFrame({"Region": "R", "Woreda": "W"},
+    geo = pd.DataFrame({"Region": "R", "District": "W"},
                        index=pd.MultiIndex.from_product([sorted(set(t)), ["a"]], names=["t", "v"]))
     subset = race._purchases(reports, geo, ["Coffee"], erhs=True)
     assert subset.index.get_level_values("i").tolist() == [0, 5, 7]
-    assert list(subset.columns) == ["Quantity", "Expenditure", "Region", "Woreda"]
+    assert list(subset.columns) == ["Quantity", "Expenditure", "Region", "District"]
 
 
 def _paired_purchases():
@@ -60,7 +60,7 @@ def _paired_purchases():
             for i in range(10)
             for u, units in [("Kg", 1), (race.WHOLE, 3), ("Tiya (Demi)", 1.5)]]
     return (pd.DataFrame(rows, columns=["t", "i", "u", "Expenditure"])
-            .assign(v="a", j="food", Quantity=1., s="purchased", Region="R", Woreda="W")
+            .assign(v="a", j="food", Quantity=1., s="purchased", Region="R", District="W")
             .set_index(["i", "t", "v", "j", "u", "s"]))
 
 
@@ -75,7 +75,7 @@ def test_outer_fold_counts_training_anchors_only_and_checks_all_methods():
 
 
 def test_paired_panel_retains_provenance_and_excludes_reconstructed_bills():
-    native = _paired_purchases().drop(columns=["Region", "Woreda"]).assign(Quantity_kg=999.)
+    native = _paired_purchases().drop(columns=["Region", "District"]).assign(Quantity_kg=999.)
     native["Derivation"] = pd.Series(pd.NA, index=native.index, dtype="string")
     native.iloc[-3, native.columns.get_loc("Derivation")] = (
         "Niger::food_acquired::flagged-purchase-local-median")

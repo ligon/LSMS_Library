@@ -72,3 +72,154 @@ decisions:
         locator: "Côte d'Ivoire's 2018-19 CAPI (both vagues) checks that the s16bq09c amount is a multiple of 5 above 0 ('L'on vérifie que le montant renseigné est un multiple de 5'); that rule was read only in Côte d'Ivoire's CAPI, and this country's CAPI was not read, so 9,999 is read as a code by its shape and by the ruling, not by this instrument"
       - kind: documentation
         locator: "Senegal/_/CONTENTS.org, '2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)'; .coder/ledger/sweep-ehcvm-payments-20261223.md, section 7a"
+
+  # GH #2747. The 2021-22 section 16D fields below have exact, field-specific
+  # masks. A decoded disposition amount withholds the whole harvest total.
+  - file: 2021-22/Data/s16d_me_sen2021.dta
+    variable: s16dq02a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "2026-12-31 maintainer review for GH #2747, field-specific 16D masks. Decision recorded in .coder/ledger/2747-senegal-2021-crop-production.md §6"
+      - kind: mass-point
+        locator: "Senegal 2021-22 s16dq02a has 38 answers of 9999. Three sales report 9999 on quantity, value and kg together."
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, 2021-22 crop production (GH #2747)"
+  - file: 2021-22/Data/s16d_me_sen2021.dta
+    variable: s16dq03a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "2026-12-31 maintainer review for GH #2747, field-specific 16D masks. Decision recorded in .coder/ledger/2747-senegal-2021-crop-production.md §6"
+      - kind: mass-point
+        locator: "Senegal 2021-22 s16dq03a has 4 answers of 9999. Three sales report 9999 on quantity, value and kg together."
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, 2021-22 crop production (GH #2747)"
+  - file: 2021-22/Data/s16d_me_sen2021.dta
+    variable: s16dq05a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "2026-12-31 maintainer review for GH #2747, field-specific 16D masks. Decision recorded in .coder/ledger/2747-senegal-2021-crop-production.md §6"
+      - kind: mass-point
+        locator: "Senegal 2021-22 s16dq05a has 4 answers of 9999. Three sales report 9999 on quantity, value and kg together."
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, 2021-22 crop production (GH #2747)"
+  - file: 2021-22/Data/s16d_me_sen2021.dta
+    variable: s16dq13a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "2026-12-31 maintainer review for GH #2747, field-specific 16D masks. Decision recorded in .coder/ledger/2747-senegal-2021-crop-production.md §6"
+      - kind: mass-point
+        locator: "Senegal 2021-22 s16dq13a has 11 answers of 9999. Three sales report 9999 on quantity, value and kg together."
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, 2021-22 crop production (GH #2747)"
+  - file: 2021-22/Data/s16d_me_sen2021.dta
+    variable: s16dq06
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "2026-12-31 maintainer review for GH #2747, field-specific 16D masks. Decision recorded in .coder/ledger/2747-senegal-2021-crop-production.md §6"
+      - kind: mass-point
+        locator: "Senegal 2021-22 s16dq06 has 5 answers of 9999. Three sales report 9999 on quantity, value and kg together."
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, 2021-22 crop production (GH #2747)"
+  - file: 2021-22/Data/s16d_me_sen2021.dta
+    variable: s16dq05c
+    codes: [9999, 999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "2026-12-31 maintainer review for GH #2747, field-specific 16D masks. Decision recorded in .coder/ledger/2747-senegal-2021-crop-production.md §6"
+      - kind: mass-point
+        locator: "Senegal 2021-22 s16dq05c has 32 answers of 9999, plus one 999999 accounting for a quarter of the raw kg sum. Three sales report 9999 on quantity, value and kg together."
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, 2021-22 crop production (GH #2747)"
+
+  # GH #2774 (maintainer ruling 2026-12-31): a pay total of exactly 9,999 for
+  # non-family plot labour is missing in 2021-22.  CONTENTS.org, plot_labor entry.
+  # So is the one family answer of 9,999 days.
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq37b_1
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 2021-22 family answer of 9,999 days (household 70006, plot 1_3) is missing, with the original kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 1 cell of s16aq37b_1; every other 2021-22 family day answer in 16A.33 / 35 / 37 is 90 or less"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq39c_1
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 9 of the 35 cells (s16aq39c_1); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq41c_1
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 10 of the 35 cells (s16aq41c_1); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq43c_1
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 13 of the 35 cells (s16aq43c_1); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq43c_2
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 1 of the 35 cells (s16aq43c_2); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"
+  - file: 2021-22/Data/s16a_me_sen2021.dta
+    variable: s16aq43c_3
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-31, GH #2774: the 35 pay entries of exactly 9,999 in 2021-22 are missing, with the original value kept"
+      - kind: mass-point
+        locator: "s16a_me_sen2021.dta: 9,999 on 2 of the 35 cells (s16aq43c_3); every other 2021-22 pay answer in 16A.39 / 41 / 43 is a multiple of five francs"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-31 -- plot_labor: 2021-22 is served (GH #2774)'"

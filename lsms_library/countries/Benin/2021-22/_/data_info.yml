@@ -30,14 +30,13 @@ farm_participation:
 # block here:
 #   - `i` is built as `E2_<grappe><menage:03d>`, by mapping.i, so the raw ids of the two
 #     waves cannot meet.  The link is served by the committed crosswalk, _/updated_ids.json
-#     (GH #1705): id_walk renames the 6,815 linked households (PanelHH = Panel, less the 63
-#     whose whole pre-loaded roster is gone) onto their 2018-19 id; every other household
-#     keeps its E2_ id;
+#     (GH #1705 and #1738). The maps link 6,815 native panel households and 45
+#     inferred same-key continuations to their earlier IDs. All 6,860
+#     receive the panel weight proxy. The other 1,172 households retain E2_ IDs.
 #   - variable names survive where meanings do not: compare labels, not names;
 #   - the files are full grids where 2018-19's held only the answered lines, and s01
-#     and s04a carry 6,138 people who have left, with only why and when they left.
-#     They are left out, as ehcvm_individu leaves them; whether they belong in the
-#     roster is GH #1565's open decision.
+#     and s04a carry 6,138 people who have left.  The roster flags them (GH #1565).
+#     people_last7days and ehcvm_individu still cover current members only.
 
 sample:
     dfs:
@@ -51,6 +50,9 @@ sample:
                 - grappe
                 - menage
         myvars:
+            # Private input for mapping.sample. Only native panel links keep
+            # the weight proxy. A roster link carries a second key (#1738).
+            PanelHH: PanelHH
             # The documented stratum, department x milieu, as 2018-19's (GH #1575, extended
             # to this wave by the ruling of 2026-11-12, "Same rule as #1575").  The weights
             # file's own `strat` (24 numeric codes) is not read; _/CONTENTS.org, 2026-11-12,
@@ -70,7 +72,8 @@ sample:
         # ehcvm_welfare.hhweight on all 8,032.  No longitudinal weight is shipped, so
         # panel_weight is poids, as Togo, Niger and Mali 2021-22 -- and, since the
         # ruling of 2026-11-13 ("NA for unlinked", GH #1705), only on the households
-        # the crosswalk links: mapping.sample sets it NA on the others.  It is a
+        # the crosswalk links. That includes the 45 Non panel roster
+        # continuations (GH #1738, ruling 2026-12-31). It is a
         # CROSS-SECTIONAL weight on the linked households too; do not read it as a
         # longitudinal one.
         file: ehcvm_ponderations_ben2021.dta
@@ -132,10 +135,6 @@ household_roster:
                 - menage
             pid: membres__id
         myvars:
-            # s01q00aa, "is [NOM] still a member of this household?": the 6,138 who are not
-            # record why and when they left, and no sex, relationship or age.
-            # mapping.household_roster drops them.
-            StillMember: s01q00aa
             Sex: s01q01
             Relationship: s01q02
             Age:
@@ -148,6 +147,9 @@ household_roster:
                 - mapping:
                     Oui: 12
                     Non: 0
+            # GH #1565. Only an explicit Non flags a departure.
+            StillMember: s01q00aa
+            DepartureReason: s01q00b
     df_cover:
         file: s00_me_ben2021.dta
         idxvars:
