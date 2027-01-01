@@ -599,6 +599,45 @@ MINTED_UNIT_SPELLINGS = {
         'returned raw row the u its served row carries, so the two frames '
         'join.  It writes "Kg" exactly where the s16b_2021.py entry above '
         'does (the shared classifier decides both).'),
+    ('Senegal/_/s16b_2021.py', 'Sac (50 kg)'): (
+        'plot_inputs, GH #2485, second ruling of 2026-12-31: a sack of '
+        'mineral fertiliser (s16bq01 3-6) is given a stated weight of 50 kg. '
+        'Written only where the card says "Sac" (2018-19, 631 lines) or '
+        '"Sac Gros" on a line the classifier calls a likely sack (2021-22, '
+        '127 lines), with a positive quantity; three more such lines are '
+        'probably kilograms and keep the card unit.  Since the rulings on the '
+        'other sacks the same label is also written on 391 medium sacks of '
+        'mineral fertiliser (fertiliser-medium-sack-stated-50kg) and on seed '
+        'sacks Section 16C weighs at 50 kg: select by Derivation, not by '
+        'label.  Section 16C weights are computed labels (`sack_unit`, '
+        '"Sac (N kg)", 29 distinct in 2021-22), which this sweep cannot see: '
+        'tests/test_gh2485_senegal_input_sacks.py checks that each states '
+        'kilograms the transforms read.  Quantity stays the sack '
+        'count and Derivation carries fertiliser-sack-stated-50kg.  A '
+        'recorded unit given a stated size, not a fill for a missing unit; '
+        'the label states its own kilograms, so no price-ratio factor is '
+        'read.  Evidence: Senegal/_/CONTENTS.org.'),
+    ('Senegal/_/senegal.py', 'Sac (50 kg)'): (
+        'derivation_inputs replay of the same lines: it gives each returned '
+        'raw row the u its served row carries, so the two frames join.'),
+    ('Senegal/_/s16b_2021.py', 'Sac (25 kg)'): (
+        'plot_inputs 2021-22, GH #2485, ruling of 2026-12-31: a small sack '
+        '("Sac Petit", round 2) of mineral fertiliser is given a stated '
+        'weight of 25 kg (10 lines, fertiliser-small-sack-stated-25kg).  A '
+        'recorded unit given a stated size, not a fill for a missing unit; '
+        'Quantity stays the sack count.  Evidence: Senegal/_/CONTENTS.org.'),
+    ('Senegal/_/s16b_2021.py', 'Sac (78 kg)'): (
+        'plot_inputs 2021-22, GH #2485: the one groundnut seed sack line '
+        'Section 16C does not weigh (household 509006) is served at the mean '
+        'of its two estimates, 100 and 56 kg (rulings of 2026-12-31 and '
+        '2027-01-01, groundnut-seed-sack-mean-78kg).  A recorded "Sac Gros" '
+        'given a registered weight, not a fill for a missing unit.'),
+    ('Senegal/_/senegal.py', 'Sac (25 kg)'): (
+        'derivation_inputs replay of the small-sack lines: the u their '
+        'served rows carry.'),
+    ('Senegal/_/senegal.py', 'Sac (78 kg)'): (
+        'derivation_inputs replay of the groundnut line: the u its served '
+        'row carries.'),
 }
 
 #: A unit column, by subscript key or receiver text: ``u`` itself, or any

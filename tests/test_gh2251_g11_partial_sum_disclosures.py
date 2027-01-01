@@ -634,11 +634,20 @@ def test_senegal_held_data_7_reduction_sizing(held_sizing):
     assert fr['served_rows'] is None and fr['fertilizer_partial_plots'] is None
     assert fr['currently_dropped_by_fertilizer_rate'] is None
     npp = fr['numerator_nitrogen_partial_plots']
-    assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (1699, 871, 2236)
-    assert npp['by_wave']['2018-19']['plots_partial'] == 477
-    assert npp['by_wave']['2018-19']['plots_none'] == 1108
-    assert npp['by_wave']['2021-22']['plots_partial'] == 394
-    assert npp['by_wave']['2021-22']['plots_none'] == 1128
+    # 2021-22 moved with GH #2485 (4,625 'Sac Gros' uses read as Kg): before it
+    # the country was (984, 529, 2950) and 2021-22 was 52 partial, 1,842 none.
+    # Then the second #2485 ruling of 2026-12-31 stated 50 kg for 761 sacks of
+    # mineral fertiliser: before it (1699, 871, 2236), 2018-19 477 partial and
+    # 1,108 none, 2021-22 394 and 1,128.
+    assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (2447, 1245, 1490)
+    # 646 until the #2485 guard left household 486004's urea line unstated.
+    assert npp['by_wave']['2018-19']['plots_partial'] == 647
+    assert npp['by_wave']['2018-19']['plots_none'] == 724
+    # 439 and 1,042 (country (2171, 1086, 1766)) until medium and small sacks of
+    # mineral fertiliser were given 50 and 25 kg (ruling of 2026-12-31);
+    # 597 until the guard left two medium sacks unstated (2027-01-01).
+    assert npp['by_wave']['2021-22']['plots_partial'] == 598
+    assert npp['by_wave']['2021-22']['plots_none'] == 766
 
     # 4. total_labor_days: three omitted lines have pay and no days; the fourth is
     # the family total that is missing with its answer of 9,999

@@ -42,7 +42,10 @@ def build():
         labels = frame[column].dropna().unique()
         served = dict(zip(labels, served_unit_labels('Senegal', labels)))
         frame[column] = frame[column].replace(served)
-    frame = derive_sac_gros(frame, original, s16a)
+    # GH #2485 / #2848 (ruling @ligon 2026-12-31): Section 16C's seed kilograms
+    # and planted areas decide the seed lines the classifier leaves open.
+    s16c = get_dataframe('../Data/s16c_me_sen2021.dta', convert_categoricals=False)
+    frame = derive_sac_gros(frame, original, s16a, s16c)
     to_parquet(frame, 'plot_inputs.parquet')
 
 

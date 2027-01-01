@@ -79,7 +79,7 @@ net change in use labels is 4,625. The release check binds the classes and
 purchase decisions to their source positions and native keys in one digest.
 A different membership with the same class counts requires review.
 
-The current totals are 300,673.39 kg seed and 55,094.84 kg nitrogen.
+The current totals are 300,673.39 kg seed and 55,094.84 kg nitrogen. (Nitrogen is 63,464.84 kg since the second ruling, below.)
 The prior-unit counterfactual still gives 29,202.51 and 1,033.21 kg.
 Returning only the two new fields, two new keys and the changed use unit
 to the former layout recovers the previous full-row and key digest of
@@ -130,3 +130,74 @@ decoded 16B columns. Recover the #2214 row positions from its earlier
 derivation keys on this slice. The selected 16A tuples suffice to check
 the selected uses. The existing complete-source check remains necessary
 for all other uses. No production calculation or schema changes.
+
+## Second ruling, 2026-12-31: mineral fertiliser sacks at a stated 50 kg
+
+"No pricing, guessed sack capacity or new mass" above was the first ruling.
+The maintainer then ruled (GH #2485, same day) that a genuine large sack of
+mineral fertiliser is given a stated weight of 50 kg, labelled as derived:
+the 129 mineral `likely_sacks` of 2021-22 and the 632 plain `Sac` mineral
+lines of 2018-19. Served as `u = 'Sac (50 kg)'` with the recorded sack count
+under `Senegal::plot_inputs::fertiliser-sack-stated-50kg`. Seed, organic and
+phytosanitary sacks, `Sac moyen` and the ambiguous lines keep no weight. The
+classifier and its digest are unchanged. Measurements:
+`Senegal/_/CONTENTS.org`, "A sack of mineral fertiliser is 50 kg".
+
+### Guard for probable kilograms (ruling of 2026-12-31, "Accepted")
+
+Three stated sacks of mineral fertiliser look like kilograms (2018-19 486004;
+2021-22 468011, 470012). They are left unstated and unweighted under
+`Senegal::plot_inputs::fertiliser-sack-probable-kilograms`. Reused, not
+rebuilt: the classifier's sack-price screen (`SACK_PRICE_MEDIAN_MULTIPLE`,
+`SACK_PRICE_MIN_FCFA`, `MIN_PER_INPUT_PRICE_OBS`) for the purchase rule in
+2018-19, and its `vote_acq`, `rate_50kg_ha` and `RATE_UPPER_KG_HA` for the
+rate rule in 2021-22. The guard sits after the class digest, which is
+unchanged. The two rules select exactly the three ruled lines; no threshold
+was fitted. The rate rule is not applied to 2018-19 (5 further lines there,
+727.5 kg N, are not ruled). Nitrogen: 122,740.49 -> 121,590.49 kg (2018-19),
+63,464.84 -> 61,464.84 kg (2021-22).
+
+### The other input sacks (ruling of 2026-12-31)
+
+Medium (50 kg) and small (25 kg) sacks of mineral fertiliser; seed on use
+code 2 decided by Section 16C (kilograms, or sacks weighed by 16C), then by
+planted area; groundnut seed likely sacks at the mean of two estimates,
+78 kg. Seven registry keys in `Senegal/_/derivations.yml`, one per path.
+
+Reused: the #2485 classifier's frame (`classification`, `input_group`,
+record positions) and the large-sack mechanism (weight in the `u` label,
+`_with_key`, `u_native`). `transformations._parse_explicit_metric` already
+reads `Sac (N kg)`; `transformations.py` is not edited. New in
+`_/s16b_2021.py`: `seed_evidence_16c`, `classify_seed_sack_lines`,
+`_input_sack_decisions` (own digest, the classifier's is unchanged) and one
+`derive_*` per key.
+
+Definitions in force that this sits against, stated: the classifier does not
+use `vague`; the medium and small sack rules do, because codes 3 and 4 are
+sacks only on the ten-unit card of round 2. The study's 16B-to-16C crop map
+matched by name fragments; the map here is one code to one crop, which
+confirms the study's counts (356 kg, 39 sacks of the ambiguous lines); the
+verdicts differ on two lines (335003, 511011).
+
+2021-22 totals: nitrogen 61,464.84 -> 88,040.34 kg; seed 300,673.39 ->
+322,069.90 kg. Measurements: `Senegal/_/CONTENTS.org`, "The other input
+sacks of 2021-22".
+
+### Rulings of 2027-01-01 (after the review)
+
+(1) The guard covers the card's medium and small sacks: `card_sack_doubt`
+reuses `kilogram_priced_equal_purchase` and the classifier's
+`RATE_UPPER_KG_HA` / `compute_farm_area_ha`; 188001 and 192011 are unstated.
+(2) Groundnut: 16C first; 78 kg only where 16C has no kilograms (1 line).
+(3) `classify_seed_card_sacks` weighs round-2 seed on `Sac moyen` /
+`Sac Petit` by 16C (sack band only). A kilogram line keeps the 16B number.
+16C kilograms outside both bands decide nothing, and the planted-area test
+is then not asked (a reading of the ruling, stated in CONTENTS with the
+one-line alternative). Two flag keys, which change nothing served:
+`seed-16c-kilograms-above-rate-ceiling` (reuses the classifier's
+`_seed_rate_ceiling`) and `seed-16c-fits-neither-reading`. Ten #2485 sack
+keys in all. Site Q's report on 404014 is gone and is not restored: that
+would need a change to the shared screen; the neither flag marks the line.
+
+2021-22 totals: nitrogen 87,140.34 kg; seed 331,869.97 kg. Measurements:
+`Senegal/_/CONTENTS.org`, "Input sacks: the rulings of 2027-01-01".

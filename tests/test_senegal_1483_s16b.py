@@ -102,11 +102,22 @@ def adapter():
     imports = [node for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
     assert [(node.module, [x.name for x in node.names]) if isinstance(node, ast.ImportFrom)
             else (None, [x.name for x in node.names]) for node in imports] == [
-                ('copy', ['deepcopy']), (None, ['pandas']),
+                ('copy', ['deepcopy']), (None, ['numpy']), (None, ['pandas']),
                 ('hashlib', ['sha256']),
                 ('lsms_library._senegal_2021_sac_gros_audit',
                  ['classify_sac_gros_lines', 'find_sack_priced_mineral_purchases']),
-                ('lsms_library.derivations', ['union_keys'])]
+                # The #2485 guard reads the classifier's own ceiling, farm area
+                # and price screen.
+                ('lsms_library._senegal_2021_sac_gros_audit',
+                 ['RATE_UPPER_KG_HA', 'compute_farm_area_ha']),
+                ('lsms_library._senegal_2021_sac_gros_audit', ['RATE_UPPER_KG_HA']),
+                ('lsms_library._senegal_2021_sac_gros_audit',
+                 ['MIN_PER_INPUT_PRICE_OBS', 'SACK_PRICE_MEDIAN_MULTIPLE',
+                  'SACK_PRICE_MIN_FCFA']),
+                ('lsms_library.derivations', ['union_keys']),
+                # The flag on 16C kilograms reads the classifier's seed ceiling.
+                ('lsms_library._senegal_2021_sac_gros_audit', ['_seed_rate_ceiling']),
+                ('hashlib', ['sha256'])]       # the sack ruling's own digest
     spec = importlib.util.spec_from_file_location('senegal1483_pure', ADAPTER)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -474,11 +485,15 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
         raw['s16bq03b'] = pd.array([1, pd.NA], dtype='Int8')
     reads, writes, maps, rule = [], [], [], []
     parcels = pd.DataFrame({'grappe': [12.0], 'menage': [3.0], 's16aq24a': [98.0]})
+    # Section 16C: the seed kilograms the #2485 sack ruling reads.
+    crops = pd.DataFrame({'grappe': [12.0], 'menage': [3.0], 's16cq10a': [4.0]})
+    files = {'../Data/s16b_me_sen2021.dta': raw, '../Data/s16a_me_sen2021.dta': parcels,
+             '../Data/s16c_me_sen2021.dta': crops}
     def read(path, *, convert_categoricals):
-        assert path in ('../Data/s16b_me_sen2021.dta', '../Data/s16a_me_sen2021.dta')
+        assert path in files
         assert convert_categoricals is False
         reads.append(path)
-        return deepcopy(raw if path.endswith('s16b_me_sen2021.dta') else parcels)
+        return deepcopy(files[path])
     # GH #2343: stand-ins for the shared rule (tested in test_gh2343_manure_total_98.py);
     # here only that the driver hands it the projected frame and the s16a it read.
     def derive(frame, s16a):
@@ -496,9 +511,10 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
         writes.append(deepcopy(frame))
     # The decision step runs on the original household and parcel files.
     # Its release mask and the resulting cells are tested separately in #2485.
-    def decisions(frame, original, evidence):
+    def decisions(frame, original, evidence, seed_evidence):
         pd.testing.assert_frame_equal(original, raw, check_exact=True)
         pd.testing.assert_frame_equal(evidence, parcels, check_exact=True)
+        pd.testing.assert_frame_equal(seed_evidence, crops, check_exact=True)
         rule.append('decisions')
         return frame
     build = extract(DRIVER, ['build'], {'correct_s16b': correct_s16b, 'stamp_s16b': stamp_s16b,
@@ -531,7 +547,7 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
             build()
         assert writes == [] and rule == []
     assert reads == ['../Data/s16b_me_sen2021.dta'] + (
-        ['../Data/s16a_me_sen2021.dta'] if writes else [])
+        ['../Data/s16a_me_sen2021.dta', '../Data/s16c_me_sen2021.dta'] if writes else [])
     assert maps == ['harmonize_input', 'harmonize_seed_crop', 'u']
 
 
@@ -612,7 +628,7 @@ def test_actual_wave_writer_resolver_retains_wave_context_without_serializing(ad
     ns['_tmp_sibling'] = stop_before_serialization
     frame = module.s16b_plot_inputs(all_yes(1), **kwargs)
     build = extract(DRIVER, ['build'], {'correct_s16b': correct_s16b, 'stamp_s16b': stamp_s16b,
-        'derive_sac_gros': lambda data, original, parcels: data,
+        'derive_sac_gros': lambda data, original, parcels, crops: data,
         'get_dataframe': lambda *a, **k: all_yes(1),
         'get_categorical_mapping': lambda **k: {}, 'i': kwargs['household_id'],
         's16b_plot_inputs': lambda *a, **k: frame, 'to_parquet': ns['to_parquet'],

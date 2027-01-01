@@ -672,7 +672,9 @@ def apply_classification_scenario(
     """Return a counterfactual copy of Senegal 2021-22 ``plot_inputs`` under *scenario*.
 
     Never mutates *plot_inputs*.  Scenarios:
-      - ``'current'``: unchanged served table.
+      - ``'current'``: unchanged served table, in which sacks carry a stated
+        weight and some seed lines are 'Kg' since the rulings of 2026-12-31.
+        The other scenarios first put those rows back to the card's unit.
       - ``'before_2485_units'``: restore only the use units changed by #2485
         for the historical mass comparison. Keep earlier #2214 corrections.
         As in other scenarios the source frame's provenance is retained.
@@ -698,6 +700,19 @@ def apply_classification_scenario(
         out = df.set_index(idx_names)
         out.attrs = dict(plot_inputs.attrs)
         return out
+
+    # Later rulings of 2026-12-31 give sacks a stated weight ('Sac (N kg)' on
+    # a line the card records as a sack) and read some seed lines as 'Kg' on
+    # Section 16C or the planted area. Every scenario but 'current' starts
+    # from the use card.
+    if 'u_native' in df:
+        native = df['u_native'].astype('string')
+        ruled = (df['u'].astype('string').str.startswith('Sac (')
+                 & native.isin(['Sac Gros', 'Sac moyen', 'Sac Petit'])).fillna(False)
+        if 'Derivation' in df:
+            ruled |= df['Derivation'].astype('string').str.contains(
+                '::plot_inputs::seed-read-as-kilogram-by-', regex=False).fillna(False)
+        df.loc[ruled, 'u'] = native[ruled]
 
     cls_map = dict(zip(
         zip(classified['grappe'], classified['menage'], classified['s16bq01']),

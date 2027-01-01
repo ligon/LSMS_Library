@@ -2224,7 +2224,8 @@ Two further 2021-22 NPK uses take the 16A sack counts, corroborated by
 each purchase. One could plausibly use 100 kg sacks, which would double
 the assigned amount. Both use 50 kg here. Raw 2021-22 transport columns
 and all payments remain intact. The interpretation of =Sac Gros= on
-other 2021-22 uses is still open (GH #2485).
+other 2021-22 uses is still open (GH #2485).  [2026-12-31: ruled twice
+under #2485; see the two sections of that date below.]
 
 These are line-specific inferences. =Derivation= identifies each
 operation and =Country.derivation_inputs= returns the original answers.
@@ -2596,6 +2597,9 @@ lines (=omitted_no_unit_factor= 790 -> 299, =omitted_missing_quantity= 16 -> 507
 and 13 N-bearing fertilizer lines (577 -> 564, 1 -> 14; 2 of the 15 ambiguous
 mineral-fertilizer lines are Phosphate with 0 N share).
 Awaiting maintainer ruling under GH #2485 item 4 before changing any served unit.
+[2026-12-31: ruled.  Scenario (ii-a) is served, and for nitrogen scenario (iv)
+too, because the 129 mineral likely sacks now weigh a stated 50 kg; the seed
+and organic likely sacks do not.  See the two sections below.]
 
 * 2026-12-31 -- Senegal 16B use kilograms and a separate purchase flag (GH #2485)
 
@@ -2603,7 +2607,9 @@ The maintainer's 2026-12-31 decision resolves the pending use-unit ruling
 above.  The questionnaire and the released value labels still differ.
 The evidence by =vague= is consistent with different menus during fieldwork.
 The classifier does not use =vague= and cannot establish which screen an
-interviewer saw.
+interviewer saw.  (The later rules on =Sac moyen= and =Sac Petit= do use
+=vague=, for a different question: which card codes 3 and 4 belong to.  See
+"The other input sacks of 2021-22" below.)
 
 For 2021-22, =u_native= holds the label on the original use card, including
 =Sac Gros= on all 5,487 applied lines with =s16bq03b= code 2.  The classifier
@@ -2615,6 +2621,9 @@ change.  The other 860 uses keep =Sac Gros=, including 199 likely sacks,
 626 ambiguous uses and 35 missing quantities.  No new mass is assigned to
 any of them.  These classes remain available in
 =lsms_library._senegal_2021_sac_gros_audit.classify_sac_gros_lines=.
+[Later on 2026-12-31: a second ruling gives the 129 likely sacks of mineral
+fertiliser a stated 50 kg.  731 uses keep =Sac Gros= and no weight.  See "A
+sack of mineral fertiliser is 50 kg" below.]
 
 =Purchase_sack_price_unresolved= marks 16 mineral fertilizer purchases
 recorded in kilograms at or above 20 times their input's median price per
@@ -2633,7 +2642,8 @@ answers in file order, including blanks.  The historical sensitivity table
 above still describes the pre-ruling return.  The diagnostic calls that set
 of use units =before_2485_units=.  =current= now gives 300,673.39 kg of
 seed and 55,094.84 kg of nitrogen, scenario (ii-a).  The purchase flag has
-no effect on these totals.
+no effect on these totals.  [Later on 2026-12-31: =current= gives 63,464.84 kg
+of nitrogen; the other scenarios still start from the use card.]
 
 *The size of that movement, stated.*  =nitrogen_kg= on 2021-22 goes from
 1,033.21 to 55,094.84 kg (53 times) and =seed_kg= from 29,202.51 to
@@ -2649,6 +2659,8 @@ beside its 47 on code 1.  Reading every one of them as kilograms would give
 (urea 252, NPK 801, DAP 25, in recorded units).  =nitrogen_partial_plots=
 moves with it: 2021-22 households served 52 partial and 1,842 none before,
 394 and 1,128 now (=tests/test_gh2251_g11_partial_sum_disclosures.py=).
+[Later on 2026-12-31: 439 and 1,042, and 2018-19 is no longer unchanged; next
+section but one.]
 
 ** Reproducing the #2485 classification
 
@@ -2682,6 +2694,514 @@ one in the same order. Use the positions carrying =use-from-plot-sacks=
 for =reviewed_use_records= and those carrying =purchase-in-50kg-sacks=
 for =reviewed_purchase_records=. The default positions refer to the
 complete release before filtering. Keep =vague= for the price report.
+
+* 2026-12-31 -- A sack of mineral fertiliser is 50 kg (GH #2485, second ruling)
+
+*Ruling (@ligon, 2026-12-31).*  "A genuine large sack of mineral fertiliser is
+given a stated weight of 50 kg, labelled as derived."  It covers the mineral
+likely sacks of 2021-22 and the plain =Sac= mineral lines of 2018-19.  Seed
+sacks, =Sac moyen=, organic inputs, pesticides and the lines the classifier
+leaves ambiguous are not covered.
+
+*The idiosyncrasy.*  Senegal's 16B use card offers a sack with no size, and
+the purchase card offers no sack at all (gram, kilogram, tonne, litre, cart).
+So a household that used "2 sacks" of urea usually bought "100 Kilogramme" of
+it, and no Senegal file states what a sack weighs.  Five other EHCVM
+countries print =Sac(50kg)= on the card.
+
+*Mineral fertiliser* is =s16bq01= 3 urea, 4 phosphates, 5 NPK and 6 DAP and
+other inorganic fertiliser, in both waves: the classifier's group.  Phosphate
+has no nitrogen share but its bag is the same bag, so it is included.
+
+*What is served.*  On the lines below, =u= is =Sac (50 kg)= and =Derivation=
+carries =Senegal::plot_inputs::fertiliser-sack-stated-50kg=.  =Quantity= is
+still the number of sacks the household reported.  =nitrogen_kg= reads 50 kg
+off the label, as it does for the sized sacks of other countries.  Within
+=plot_inputs= that label occurs on these lines only.
+
+| wave | lines | urea | NPK | DAP+ | phosphate | sacks | kg at 50 | kg N |
+|-
+| 2018-19 | 632 | 255 | 260 | 65 | 52 | 3,101.1 | 155,055 | 39,994.10 |
+| 2021-22 | 129 | 57 | 59 | 9 | 4 | 625 | 31,250 | 8,370.00 |
+
+- 2018-19: applied lines with a positive quantity whose unit, after the #2214
+  corrections, is =Sac= (code 6).  The other 379 =Sac= lines keep =Sac=: seed
+  198, manure 121, compost 26, pesticide 17, fungicide 11, herbicide 6.
+- 2021-22: the lines on use code 2 (=Sac Gros=) that
+  =classify_sac_gros_lines= calls =likely_sacks=.  25 are in vague 1 and 104
+  in vague 2.  The other 70 likely sacks (organic 39, seed 30, phytosanitary
+  1), the 626 ambiguous lines and the 35 blank quantities keep =Sac Gros=:
+  731 lines.  =Sac moyen= (592) and =Sac Petit= (333) are untouched.
+
+Both counts equal the ruling's (632 and 129).
+
+*Why a label and not kilograms.*  #2214 turned 18 reviewed lines into
+kilograms (quantity times 50, unit =Kg=).  Here the quantity stays as answered
+and the unit states the weight, because that is how the other EHCVM countries'
+sized sacks are served and every transform already reads it, and because the
+answer then needs no recovery.  Spellings differ by country (Burkina Faso's
+inputs =Sac (50 kg)=, Niger's =Sac de 50 kg=, Côte d'Ivoire's =Sac(50kg)=);
+this is the spelling Senegal's own food units already use.  The original label is =u_native= in 2021-22
+(=Sac Gros=).  2018-19 has no =u_native= column (deferred: adding it changes that wave's
+column set, so both waves should gain it once, with #2848); there =Sac (50 kg)= can only
+have been =Sac=.  =Country('Senegal').derivation_inputs(key)= returns the
+filed 16B answers for both waves (761 lines) on the served keys.
+
+*The purchase on the same line is not changed.*  684 of the 761 lines bought
+the input, 654 of them in =Kg=.  Kilograms bought per sack used:
+
+| wave | bought in Kg | exactly 50 | 25 | 100 | above 50 | below 20 | equal to the sack count |
+|-
+| 2018-19 | 554 | 460 | 21 | 8 | 25 | 19 | 7 |
+| 2021-22 | 100 | 77 | 7 | 2 | 3 | 7 | 7 |
+
+The "exactly 50" column counts the served purchase.  Seven of the 2018-19
+lines and three of the 2021-22 lines in it carry
+=Senegal::plot_inputs::purchase-in-50kg-sacks= (#2214): their filed purchase
+is the sack count, which #2214 multiplied by 50, so they are 50 by
+construction and are not evidence.  On filed answers the key's own lines are
+at exactly 50 on 453 of 554 and 74 of 100.  The ruling quotes the study's
+504 of 657 (2018-19 =Sac= lines of every input, filed answers) and 74 of
+100; both are right.
+
+On the 14 lines where kilograms bought equal the sack count, the price
+settles it (review of 2026-12-31).  Thirteen are priced per sack, 20 to 59
+times the kilogram median: the purchase was in sacks and the use stands
+(seven carry =Purchase_sack_price_unresolved= in 2021-22; six in 2018-19,
+which has no such column).  One is priced per kilogram: 2018-19 486004,
+below.  Neither side is corrected here.
+
+*Measured, cold* (private roots, =e4ed42d73= against this change).
+
+| | 2018-19 before | after | 2021-22 before | after |
+|-
+| =nitrogen_kg= total, kg | 82,746.39 | 122,740.49 | 55,094.84 | 63,464.84 |
+| households with a row (positive) | 932 (909) | 1,318 (1,288) | 767 (759) | 853 (844) |
+| households partial / none | 477 / 1,108 | 646 / 724 | 394 / 1,128 | 439 / 1,042 |
+| fertiliser lines with no unit factor | 598 | 18 | 577 | 452 |
+
+=seed_kg= is frame-equal (381,719.10 and 300,673.39 kg).  Every other
+=plot_inputs= cell is equal: only =u= on the 761 lines and their =Derivation=
+move.  The Site Q reports on =plot_inputs= are the same three as before.
+=fertilizer_rate= raises a =ValueError= for Senegal by design, the same on
+the base commit: the numerator has no =plot_id= level to join area on
+(household-grain 16B; Refs #1696).
+
+*Rates to distrust.*  Nitrogen per hectare of the household's plots
+(=plot_features= =Area=) is above 400 kg N/ha for 61 households in 2018-19
+(47 before) and 16 in 2021-22 (11 before).  Of the 19 new ones, 10 have less
+than 0.1 ha recorded, so the area is the doubt there.  The others include
+2021-22 468011, 50 sacks of urea on 0.25 ha; 470012, 100 sacks of NPK on
+0.75 ha; 2018-19 486004, 50 sacks of urea beside a purchase of 50 kg; 316012,
+41 sacks of urea beside 1,025 kg bought.  They are served as stated.  Senegal
+declares no =comparable_sets.yml=, so the purchase-above-use screen does not
+run here, before or after.
+
+*Three households that are probably kilograms: left unstated* (guard ruling,
+@ligon 2026-12-31, "Accepted"; review of 2026-12-31).  Their lines keep the
+card's unit (=Sac=, =Sac Gros=) and so have no weight, =Quantity= is the
+answer, and =Derivation= carries
+=Senegal::plot_inputs::fertiliser-sack-probable-kilograms=.  So 631 and 127
+lines are stated at 50 kg, not the 632 and 129 of the tables above, which
+describe the ruling before the guard.
+
+- 2018-19 486004 (0.66 ha): 50 =Sac= of urea, bought as 50 kg for 8,000 FCFA,
+  160 FCFA/kg against a wave median of 190.  1,150 kg N if sacks; 23 if
+  kilograms.
+- 2021-22 468011 (0.25 ha): 50 =Sac Gros= of urea, no purchase; 10,000 kg of
+  product per hectare at 50 kg.  1,150 kg N if sacks; 23 if kilograms.
+- 2021-22 470012 (0.75 ha): 100 =Sac Gros= of NPK, no purchase; 6,667 kg per
+  hectare.  850 kg N if sacks; 17 if kilograms.
+
+They are selected by two rules and not by a list, and both rules use only
+thresholds the #2485 classifier already had (=_/s16b_2021.py=):
+
+- /Purchase/ (2018-19): the same input was bought in =Kg=, in the same number
+  as the sacks used, at a kilogram price, that is below the classifier's sack
+  screen (20 times the input's median price per kilogram and 5,000 FCFA a
+  unit).  This is the classifier's =kg_purchase_exact_match=, which the
+  2018-19 file never went through.  Of the 632 lines, 7 have a served purchase
+  equal to the count; 6 are priced per sack (5,000 to 11,875 FCFA a unit) and
+  stay stated; 486004 is the seventh.  (Seven more equal-count lines on filed
+  answers are #2214 purchases, already multiplied by 50.)
+- /Rate/ (2021-22): the classifier calls the line a likely sack with no
+  purchase or gift vote, and at 50 kg a sack it exceeds the classifier's own
+  ceiling of 600 kg of product per hectare of the household's farm
+  (=RATE_UPPER_KG_HA=, the 16A area).  Of the 129 lines, 27 have no purchase
+  or gift vote; two exceed the ceiling (10,000 and 6,667 kg/ha) and the next
+  is at 235.  Four lines above the ceiling have a purchase at 50 kg a sack
+  and stay stated: there the area is the doubt.
+
+The rate rule is *not* applied to 2018-19.  There the card says =Sac=; in
+2021-22 code 2 is a kilogram on most lines, so "sack" is itself an inference.
+The review measured what the rate rule would take in 2018-19 with no purchase
+or gift confirmation: 5 lines on the 16A area (727.5 kg N; 132007, 78 sacks of
+DAP on 5.13 ha, is 702 of it).  They are served as stated; not ruled.
+
+The lines are not read as kilograms either: their 23, 23 and 17 kg N are not
+served.  =nitrogen_kg= is 121,590.49 kg in 2018-19 (122,740.49 with all 632
+stated) and 61,464.84 kg in 2021-22 (63,464.84).  Households with a row are
+unchanged (1,318 and 853): each of the three has another fertiliser line.
+Lines with no unit factor: 19 and 454 (18 and 452).
+=Country('Senegal').derivation_inputs(key)= returns the three filed lines,
+with the household's 16A parcel answers for the two of 2021-22.
+
+*Still without a weight* when this landed: 2021-22 =Sac moyen= mineral lines
+and the 15 ambiguous mineral lines; both waves, every seed, organic and
+phytosanitary sack.  The medium and small mineral sacks and part of the
+2021-22 seed sacks have since been ruled: next section.
+
+*Cost.*  Senegal re-warms: both wave scripts, =_/s16b_2021.py= and
+=_/senegal.py= are build inputs of every table.  No other country moves.
+
+*Tests.*  =tests/test_gh2485_senegal_fertiliser_sack_50kg.py=; re-pinned:
+=test_gh2485_senegal_2021_sac_gros.py=, =test_gh2251_g11_partial_sum_disclosures.py=,
+=test_gh1482_tonne_plot_inputs_burkina_nonisa.py= (the tonne share of 2018-19
+nitrogen falls from 5.18% to 3.49% because the total rose).
+
+* 2026-12-31 -- The other input sacks of 2021-22 (GH #2485, #2848, ruling of 2026-12-31)
+
+*Amended by the rulings of 2027-01-01, next section: counts there are what is
+served.*  Changed: 391 medium sacks, not 393 (the guard); 16C weighs 137 seed
+sacks, not 44 (groundnut and the card's medium and small sacks); the planted
+area is asked on 64 lines, not 96 (11 kilograms, 3 sacks); 78 kg on one line,
+not 16.
+
+The maintainer ruled on the sacks the 50 kg change left without a weight
+(@ligon, 2026-12-31, on #2485).  Four rules, seven registry keys, one per
+path.  On every line =Quantity= is the number the household gave and
+=u_native= the card's label; only =u= and =Derivation= change.  2018-19 does
+not move: its 632 mineral =Sac= lines were already stated at 50 kg above (the
+study sized those same lines), and its seed sacks are outside this ruling.
+Every count below was re-measured from =s16b_me_sen2021.dta=,
+=s16a_me_sen2021.dta= and =s16c_me_sen2021.dta=.
+
+| rule | key (=Senegal::plot_inputs::=...) | lines | served =u= |
+|------+-----------------------------------+-------+------------|
+| medium sack of mineral fertiliser | =fertiliser-medium-sack-stated-50kg= | 393 | =Sac (50 kg)= |
+| small sack of mineral fertiliser | =fertiliser-small-sack-stated-25kg= | 10 | =Sac (25 kg)= |
+| seed, 16C says kilograms | =seed-read-as-kilogram-by-16c= | 360 | =Kg= |
+| seed, 16C says sacks | =seed-sack-weighed-by-16c= | 44 | =Sac (N kg)= |
+| seed, planted area says kilograms | =seed-read-as-kilogram-by-planted-area= | 24 | =Kg= |
+| seed, planted area says sacks | =seed-sack-by-planted-area-unweighed= | 8 | =Sac Gros= (no weight) |
+| groundnut seed likely sacks | =groundnut-seed-sack-mean-78kg= | 16 | =Sac (78 kg)= |
+
+*=Sac (50 kg)= is now three rules' label* in 2021-22 (127 large sacks, 393
+medium sacks, 17 seed sacks weighed by 16C).  Select rows by =Derivation=,
+never by the label.
+
+** 1. Medium and small sacks of mineral fertiliser
+
+Use code 3 (=Sac moyen=) is 50 kg and code 4 (=Sac Petit=) 25 kg, for urea,
+phosphates, NPK and DAP with a positive quantity, *in visit round 2 only*.
+Codes 3 and 4 are those sacks only on the ten-unit card, and every one of the
+832 uses on codes 6 to 10 is in round 2; in round 1 the screen was the
+five-unit card, where 3 is a tonne and 4 a litre.  This uses =vague=, which
+the code-2 classifier deliberately does not: there the question is kilogram
+against sack within one card, here it is which card the code belongs to.
+
+- Code 3, mineral, positive: 395 lines, 393 in round 2 (urea 162, phosphate 6,
+  NPK 200, DAP 25; 2,081.5 sacks).  308 bought the input in kilograms:
+  exactly 50 kg per sack on 264, 25 on 13, 100 on 3, the same number as the
+  sacks on 4; median 50.  The two round-1 lines are one household's urea and
+  phosphate, "1" used and 1 bought in purchase code 3 (tonne) for 100,000
+  FCFA: tonnes, left as =Sac moyen=.
+- Code 4, mineral, positive: 20 lines, 10 in round 2 (urea 4, NPK 4, DAP 2;
+  28 sacks).  7 bought in kilograms, all 7 exactly 25 kg per sack.  The 10
+  round-1 lines are litres by the card (265 of that round's 281 code-4 lines
+  are phytosanitary), left as =Sac Petit=.  4 of the 7 priced ones cost
+  10,000 to 11,000 FCFA a unit, a sack price: they may be sacks, and the file
+  cannot say (at most about 300 kg of product).
+
+*Decided on 2027-01-01: option (b), next section.*  Two of the 393 fit the purchase rule of the guard
+above: households 188001 and 192011 each used 50 medium sacks of DAP and
+bought 50 Kg (for 30,000 and 10,000 FCFA: 600 and 200 FCFA/kg, median 240).
+The guard ruling names large sacks; the ruling here says a medium sack is
+50 kg, and they are served so: 450 kg N each.  As kilograms they would be 9
+each.  Options: (a) as served; (b) extend the guard's purchase rule to medium
+and small sacks, which leaves these two unstated (-900 kg N) and touches no
+other line.
+
+** 2. Seed: Section 16C's kilograms
+
+Section 16C asks, per parcel and crop, the seed used (=s16cq10a=, unit
+=s16cq10b=: 1 grams, 2 kilograms; the amount 9999 and any other unit are no
+answer: 418 rows).  The household's 16C kilograms for a crop are summed and
+compared with the 16B number on every code-2 seed line the classifier does
+not call kilograms (491 ambiguous, 30 likely sacks), except the 16 groundnut
+likely sacks of rule 4:
+
+- 0.5 to 2 times the 16B number: the number is kilograms.  356 ambiguous
+  lines and 4 likely sacks (3 millet, 1 cowpea: 16C overrides the
+  classifier's sack call).  *The 16B number is served, not the 16C
+  kilograms*: 4,769.55 units against 4,761.25 kg in 16C; the two are equal
+  on 313 of the 360 lines.
+- 25 to 200 times, with every parcel of the crop answered: the number is
+  sacks, and a sack weighs the line's own 16C kilograms per sack.  39
+  ambiguous lines and 5 likely sacks; 177.5 sacks, 12,456 kg.  Weights: 50 kg
+  on 17 lines, 100 on 14, 25 and 60 on 2 each, and 26, 33.33, 36, 56, 70, 75,
+  160, 166.67 and 200 on one each.
+- Anything else (32 ambiguous lines), or no 16C answer (64): 16C is silent.
+
+The study's counts are confirmed (of the ambiguous lines 16C settles 395: 356
+as kilograms, 39 as sacks), *with two lines different* (next section, "The
+crop map").  The study matched 16B
+seed codes to 16C crops by name fragments, which missed the vegetable seeds
+(=ognon= against =Oignon=) and folded tubers and other cereals into groups.
+The map here (=SEED_CROPS_16C=) is one 16B code to the one 16C crop of the
+same name; other cereals (15), tubers (20), 21, 29 and other seed (36) have no
+16C crop and no 16C evidence.  Same counts, 4,751 units on the ambiguous
+kilogram branch against the study's 6,751.
+
+*The weight lives in the label*, =Sac (N kg)=, where =seed_kg= reads it.  Two
+lines do not divide evenly (500 kg over 3 sacks and over 15) and are written
+to two decimals, =Sac (166.67 kg)= and =Sac (33.33 kg)=: served kilograms are
+12,455.96, 0.04 below 16C.  The alternative is a kilogram column on
+=plot_inputs=, which the table does not have.
+
+** 3. Seed: the planted area, where 16C is silent
+
+On the 96 ambiguous lines 16C leaves open, the 16B number per hectare of the
+crop's planted area is set against a seed-rate band for the crop, as
+kilograms and as 50 and 100 kg sacks.  Planted area: parcel area (GPS
+=s16aq47= where positive, else the farmer's estimate) times the crop's share
+(1 on a pure stand, =s16cq08= percent on a mixed one), summed over the
+household's parcels of the crop.  Bands, kg/ha (=SEED_RATE_BAND_KG_HA=, the
+study's: about the 5th to 90th percentile of the survey's own 16C rates on
+pure stands): millet 1-15, sorghum 2-25, maize 5-60, rice 20-250, cotton
+5-60, sesame 1-15, cowpea 3-60, groundnut 20-250.  Other crops have no test.
+
+- Fits as kilograms and at neither sack size: kilograms.  24 lines, 232 kg.
+- Fits only as sacks: sacks.  8 lines, 37.5 sacks (groundnut 4, rice 2, maize
+  1, cotton 1).  *The ruling gives no weight for such a sack*, so they are
+  flagged and stay =Sac Gros=, unweighed.
+- Neither (25 lines) or no test (39): undetermined, =Sac Gros=, no key.
+
+The rule is the study's, and it is a choice.  Where both answer on ambiguous
+lines it agrees with 16C on 263 of 270.  Sensitivity on the 96 lines,
+kilograms / sacks called: bands as given 24 / 8; halved 33 / 6; doubled
+7 / 21; widened on both sides 30 / 16.  (On all 491 ambiguous lines the test
+alone settles 302; 212 to 407 as the bands move, as the study found.)  It is
+applied only where 16C is silent, and only to ambiguous lines: a likely sack
+16C does not settle keeps the classifier's call and no weight (5 lines).
+
+** 4. Groundnut seed sacks: 78 kg, the mean of two estimates
+
+The 16 groundnut seed lines the classifier calls likely sacks (50.5 sacks)
+are served at =Sac (78 kg)=.  Two sources disagree: kilograms bought per sack
+used say 100 kg (exactly 100 on 10 of the 16; the others 60, 60, 65, 50, 37.5
+and 25), and the study's price estimate says 55.9 kg (95% interval 39.7 to
+78.7, n = 16; *not re-run here*).  The mean of 100 and 56 is a registered
+derivation, basis =modelling-choice=; its =derivation_inputs= returns the 16B
+line, the kilograms bought, the household's 16C seed for groundnut and both
+source weights.  At 78 kg the lines are 3,939 kg; at 100, 5,050; at 56, 2,828.
+
+*Reversed on 2027-01-01 (next section): 16C first, 78 kg only where it is
+silent.*  As first built, the rule set aside the line's own 16C.  15 of the 16 households record
+groundnut seed in 16C: 4,585 kg for their 47 sacks, 97.6 kg a sack, which
+rule 2 would have served.  They are served 3,666 kg.  The ruling names these 16 lines, so
+rule 4 takes them first.
+
+** Totals, 2021-22 (2018-19 unchanged)
+
+| | before | after |
+|---+--------+-------|
+| =nitrogen_kg=, kg | 61,464.84 | 88,040.34 |
+| households with a nitrogen row (positive) | 853 (844) | 1,129 (1,122) |
+| nitrogen lines with no unit factor | 454 | 57 |
+| =seed_kg=, kg | 300,673.39 | 322,069.90 |
+| households with a seed row | 2,212 | 2,274 |
+| seed lines with no unit factor | 790 | 346 |
+| rows with a unit this ruling changed | | 847 |
+
+"Before" is the table with the guard above.  Nitrogen: medium sacks
++26,376.25 kg, small +199.25.  Seed: 16C kilograms +4,769.55, 16C sacks
++12,455.96, planted-area kilograms +232, groundnut +3,939.  Both waves
+together: nitrogen 209,630.83 kg, seed 703,789.00 kg.  No column but =u= and
+=Derivation= differs on any row (row-by-row against the earlier build).
+
+*Still without a weight, 2021-22* (all served with the card's unit, counted
+by =nitrogen_partial_plots= / =seed_partial_plots=): 77 positive seed lines on
+=Sac Gros= (64 undetermined, 8 planted-area sacks, 5 likely sacks with no 16C
+answer); seed in medium sacks (89 served rows; 84 positive round-2 lines) and small
+sacks (24; 21), which the ruling does not name; every organic and phytosanitary sack; the 15 ambiguous
+mineral lines and the 2 guard lines.  2018-19: 198 seed =Sac= lines and the
+organic and phytosanitary ones.
+
+*Cost.*  Senegal re-warms (both wave scripts, =_/s16b_2021.py=, =_/senegal.py=
+and the audit module are build inputs); 2021-22 =plot_inputs= now also reads
+=s16c_me_sen2021.dta=.  No other country moves.  Membership of the seven
+decisions is pinned by a digest of its own (=_SACK_DECISION_DIGEST=); the
+classifier's digest is unchanged.
+
+*Tests.*  =tests/test_gh2485_senegal_input_sacks.py=.
+
+* 2027-01-01 -- Input sacks: the rulings of 2027-01-01 (GH #2485, #2848)
+
+The maintainer ruled on what the section above left open (@ligon, 2027-01-01,
+on #2485), after the review of that build.  *Where this section and the one
+above disagree, this one is what is served*; the section above is kept as the
+record of the first build.  Every count was re-measured from the three
+released files and from a cold build.
+
+1. *The guard covers medium and small sacks.*  188001 and 192011 (50 =Sac
+   moyen= of DAP each, 50 Kg bought for 30,000 and 10,000 FCFA) are left
+   unstated: =u= stays =Sac moyen=, no weight, key
+   =fertiliser-sack-probable-kilograms=.  -900 kg N.
+2. *Groundnut.*  Where 16C records the household's groundnut seed kilograms,
+   the sack is weighed by them, like any other seed sack (15 of the 16 lines:
+   47 sacks, 4,585 kg).  The 78 kg mean is for the one line 16C does not
+   cover (509006: 3.5 sacks, 350 Kg bought; 273 kg).
+3. *"Use 16C" also weighs seed in medium and small sacks* (round 2).  A
+   kilogram line keeps the 16B number.  16C kilograms outside both bands
+   decide nothing: the line stays unweighed.
+
+| rule | key (=Senegal::plot_inputs::=...) | lines | served =u= |
+|------+-----------------------------------+-------+------------|
+| medium sack of mineral fertiliser | =fertiliser-medium-sack-stated-50kg= | 391 | =Sac (50 kg)= |
+| small sack of mineral fertiliser | =fertiliser-small-sack-stated-25kg= | 10 | =Sac (25 kg)= |
+| mineral sack, probably kilograms | =fertiliser-sack-probable-kilograms= | 4 (+1 in 2018-19) | card's unit, no weight |
+| seed, 16C says kilograms | =seed-read-as-kilogram-by-16c= | 360 | =Kg= |
+| seed, 16C says sacks | =seed-sack-weighed-by-16c= | 137 | =Sac (N kg)= |
+| seed, planted area says kilograms | =seed-read-as-kilogram-by-planted-area= | 11 | =Kg= |
+| seed, planted area says sacks | =seed-sack-by-planted-area-unweighed= | 3 | =Sac Gros= (no weight) |
+| groundnut seed sack, no 16C | =groundnut-seed-sack-mean-78kg= | 1 | =Sac (78 kg)= |
+| flag: 16C kilograms above the rate ceiling | =seed-16c-kilograms-above-rate-ceiling= | 28 | (unchanged: =Kg=) |
+| flag: 16C fits neither reading | =seed-16c-fits-neither-reading= | 32 | (unchanged: =Sac Gros=) |
+
+The two flags change nothing served; they ride beside the line's other key
+(=+=).  =Country('Senegal').derivation_inputs(key)= returns the filed lines of
+each of the ten.
+
+** The guard on the card's sacks
+
+=card_sack_doubt= (=_/s16b_2021.py=) applies both rules of the guard to the
+403 round-2 mineral lines on =Sac moyen= and =Sac Petit=.  /Purchase/: the
+input was bought in =Kg=, in the same number as the sacks used, at a kilogram
+price (the classifier's =kg_purchase_exact_match= and its sack-price screen):
+2 lines, the two above (600 and 200 FCFA/kg; DAP's median is 240).  /Rate/:
+no purchase and no gift, and at 50 kg more than 600 kg of product per hectare
+of the farm (25 kg on a small sack): 0 lines.  Two other medium lines have
+the equal-number purchase and are priced per sack (380009: 6 for 48,000 FCFA;
+446005: 1 for 13,000); they stay stated.  The wave script checks that the rule
+on the served frame names the same lines as the rule on the filed answers.
+
+** Seed and Section 16C: the order of the tests
+
+For a seed line on =Sac Gros= the classifier does not call kilograms (491
+ambiguous, 30 likely sacks):
+
+1. 16C kilograms 0.5 to 2 times the number: kilograms; the 16B number is
+   served.  360 lines (356 ambiguous, 4 likely sacks), 4,769.55 units against
+   4,761.25 kg in 16C.  The two differ on 47 lines (271.7 kg gross, 8.3 net).
+2. 16C kilograms 25 to 200 times the number, every parcel of the crop
+   answered: sacks at the line's own kilograms per sack.  59 lines (39
+   ambiguous, 20 likely sacks, 15 of them the groundnut lines): 224.5 sacks,
+   17,040.96 kg served.
+3. 16C records kilograms that fit neither band: nothing is decided and *the
+   planted area is not asked*.  32 lines (all ambiguous; 3,397.5 units
+   against 1,384.52 kg in 16C), flagged =seed-16c-fits-neither-reading=,
+   =Sac Gros=, no weight.
+4. 16C records no kilograms: a groundnut likely sack is 78 kg (1 line); an
+   ambiguous line goes to the planted-area test of the section above (64
+   lines: 11 kilograms, 181 kg; 3 sacks, unweighed; 50 undetermined); another
+   likely sack keeps the classifier's call and no weight (5 lines).
+
+Step 3 is a reading of "16C outside both bands stays unweighted", and it
+changes the first build: there the planted-area test also ran on those 32
+lines and called 13 kilograms (51 units) and 5 sacks.  Those 18 calls are
+gone; the other reading is a one-line change in =classify_seed_sack_lines=
+(=tested= without =~answered=).
+
+For a seed line on =Sac moyen= or =Sac Petit= in round 2
+(=classify_seed_card_sacks=): only step 2.  The card says sack, so the
+kilogram band is not read.  67 medium lines (160.2 sacks, 7,622.07 kg) and 11
+small (32 sacks, 1,310 kg) are weighed; the served weights run from 25 to 120
+kg (50 kg on 45 of the medium lines, 25 on 9 of the small).  Not weighed: 5
+medium lines whose 16C kilograms about equal the number (62.5 units, 63 kg:
+probably kilograms, not served so); 5 medium and 6 small outside both bands;
+7 and 4 with no 16C kilograms.  Round 1 lines on codes 3 and 4 (4 and 3 seed
+lines) are the five-unit card's tonne and litre and are left alone.
+
+** The flag on oversize kilograms
+
+28 of the 360 kilogram lines are above the classifier's own seed ceiling for
+the crop on the household's farm area (=_seed_rate_ceiling=; a farm of no
+area counts): 2,089 of the 4,769.55 kg.  Groundnut 12, millet 6, rice 5,
+maize 3, cowpea 2.  E.g. 563008: 100 kg of groundnut and 100 kg of maize on
+0.02 ha.  The ruling says to use them, and they are served; the key
+=seed-16c-kilograms-above-rate-ceiling= marks them.  Sack lines are not
+screened this way, and none is flagged.  The review's recount on the 137, at
+their 16C weight: 23 lines (7,125 kg) are above the planted-area band's
+ceiling (=Sac Gros= 12 / 6,400 kg, of which groundnut 418002 is 1,200; =Sac
+moyen= 9 / 650; =Sac Petit= 2 / 75); 8 lines (1,700 kg; 5 large, 3 medium)
+are above the classifier's ceiling on the farm area, the flag's own test.
+336008 (10 sacks = 500 kg of carrot seed) is among the 8 and not the 23:
+carrot has no band.
+
+** Site Q no longer names household 404014
+
+404014 reports 2,000 =Sac Gros= of maize seed; its purchase and its 16C both
+say 20 kg.  Before these rulings Site Q named the line, because 124 positive
+maize seed rows shared the unit.  Most of those rows are =Kg= now, the cell
+has 14, the screen's ladder moves to a coarser cell and the line is no longer
+above 100 times its reference.  The screen itself is shared and is not
+changed here.  The line is one of the 32 of step 3 and carries
+=seed-16c-fits-neither-reading=; it has no weight, so it adds nothing to
+=seed_kg=.  Site Q reports on =plot_inputs=: 3 before, 2 now (one per wave).
+
+** The crop map
+
+=SEED_CROPS_16C= is one 16B seed code to the one 16C crop of the same name,
+read off both value-label cards: 22 pairs (squash, 16B 29 to 16C 35, was
+added; no line depends on it).  Against the study's name-fragment map the
+verdicts on the 491 ambiguous lines differ on *two lines*: 335003 (2,000
+tuber cuttings; the study read kilograms against 2,000 in 16C, here code 20
+has no 16C crop) and 511011 (0.25 of =Combo= seed, here matched to 16C gombo,
+0.25 kg; unmatched in the study).  One out, one in: 356 and 39 in both.
+
+** Labels
+
+=Sac (N kg)= is a family, not a unit: 30 distinct labels in 2021-22 (29
+computed from 16C on the 137 weighed seed sacks, and =Sac (78 kg)=), each
+stating kilograms =_parse_explicit_metric= reads.  =Sac (50 kg)= is three
+rules' label (127 large sacks, 391 medium, 63 seed sacks weighed by 16C) and
+=Sac (25 kg)= two (10 small sacks, 15 seed sacks).  Select rows by
+=Derivation=, never by label.  =tests/test_962_unit_sentinel.py= lists the
+fixed labels (50, 25 and 78 kg); it cannot see a computed one, which
+=tests/test_gh2485_senegal_input_sacks.py= checks instead.
+
+** Totals, 2021-22 (2018-19 unchanged: 121,590.49 kg N, 381,719.10 kg seed)
+
+| | guard only | first build | now |
+|---+------------+-------------+-----|
+| =nitrogen_kg=, kg | 61,464.84 | 88,040.34 | 87,140.34 |
+| households with a nitrogen row (positive) | 853 (844) | 1,129 (1,122) | 1,129 (1,122) |
+| nitrogen lines with no unit factor | 454 | 57 | 59 |
+| =seed_kg=, kg | 300,673.39 | 322,069.90 | 331,869.97 |
+| households with a seed row | 2,212 | 2,274 | 2,302 |
+| seed lines with no unit factor | 790 | 346 | 281 |
+| rows whose =u= these rulings changed | | 847 | 910 |
+
+Nitrogen: medium sacks +25,476.25 kg, small +199.25.  Seed: 16C kilograms
++4,769.55; 16C sacks +17,040.96 (large), +7,622.07 (medium), +1,310 (small);
+planted-area kilograms +181; groundnut +273.  Both waves: nitrogen
+208,730.83 kg, seed 713,589.07 kg.
+
+*Still without a weight, 2021-22*: 90 positive seed lines on =Sac Gros= (32
+flagged neither, 3 planted-area sacks, 5 likely sacks with no 16C, 50
+undetermined); 22 seed rows on =Sac moyen= and 13 on =Sac Petit=; every
+organic and phytosanitary sack; the 15 ambiguous mineral lines and the 4
+guard lines.  2018-19: 198 seed =Sac= lines, the organic and phytosanitary
+ones, and 486004's urea.
+
+*Cost.*  Senegal re-warms, as above.  =_SACK_DECISION_DIGEST= moved (nine
+decisions now); the classifier's digest did not.  The guard and the two flags
+are outside the digest; the wave script asserts the guard's membership, and
+the tests pin all three.
+
+*Tests.*  =tests/test_gh2485_senegal_input_sacks.py=; re-pinned: the three
+other #2485 and #2251 / #1482 files named above.
 
 * 2026-12-31 -- =plot_labor=: 2021-22 is served (GH #2774)
 
