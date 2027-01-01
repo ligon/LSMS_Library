@@ -80,6 +80,19 @@ UNRECORDED_UNIT_IS_COUNT: Mapping[str, tuple[str, ...]] = MappingProxyType({
     "2005-06": ("Chicken", "Egg", "Coconut (fresh)"),
     "2012-13": ("Chicken", "Egg", "Coconut (fresh)"),
 })
+# GH #2793: mirrors ``ghanalss.GALLON_OF_LIQUID`` / ``LIQUID_ITEMS`` (a liquid
+# by the gallon states its volume in the label).  Pinned equal by
+# ``tests/test_gh2793_ghanalss_gallon_volume.py``.
+GALLON: str = "Gallon"
+GALLON_OF_LIQUID: str = "Gallon (4.54609 litres)"
+LIQUID_ITEMS: tuple[str, ...] = (
+    "Other Alcoholic Beverages", "Oil (palm)", "Milk (fresh)",
+    "Other Beverages", "Other Oils",
+    "Akpeteshie", "Beer", "Bitters", "Gin", "Juice", "Malt Drinks (bottle)",
+    "Malt Drinks (canned)", "Milk (evaporated)", "Oil (coconut)",
+    "Oil (groundnut)", "Oil (palm kernel)", "Oil (vegetable)", "Other Drinks",
+    "Other Spirits", "Pito", "Soft Drinks", "Vinegar", "Water", "Wine",
+)
 
 SCREENER_ORDER: tuple[str, ...] = ("yes", "no", "blank", "other")
 PAYLOAD_ORDER: tuple[str, ...] = (
@@ -838,6 +851,16 @@ def _apply_country_food_and_count_units(
             idx.loc[hit, "u"] = COUNT_UNIT
             out = out.copy()
             out.index = pd.MultiIndex.from_frame(idx)
+
+    idx = out.index.to_frame(index=False)
+    hit = (
+        idx["u"].astype("string").eq(GALLON) & idx["j"].isin(LIQUID_ITEMS)
+    ).fillna(False).to_numpy(dtype=bool)
+    if hit.any():
+        idx["u"] = idx["u"].astype(object)
+        idx.loc[hit, "u"] = GALLON_OF_LIQUID
+        out = out.copy()
+        out.index = pd.MultiIndex.from_frame(idx)
     return out.sort_index()
 
 

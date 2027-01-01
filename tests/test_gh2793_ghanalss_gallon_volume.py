@@ -219,9 +219,12 @@ def test_nutrition_passes_the_declared_weights_and_reads_the_label(gh):
     assert seen == {'unit_kg': {'quintal': 100.0}, 'no_kg': (('Egg', 'Single'),)}
 
 
-def test_the_diagnostic_replica_reads_the_same_weights_as_the_country():
+def test_the_diagnostic_replica_reads_the_same_weights_as_the_country(gh):
     from lsms_library import _ghanalss_8h_screener_audit as audit
     assert audit._load_unit_kg() == ll.Country('GhanaLSS')._unit_kg_factors()
+    assert audit.GALLON == gh.GALLON
+    assert audit.GALLON_OF_LIQUID == gh.GALLON_OF_LIQUID
+    assert tuple(audit.LIQUID_ITEMS) == tuple(gh.LIQUID_ITEMS)
 
 
 # ---------------------------------------------------------------- held data
