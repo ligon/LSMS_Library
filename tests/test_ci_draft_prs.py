@@ -121,8 +121,11 @@ def test_other_events_run_what_they_ran():
     dev, master = 'refs/heads/development', 'refs/heads/master'
     assert _runs(ci, _github('push', dev)) == push
     assert _runs(ci, _github('push', master)) == push | {'dvc-lock-check', 'docs', 'data-tests'}
-    assert _runs(ci, _github('schedule', master, '41 10 * * *')) == both | {'dvc-remote-reachability', 'data-tests'}
-    assert _runs(ci, _github('workflow_dispatch', 'refs/heads/topic')) == both | {'data-tests'}
+    # `nightly-tests` runs the tests every pull-request route deselects (conftest.runs_nightly).
+    assert _runs(ci, _github('schedule', master, '41 10 * * *')) == both | {
+        'dvc-remote-reachability', 'data-tests', 'nightly-tests'}
+    assert _runs(ci, _github('schedule', master, '17 6 * * 1')) == both | {'dvc-remote-reachability'}
+    assert _runs(ci, _github('workflow_dispatch', 'refs/heads/topic')) == both | {'data-tests', 'nightly-tests'}
     assert _runs(ci, _github('merge_group', 'refs/heads/gh-readonly-queue/x')) == both | {'data-tests'}
     assert _runs(docs, _github('merge_group', 'refs/heads/gh-readonly-queue/x')) == {'documentation'}
     for context in (_github('push', dev), _github('schedule', master), _github('merge_group')):

@@ -566,3 +566,71 @@ jobs:
           poetry run pytest --tb=short --assert=plain --disable-warnings
           --timeout=600 --timeout-method=thread
           --durations=25 --junitxml={junit}
+
+  # The tests marked `nightly` (conftest.py: `runs_nightly`), and only those.
+  # Every pull-request route deselects them, so this is where they run.  The
+  # whole-suite job above runs them too on the nightly cron (the rule opens
+  # itself on a `schedule` event), but that job is serial and was cancelled at
+  # its time limit on 34 of the 35 nights from 2026-11-26 to 2026-12-31; a test
+  # moved into a run that does not finish is a test nobody runs.  This job is
+  # a few CPU-hours on two workers.  The shard plugin is loaded as shard 1 of 1
+  # only for its `builds` (the tables some files read warm); no receipt is
+  # written and no gate reads this job.  A failure is a red scheduled run, with
+  # the failing tests' file and function names in the public log.
+  nightly-tests:
+    runs-on: ubuntu-latest
+    env:
+      LSMS_BUILD_WORKERS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || github.event.schedule == '41 10 * * *'
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A scheduled run would otherwise test the default branch (master).
+          ref: ${{ github.event_name == 'schedule' && 'development' || '' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Poetry
+        run: pip install poetry
+      - name: Install dependencies
+        run: poetry install --no-root
+      # As in data-tests: the USER-CONFIG path, written without importing the package.
+      - name: Configure S3 read credentials
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.LSMS_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.LSMS_AWS_SECRET_ACCESS_KEY }}
+        run: |
+          poetry run python - <<'EOF'
+          import importlib.util, os
+          spec = importlib.util.spec_from_file_location("cfg", "lsms_library/config.py")
+          cfg = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(cfg)
+          f, e = cfg.s3_creds_path(), os.environ
+          f.parent.mkdir(parents=True, exist_ok=True)
+          f.write_text("[default]\naws_access_key_id = " + e["AWS_ACCESS_KEY_ID"]
+                       + "\naws_secret_access_key = " + e["AWS_SECRET_ACCESS_KEY"] + "\n")
+          f.chmod(0o600)
+          print("wrote", f)
+          EOF
+          test ! -e lsms_library/countries/.dvc/s3_creds
+      - name: Assert the requires_s3 gate is open
+        run: >-
+          poetry run python -c "import importlib.util as u;
+          s = u.spec_from_file_location('c', 'tests/conftest.py'); m = u.module_from_spec(s);
+          s.loader.exec_module(m);
+          assert m.aws_creds_available(), 'requires_s3 tests would be SKIPPED: no reader credentials'"
+      - name: Run the nightly-only tests
+        # The same private-output wrapper as data-tests.  `-m nightly` alone
+        # would select nothing: the rule deselects them first unless told not to.
+        run: >-
+          python scripts/private_ci_check.py --stage data-tests --junit results.xml --public-test-failures --
+          poetry run pytest -p scripts.pr_data_shards --data-shard 1/1 --run-nightly -m nightly
+          -n 2 --dist=loadfile --tb=short --assert=plain --disable-warnings
+          --timeout=600 --timeout-method=thread
+          --durations=25 --junitxml={junit}

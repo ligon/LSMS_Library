@@ -107,7 +107,9 @@ def per_file(path):
         found = re.match(r'(tests/[^:\s]+\.py)::', line)
         if found:
             counts[found[1]] = counts.get(found[1], 0) + 1
-        elif (end := re.match(r'(\d+) tests? collected in ', line)):
+        # "N tests collected in", or "N/M tests collected (K deselected) in" where
+        # the nightly-only rule (conftest.py) left K out: N is what this route runs.
+        elif (end := re.match(r'(\d+)(?:/\d+)? tests? collected (?:\(\d+ deselected\) )?in ', line)):
             total = int(end[1])
     if total is None or total != sum(counts.values()):
         raise SystemExit(f'{path}: the lines do not add up to the total')
