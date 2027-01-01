@@ -89,7 +89,8 @@ from lsms_library.ehcvm import (crop_condition_codes, crop_condition_labels,
                                 derive_hh_crop_harvest_total, derive_hh_crop_sale_attachment,
                                 hh_crop_records, is_crop_sale, stamp_harvest_to_date)
 from lsms_library.local_tools import get_categorical_mapping, get_dataframe, to_parquet
-from burkina_faso import add_emc_plate_kg, check_plate_codes, i as country_i
+from burkina_faso import (add_emc_plate_kg, add_harvest_container_kg,
+                          check_harvest_container_codes, check_plate_codes, i as country_i)
 from mapping import (CROP_CODES_FROM_TEXT, CROP_OBS_NA, FARM_LEVEL, KEY_BLANK_STOCK_WITHHELD,
                      KEY_CROP_FROM_TEXT, KEY_HARVEST_DISPOSITIONS, KEY_HARVEST_TO_DATE,
                      KEY_HH_CROP_SALE, KEY_SOLD_KG, KEY_SURVEY_KG, _blank_stock_pairs,
@@ -147,7 +148,9 @@ RAW_VALUE_SOLD = pd.to_numeric(rec_codes['s16dq06'], errors='coerce').sum()
 crop_table, unit_table = _crop_tables(src, codes, rec, rec_codes)
 # One code table serves the harvest, the sale and all four dispositions.
 unit_codes = pd.Series(list(unit_table))
-check_plate_codes(unit_codes, _served_units(unit_codes, unit_table))
+served_units = _served_units(unit_codes, unit_table)
+check_plate_codes(unit_codes, served_units)
+check_harvest_container_codes(unit_codes, served_units)
 # The zero-based row of the held release, taken before any filter (GH #1360).
 observations = _crop_row_observations(len(codes), SOURCE, script_path=__file__)
 observations.index = codes.index
@@ -282,6 +285,7 @@ df = df.set_index(INDEX)[
      'harvest_month', 'intercropped',
      'condition_native', 'Condition_sold', 'condition_sold_native', 'Derivation']]
 df = add_emc_plate_kg(df)
+df = add_harvest_container_kg(df)  # GH #1976, harvest only
 
 # THE GUARD.  The declared index is unique, so the framework collapses nothing.  On the
 # key WITHOUT production_obs, two pairs of s16c lines repeat (measured: 2 groups, 4 rows);

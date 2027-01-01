@@ -8,9 +8,15 @@ of scope.
 
 **Zero-mutation / zero-cache-hash contract:** this module is intentionally NOT
 imported by ``lsms_library/__init__.py``, ``country.py``, ``transformations.py``,
-or any Burkina Faso runtime builder / ``mapping.py``.  Served values and all
-Burkina Faso cache hashes remain unchanged pending the maintainer's Tier-C
-ruling on GH #1976.
+or any Burkina Faso runtime builder / ``mapping.py``.
+
+**The ruling has since landed** (31 December 2026: ``Sac gros`` 100 kg, ``Tine``
+20 kg), so :func:`run_full_audit` no longer reproduces the pre-ruling scenario
+table.  :func:`simulate_harvest_and_yield_impact` fills only a missing
+``Quantity_kg``, and ``crop_production`` now arrives with both containers filled:
+``a_current`` is the ruled result and every scenario keeps the served tins.  To
+recover the table, first blank ``Quantity_kg``, on a copy, on the rows keyed
+``Burkina_Faso::crop_production::harvest-container-kg``.
 
 All held-data reads go through :func:`lsms_library.local_tools.get_dataframe`
 and :func:`lsms_library.local_tools.get_categorical_mapping` (``STANDING.md`` §4).
@@ -454,7 +460,13 @@ def evaluate_against_bar(
     *,
     bar: Mapping[str, object] = PRE_STATED_BAR,
 ) -> pd.DataFrame:
-    """Score each target container against the pre-stated GH #1976 acceptance bar."""
+    """Score each target container on the POOLED checks of the pre-stated GH #1976 bar.
+
+    Checks 1, 2 and 4 only.  Check 3, that no qualifying crop or state falls outside
+    ``oos_crop_state_ratio_band``, is not scored here: read it off ``by_crop`` and
+    ``by_condition``.  ``Sac gros`` passes all four flags and misses check 3 on
+    ``Piment`` (n=21, median ratio 0.50).
+    """
     oos = oos_overall.set_index("unit")
     v18 = r32_2018.set_index("unit")
     v21 = r32_2021.set_index("unit")
