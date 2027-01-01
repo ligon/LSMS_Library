@@ -963,14 +963,19 @@ def simulate_no_kg_policies(
         declared_non_egg = (
             kgf_other.loc[non_egg_m, "KgFactorSource"].astype(str).to_numpy(),
             _to_float_array(kgf_other.loc[non_egg_m, "kg_per_unit"]),
+            _to_float_array(kgf_other.loc[non_egg_m, "kg_unit"]),
+            _to_float_array(kgf_other.loc[non_egg_m, "kg_unit_nonpurchase"]),
         )
     else:
-        declared_non_egg = (unmasked_non_egg_src, unmasked_non_egg_kf)
-    bare_non_egg = (unmasked_non_egg_src, unmasked_non_egg_kf)
+        declared_non_egg = (unmasked_non_egg_src, unmasked_non_egg_kf,
+                            unmasked_non_egg_u, unmasked_non_egg_unp)
+    bare_non_egg = (unmasked_non_egg_src, unmasked_non_egg_kf,
+                    unmasked_non_egg_u, unmasked_non_egg_unp)
 
     for opt_name in POLICY_ORDER:
         no_kg_spec = specs[opt_name]
-        unmasked_non_egg_src, unmasked_non_egg_kf = (
+        (unmasked_non_egg_src, unmasked_non_egg_kf,
+         unmasked_non_egg_u, unmasked_non_egg_unp) = (
             bare_non_egg if opt_name == "unmasked" else declared_non_egg
         )
         kgf_opt = apply_no_kg_declaration(

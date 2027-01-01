@@ -387,5 +387,5 @@ def test_held_ghanalss_1991_8h_all_unit_anatomy_and_gss_benchmark():
     assert opt_b["stamped_all_rows"] == 22_548
     assert opt_b["stamped_price_only_rows"] == 0
     assert opt_b["produced_expenditure_sum"] == pytest.approx(27_927_032.0)
-    assert opt_b["food_prices_kgvalue_rows"] == 18_410
+    assert opt_b["food_prices_kgvalue_rows"] == 18_408  # GH #2793, as above
     assert opt_b["food_prices_kgvalue_sane"] is True

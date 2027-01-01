@@ -473,42 +473,45 @@ class TestGhanaLSSHeldGH1073:
 
         pt = pol.policy_summary.set_index("option")
         # Exact non-Egg kg invariant across every option
+        # GH #2793: the 47 non-Egg rows of a solid by the gallon are declared too
+        # (1.62 kg at the 0.040 kg a gallon that `unmasked` still shows).
         for opt_name in audit.POLICY_ORDER:
-            assert float(pt.loc[opt_name, "non_egg_kg"]) == pytest.approx(10_183_227.97, abs=0.5)
+            want = 10_183_227.97 if opt_name == "unmasked" else 10_183_226.35
+            assert float(pt.loc[opt_name, "non_egg_kg"]) == pytest.approx(want, abs=0.05)
 
         # #2793 moved the 10 Egg rows in Gallon by -12.60 kg: its restored rows are
         # new evidence for that unit's pooled factor.  No Egg row count moved.
-        # The ruling of 2026-12-31 then took the liquids off ``Gallon``; the pooled
-        # factor left for its solids is 0.040 kg (was 0.676), so the same 10 Egg
-        # rows move by a further -26.72 kg (28.40 -> 1.68) in every total below.
+        # The ruling of 2026-12-31 then took the liquids off ``Gallon`` and its
+        # solids are declared no-kg, so those 10 Egg rows carry no kilograms
+        # (28.40 kg before) in every option but ``unmasked``.
         # Baseline == Option (iii)
         assert pol.summary["option_iii_identical_to_baseline"] is True
-        assert int(pt.loc["baseline", "declared_refused"]) == 16_633
-        assert float(pt.loc["baseline", "egg_kg"]) == pytest.approx(25_542.46, abs=0.05)
+        assert int(pt.loc["baseline", "declared_refused"]) == 16_690  # +57 solids by the gallon
+        assert float(pt.loc["baseline", "egg_kg"]) == pytest.approx(25_540.78, abs=0.05)
         assert int(pt.loc["baseline", "fp_kgvalue_egg_rows"]) == 1_746
-        assert int(pt.loc["baseline", "fp_kgprice_egg_rows"]) == 2_495
+        assert int(pt.loc["baseline", "fp_kgprice_egg_rows"]) == 2_494
 
         # Option (ii): add All, Nut, Finger, Stick, Barrel, Bunch (+13,283 refused, -24,892.02 kg)
-        assert int(pt.loc["option_ii", "declared_refused"]) == 29_916
+        assert int(pt.loc["option_ii", "declared_refused"]) == 29_973
         assert int(pt.loc["option_ii", "delta_refused_vs_baseline"]) == 13_283
-        assert float(pt.loc["option_ii", "egg_kg"]) == pytest.approx(650.44, abs=0.05)
+        assert float(pt.loc["option_ii", "egg_kg"]) == pytest.approx(648.76, abs=0.05)
         assert float(pt.loc["option_ii", "delta_egg_kg_vs_baseline"]) == pytest.approx(-24_892.02, abs=0.05)
         assert int(pt.loc["option_ii", "fp_kgvalue_egg_rows"]) == 289
-        assert int(pt.loc["option_ii", "fp_kgprice_egg_rows"]) == 144
+        assert int(pt.loc["option_ii", "fp_kgprice_egg_rows"]) == 143
 
         # Option (ii-b): add remaining item-rung units Tuber, Heap, Satchet (+170 rows, -7.77 kg)
-        assert int(pt.loc["option_ii_b", "declared_refused"]) == 30_086
-        assert float(pt.loc["option_ii_b", "egg_kg"]) == pytest.approx(642.67, abs=0.05)
+        assert int(pt.loc["option_ii_b", "declared_refused"]) == 30_143
+        assert float(pt.loc["option_ii_b", "egg_kg"]) == pytest.approx(640.99, abs=0.05)
         assert int(pt.loc["option_ii_b", "fp_kgvalue_egg_rows"]) == 180
-        assert int(pt.loc["option_ii_b", "fp_kgprice_egg_rows"]) == 136
+        assert int(pt.loc["option_ii_b", "fp_kgprice_egg_rows"]) == 135
 
         # Option (i): blanket all non-metric Egg units (+13,566 refused vs baseline:
         # 30,188 active inferred rows + 11 (2016-17, Egg, Other Unit) rows shifting from catch_all,
         # leaving ONLY 537.28 kg metric)
-        assert int(pt.loc["option_i", "declared_refused"]) == 30_199
-        assert int(pt.loc["option_i", "delta_refused_vs_baseline"]) == 13_566
+        assert int(pt.loc["option_i", "declared_refused"]) == 30_246
+        assert int(pt.loc["option_i", "delta_refused_vs_baseline"]) == 13_556
         assert float(pt.loc["option_i", "egg_kg"]) == pytest.approx(537.28, abs=0.05)
-        assert float(pt.loc["option_i", "delta_egg_kg_vs_baseline"]) == pytest.approx(-25_005.18, abs=0.05)
+        assert float(pt.loc["option_i", "delta_egg_kg_vs_baseline"]) == pytest.approx(-25_003.50, abs=0.05)
         assert int(pt.loc["option_i", "fp_kgvalue_egg_rows"]) == 144
         assert int(pt.loc["option_i", "fp_kgprice_egg_rows"]) == 108
 
@@ -517,9 +520,9 @@ class TestGhanaLSSHeldGH1073:
         assert int(pt.loc["baseline", "fp_unitprice_egg_rows"]) == 4_551
 
         # Option (i) vs Option (ii) residual breakdown: 20 non-metric units, 272 rows, 113.16 kg
-        assert pol.summary["option_i_vs_option_ii_residual_units"] == 20
-        assert pol.summary["option_i_vs_option_ii_residual_rows"] == 272
-        assert pol.summary["option_i_vs_option_ii_residual_kg"] == pytest.approx(113.16, abs=0.05)
+        assert pol.summary["option_i_vs_option_ii_residual_units"] == 19
+        assert pol.summary["option_i_vs_option_ii_residual_rows"] == 262
+        assert pol.summary["option_i_vs_option_ii_residual_kg"] == pytest.approx(111.48, abs=0.05)
 
         res = pol.residual_units_opt_ii_vs_opt_i.set_index("u")
         # Crate & Dozen are already refused in baseline -> absent from residual table
@@ -541,9 +544,9 @@ class TestGhanaLSSHeldGH1073:
         nt = pol.nutrition_summary.set_index("option")
         assert int(nt.loc["unmasked", "egg_cells"]) == 7_530
         assert float(nt.loc["unmasked", "egg_kg"]) == pytest.approx(2_118.18, abs=0.05)
-        assert int(nt.loc["baseline", "egg_cells"]) == 392
-        assert float(nt.loc["baseline", "egg_kg"]) == pytest.approx(1_958.44, abs=0.05)
-        assert int(nt.loc["option_ii", "egg_cells"]) == 291
-        assert float(nt.loc["option_ii", "egg_kg"]) == pytest.approx(650.44, abs=0.05)
+        assert int(nt.loc["baseline", "egg_cells"]) == 391
+        assert float(nt.loc["baseline", "egg_kg"]) == pytest.approx(1_956.76, abs=0.05)
+        assert int(nt.loc["option_ii", "egg_cells"]) == 290
+        assert float(nt.loc["option_ii", "egg_kg"]) == pytest.approx(648.76, abs=0.05)
         assert int(nt.loc["option_i", "egg_cells"]) == 148
         assert float(nt.loc["option_i", "egg_kg"]) == pytest.approx(537.28, abs=0.05)

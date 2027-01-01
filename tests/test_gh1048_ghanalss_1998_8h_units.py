@@ -596,8 +596,8 @@ class TestHeldDataGH1048:
         # Baseline pinned totals (levels moved by #2793; no scenario delta does).
         # The stated gallon of a liquid (ruling 2026-12-31) moved them again, from
         # 10,201,459.02 / 345,224.00 / 9,974,979.04; again no delta moved.
-        assert s.loc["baseline", "total_kg"] == pytest.approx(10208770.42, abs=0.05)
-        assert w.loc[("baseline", "1998-99"), "total_kg"] == pytest.approx(347752.42, abs=0.05)
+        assert s.loc["baseline", "total_kg"] == pytest.approx(10208767.12, abs=0.05)
+        assert w.loc[("baseline", "1998-99"), "total_kg"] == pytest.approx(347751.04, abs=0.05)
         assert int(s.loc["baseline", "fp_kgvalue_rows"]) == 550053
         assert int(s.loc["baseline", "fp_kgprice_rows"]) == 187358
         assert int(s.loc["baseline", "fp_unitvalue_rows"]) == 568437
